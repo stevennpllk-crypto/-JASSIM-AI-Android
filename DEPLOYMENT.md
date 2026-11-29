@@ -13,7 +13,7 @@ This deployment runs the API and Ollama together on an always-on Linux host (VPS
 ## Requirements
 
 - An always-on Linux host with Docker Engine and Docker Compose.
-- Enough RAM/VRAM for the selected model. The default `qwen3.5:4b` is the lighter compatibility choice. For stronger reasoning and coding, set `JASSIM_OLLAMA_MODEL=qwen3.5:9b` on a host with enough memory; the quantized model download is about 6.6 GB, before runtime/context overhead. If the host struggles, return to 4B.
+- Enough RAM/VRAM for the selected model. The Railway low-memory profile uses `qwen2.5:0.5b` (small and CPU-only, but noticeably less capable). For better Arabic quality and reasoning, use `qwen3.5:4b` on a host with several GB of free RAM or a GPU; use `qwen3.5:9b` only on a suitably provisioned GPU host.
 - CPU-only operation is supported but can be much slower. For NVIDIA GPU acceleration, install the NVIDIA Container Toolkit and use the GPU override.
 
 ## Connecting a remote Ollama host safely
@@ -22,7 +22,7 @@ If Ollama runs on a separate host (including a temporary Colab session), set `JA
 
 ## Model quality
 
-The Colab notebook automatically selects Qwen3.5 9B when it detects an NVIDIA GPU and falls back to 4B otherwise. On a permanent host, choose deliberately in `.env`: 9B for better capability when memory permits, 4B for lower resource use. JASSIM allows up to 3072 output tokens by default and serializes generations to reduce GPU memory spikes. This improves answer depth and service stability, but does not replace evaluation on Arabic/Tunisian prompts.
+The Colab notebook automatically selects a larger Qwen model when an NVIDIA GPU is detected. The Railway single-container profile is intentionally constrained to Qwen2.5 0.5B with a 2048-token context and one concurrent generation to fit the currently allocated 1 GB RAM / 1 vCPU. This is a compatibility baseline, not a ChatGPT-class model. For a public service intended for sustained use, provision a larger always-on host and upgrade to Qwen3.5 4B or better after measuring memory and latency. JASSIM allows up to 3072 output tokens by default and serializes generations to reduce GPU memory spikes. This improves answer depth and service stability, but does not replace evaluation on Arabic/Tunisian prompts.
 
 ## First start
 
