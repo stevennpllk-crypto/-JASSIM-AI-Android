@@ -69,3 +69,8 @@ The Colab notebook automatically selects a larger Qwen model when an NVIDIA GPU 
 - A stable public address requires a domain/reverse proxy or a configured named tunnel. Cloudflare Quick Tunnel URLs are temporary.
 - The shared Bearer token is still one shared identity, not individual accounts.
 - `/health` is liveness/diagnostics. `/ready` returns HTTP 503 unless the API token is configured and Ollama is reachable with the configured model installed.
+
+
+## OpenAI Responses provider (server-side secret)
+
+To use OpenAI as the JASSIM inference engine, set `JASSIM_PROVIDER=openai`, `OPENAI_MODEL=gpt-6.2-sol` (or another model enabled for the API project), and `OPENAI_API_KEY` in the Railway service Variables. The API key is read only by the backend process; it must never be placed in Android assets, browser JavaScript, public JSON, logs, or committed files. Public users only authenticate to JASSIM and never enter a provider key. Keep JASSIM account/session authentication and request limits enabled. OpenAI API usage is billed separately from ChatGPT subscriptions. Do not enable the provider until an authorized account owner has configured an API key and spending limits. When `JASSIM_PROVIDER=openai`, the entrypoint does not start or download Ollama. There is no automatic fallback to Ollama if the OpenAI provider fails. `/ready` confirms that server configuration exists; a successful chat request is still required to prove upstream inference.

@@ -10,12 +10,8 @@ OLLAMA_URL = os.environ.get("JASSIM_OLLAMA_URL", "http://127.0.0.1:11434").strip
 OLLAMA_MODEL = os.environ.get("JASSIM_OLLAMA_MODEL", "qwen2.5:0.5b").strip()
 parsed = urlparse(OLLAMA_URL)
 LOCAL_OLLAMA = parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost", "::1")
+JASSIM_PROVIDER = os.environ.get("JASSIM_PROVIDER", "ollama").strip().lower()
 ollama_process = None
-
-def drop_to_ollama():
-    account = pwd.getpwnam("ollama")
-    os.setgid(account.pw_gid)
-    os.setuid(account.pw_uid)
 
 def stop_ollama(*_args):
     if ollama_process is not None and ollama_process.poll() is None:
@@ -33,7 +29,13 @@ def ollama_json(path, timeout=3):
 
 def start_local_ollama():
     global ollama_process
-    account = pwd.getpwnam("ollama")
+    # Prefer a dedicated Ollama account, but remain compatible with images
+    # where the upstream installer did not create it. The app account is
+    # already provisioned by the Dockerfile and owns the persistent data path.
+    try:
+        account = pwd.getpwnam("ollama")
+    except KeyError:
+        account = pwd.getpwnam("jassim")
     models_dir = Path(os.environ.get("OLLAMA_MODELS", "/data/ollama-models"))
     models_dir.mkdir(parents=True, exist_ok=True)
     os.chown(models_dir, account.pw_uid, account.pw_gid)
@@ -43,7 +45,14 @@ def start_local_ollama():
     ollama_env["OLLAMA_NUM_PARALLEL"] = "1"
     ollama_env["OLLAMA_MAX_LOADED_MODELS"] = "1"
     print("[JASSIM] Starting private Ollama runtime on loopback.", flush=True)
-    ollama_process = subprocess.Popen(["ollama", "serve"], env=ollama_env, stdout=sys.stdout, stderr=sys.stderr, preexec_fn=drop_to_ollama)
+    ollama_process = subprocess.Popen(
+        ["ollama", "serve"],
+        env=ollama_env,
+        stdout=sys.stdout,
+        stderr=sys.stderr,
+        user=account.pw_uid,
+        group=account.pw_gid,
+    )
     ready = False
     for _ in range(90):
         if ollama_process.poll() is not None:
@@ -72,7 +81,7 @@ def start_local_ollama():
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, stop_ollama)
     signal.signal(signal.SIGINT, stop_ollama)
-    if LOCAL_OLLAMA:
+    if LOCAL_OLLAMA and JASSIM_PROVIDER != "openai":
         start_local_ollama()
     else:
         print("[JASSIM] Using configured remote HTTPS Ollama endpoint.", flush=True)
