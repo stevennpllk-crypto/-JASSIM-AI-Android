@@ -10,6 +10,7 @@ OLLAMA_URL = os.environ.get("JASSIM_OLLAMA_URL", "http://127.0.0.1:11434").strip
 OLLAMA_MODEL = os.environ.get("JASSIM_OLLAMA_MODEL", "qwen2.5:0.5b").strip()
 parsed = urlparse(OLLAMA_URL)
 LOCAL_OLLAMA = parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost", "::1")
+JASSIM_PROVIDER = os.environ.get("JASSIM_PROVIDER", "ollama").strip().lower()
 ollama_process = None
 
 def stop_ollama(*_args):
@@ -80,7 +81,7 @@ def start_local_ollama():
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, stop_ollama)
     signal.signal(signal.SIGINT, stop_ollama)
-    if LOCAL_OLLAMA:
+    if LOCAL_OLLAMA and JASSIM_PROVIDER != "openai":
         start_local_ollama()
     else:
         print("[JASSIM] Using configured remote HTTPS Ollama endpoint.", flush=True)
