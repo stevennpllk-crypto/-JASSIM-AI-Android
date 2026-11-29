@@ -22,7 +22,7 @@ If Ollama runs on a separate host (including a temporary Colab session), set `JA
 
 ## Model quality
 
-The Colab notebook automatically selects a larger Qwen model when an NVIDIA GPU is detected. The Railway single-container profile is intentionally constrained to Qwen2.5 0.5B with a 2048-token context and one concurrent generation to fit the currently allocated 1 GB RAM / 1 vCPU. This is a compatibility baseline, not a ChatGPT-class model. For a public service intended for sustained use, provision a larger always-on host and upgrade to Qwen3.5 4B or better after measuring memory and latency. JASSIM allows up to 3072 output tokens by default and serializes generations to reduce GPU memory spikes. This improves answer depth and service stability, but does not replace evaluation on Arabic/Tunisian prompts.
+The Colab notebook automatically selects a larger Qwen model when an NVIDIA GPU is detected. The Railway single-container profile is intentionally constrained to Qwen2.5 0.5B with a 2048-token context and one concurrent generation to fit the currently allocated 1 GB RAM / 1 vCPU. This is a compatibility baseline, not a ChatGPT-class model. For a public service intended for sustained use, provision a larger always-on host and upgrade to Qwen3.5 4B or better after measuring memory and latency. This constrained profile caps generated output at 512 tokens and runs one generation at a time. It is intended only to prove the private inference path on the current allocation; evaluate Arabic/Tunisian answer quality and latency before inviting public users.
 
 ## First start
 
