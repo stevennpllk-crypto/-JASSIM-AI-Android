@@ -13,6 +13,7 @@ import hmac
 import urllib.request
 import urllib.error
 from ollama_transport import build_ollama_opener, validate_ollama_url
+from openai_transport import OpenAIResponsesClient
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -30,6 +31,12 @@ OLLAMA_URL = os.environ.get("JASSIM_OLLAMA_URL", "http://127.0.0.1:11434")
 validate_ollama_url(OLLAMA_URL)
 OLLAMA_OPENER = build_ollama_opener()
 OLLAMA_MODEL = os.environ.get("JASSIM_OLLAMA_MODEL", "qwen3.5:4b")
+JASSIM_PROVIDER = os.environ.get("JASSIM_PROVIDER", "ollama").strip().lower()
+OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "").strip()
+OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-6.2-sol").strip()
+if JASSIM_PROVIDER not in ("openai", "ollama"):
+    raise ValueError("JASSIM_PROVIDER must be openai or ollama")
+OPENAI_CLIENT = OpenAIResponsesClient(OPENAI_API_KEY, OPENAI_MODEL, timeout=OLLAMA_TIMEOUT) if JASSIM_PROVIDER == "openai" and OPENAI_API_KEY else None
 
 # Optional bearer token for a trusted HTTPS authentication proxy in front of remote Ollama.
 # Ollama itself does not validate this token; the proxy must enforce it.
@@ -383,12 +390,16 @@ def ollama_status():
 
 def generate_answer(messages):
     if not INFERENCE_SEMAPHORE.acquire(timeout=OLLAMA_QUEUE_TIMEOUT):
-        return ("محرك JASSIM الخاص مشغول بطلب آخر. انتظر قليلاً ثم أعد المحاولة؛ لم يتم توليد إجابة لهذا الطلب.", "busy")
+        return ("محرك JASSIM مشغول بطلب آخر. انتظر قليلاً ثم أعد المحاولة؛ لم يتم توليد إجابة لهذا الطلب.", "busy")
     try:
         try:
+            if JASSIM_PROVIDER == "openai":
+                if OPENAI_CLIENT is None:
+                    raise RuntimeError("OpenAI server credential is not configured.")
+                return OPENAI_CLIENT.generate(SYSTEM_PROMPT, messages), "openai"
             return ask_ollama(messages), "ollama"
-        except (urllib.error.URLError, TimeoutError, ValueError, RuntimeError, OSError):
-            return ("محرك JASSIM الخاص غير متاح حالياً. لم تُرسل رسالتك إلى أي خادم أو مزوّد آخر.", "unavailable")
+        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, RuntimeError, OSError):
+            return ("محرك JASSIM غير متاح حالياً. لم يتم تحويل رسالتك إلى مزوّد آخر.", "unavailable")
     finally:
         INFERENCE_SEMAPHORE.release()
 
@@ -642,7 +653,7 @@ class Handler(BaseHTTPRequestHandler):
                 "chat_endpoint": "/api/chat",
                 "readiness_endpoint": "/ready",
                 "health_endpoint": "/health",
-                "inference": "private_ollama_only"
+                "inference": "configured_server_provider"
             })
             return
         if parsed.path == "/favicon.ico":
@@ -651,26 +662,35 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         if parsed.path in ("/health", "/ready"):
-            model_state = ollama_status()
-            ready = private_chat_ready(model_state, bool(API_TOKEN))
+            if JASSIM_PROVIDER == "openai":
+                provider_ready = bool(OPENAI_API_KEY)
+                engine_name = "openai-responses"
+                model_name = OPENAI_MODEL
+                model_state = {"reachable": provider_ready, "model_ready": provider_ready, "model_loaded": False}
+            else:
+                model_state = ollama_status()
+                provider_ready = bool(model_state["reachable"] and model_state["model_ready"])
+                engine_name = "private-ollama"
+                model_name = OLLAMA_MODEL
+            ready = bool(API_TOKEN and provider_ready)
             if parsed.path == "/ready":
                 self.send_json(200 if ready else 503, {
                     "ready": ready,
                     "api_token_configured": bool(API_TOKEN),
-                    "ollama_reachable": model_state["reachable"],
-                    "model_ready": model_state["model_ready"],
-                    "engine": "private-ollama"
+                    "provider_configured": provider_ready,
+                    "engine": engine_name,
+                    "model": model_name
                 })
                 return
             self.send_json(200, {
                 "ok": True,
                 "service": "JASSIM AI",
-                "version": "0.6.0",
-                "engine": "private-ollama",
-                "model": OLLAMA_MODEL,
+                "version": "0.7.0",
+                "engine": engine_name,
+                "model": model_name,
                 "model_ready": model_state["model_ready"],
                 "model_loaded": model_state["model_loaded"],
-                "ollama_reachable": model_state["reachable"],
+                "provider_configured": provider_ready,
                 "uptime_seconds": int(time.monotonic() - STARTED_AT),
                 "storage": storage.backend_name(),
                 "authentication": "account-sessions",
@@ -711,6 +731,9 @@ class Handler(BaseHTTPRequestHandler):
                 })
                 return
             if parsed.path == "/api/models":
+                if JASSIM_PROVIDER == "openai":
+                    self.send_json(200, {"models": [{"name": OPENAI_MODEL}], "active_model": OPENAI_MODEL})
+                    return
                 request = urllib.request.Request(OLLAMA_URL.rstrip("/") + "/api/tags", headers=ollama_request_headers(), method="GET")
                 try:
                     with OLLAMA_OPENER.open(request, timeout=5) as response:
