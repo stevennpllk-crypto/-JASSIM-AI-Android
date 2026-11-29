@@ -125,7 +125,7 @@ class ServerSmokeTest(unittest.TestCase):
             "http://localhost/api/chat", 400, "Bad Request", {},
             BytesIO(b'{"error":"invalid keep_alive type"}')
         )
-        with patch.object(module.urllib.request, "urlopen", side_effect=error):
+        with patch.object(module.OLLAMA_OPENER, "open", side_effect=error):
             with self.assertRaisesRegex(RuntimeError, "invalid keep_alive type"):
                 module.ask_ollama([{"role": "user", "content": "test prompt"}])
 
@@ -336,7 +336,7 @@ class ServerSmokeTest(unittest.TestCase):
                 handler = module.Handler.__new__(module.Handler)
                 sent = []
                 handler.send_json = lambda status, payload: sent.append((status, payload))
-                with patch.object(module.urllib.request, "urlopen",
+                with patch.object(module.OLLAMA_OPENER, "open",
                                   side_effect=urllib.error.URLError("private Ollama offline")):
                     handler.stream_chat_response(
                         "private-stream", "رسالة خاصة",
