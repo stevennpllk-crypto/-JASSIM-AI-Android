@@ -40,6 +40,9 @@ jobs:
       - name: Test self-hosted backend
         run: python -m unittest discover -s backend -p 'test_*.py' -v
 
+      - name: Build private Ollama runtime image
+        run: docker build --pull -t jassim-ai:ci .
+
       - name: Validate dashboard JavaScript and local assets
         run: |
           node --check dashboard/app.js
