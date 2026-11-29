@@ -1,71 +1,35 @@
-# JASSIM AI — Reliable / always-on deployment
+FROM python:3.12-slim
 
-This deployment runs the API and Ollama together on an always-on Linux host (VPS or your own server). It is not a way to keep a Colab session alive.
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    JASSIM_HOST=0.0.0.0 \
+    JASSIM_PORT=8787 \
+    JASSIM_DATA_DIR=/data \
+    JASSIM_OLLAMA_MODEL=qwen2.5:0.5b \
+    JASSIM_NUM_CTX=2048 \
+    JASSIM_NUM_PREDICT=512 \
+    JASSIM_HISTORY_CHAR_BUDGET=8000 \
+    JASSIM_REQUEST_TIMEOUT=300 \
+    OLLAMA_NUM_PARALLEL=1 \
+    OLLAMA_MAX_LOADED_MODELS=1
 
-## What it improves
+WORKDIR /app
+COPY backend/ /app/
 
-- Docker restarts the API and Ollama after a host/container restart or process crash (`restart: unless-stopped`).
-- Model weights and SQLite conversations live in persistent named volumes.
-- The selected model is pulled before the API starts.
-- The API container checks `/ready`, so a live Python process is not mistaken for a working model.
-- The API binds to host loopback only. Put a trusted HTTPS reverse proxy or a named Cloudflare Tunnel in front of it; do not expose port 8787 directly.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends bash ca-certificates curl zstd \
+    && curl -fsSL https://ollama.com/install.sh | sh \
+    && pip install --no-cache-dir 'psycopg[binary]>=3.2,<4' \
+    && useradd --system --uid 10001 --create-home jassim \
+    && mkdir -p /data \
+    && chown -R jassim:jassim /app /data \
+    && apt-get purge -y --auto-remove curl \
+    && rm -rf /var/lib/apt/lists/*
 
-## Requirements
+USER root
+EXPOSE 8787
 
-- An always-on Linux host with Docker Engine and Docker Compose.
-- Enough RAM/VRAM for the selected model. The default `qwen3.5:4b` is the lighter compatibility choice. For stronger reasoning and coding, set `JASSIM_OLLAMA_MODEL=qwen3.5:9b` on a host with enough memory; the quantized model download is about 6.6 GB, before runtime/context overhead. If the host struggles, return to 4B.
-- CPU-only operation is supported but can be much slower. For NVIDIA GPU acceleration, install the NVIDIA Container Toolkit and use the GPU override.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=180s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/ready', timeout=3)"
 
-## Connecting a remote Ollama host safely
-
-If Ollama runs on a separate host (including a temporary Colab session), set `JASSIM_OLLAMA_URL` on the API service to that host's HTTPS endpoint. Do not use `127.0.0.1:11434` across separate containers: loopback points back to the API container. Ollama's HTTP API has no built-in authentication, so put a trusted HTTPS reverse proxy in front of it, require a bearer token at that proxy, and set the same secret as `JASSIM_OLLAMA_AUTH_TOKEN` on the API service. The backend sends the token for non-streaming chat, streaming chat, model listing, and readiness probes. The API rejects remote `http://` Ollama URLs at startup; plain HTTP is accepted only for loopback (`localhost`, `127.0.0.1`, or `::1`). Remote URLs must use HTTPS. Redirects are limited to the same scheme, host, and port, so HTTPS downgrade and cross-host redirects are blocked before credentials can be forwarded. Do not put credentials, query strings, or fragments in `JASSIM_OLLAMA_URL`. Never expose raw port 11434 or an unauthenticated tunnel. Use `/ready` to verify the model host; `/health` only proves the API process is alive.
-
-## Model quality
-
-The Colab notebook automatically selects Qwen3.5 9B when it detects an NVIDIA GPU and falls back to 4B otherwise. On a permanent host, choose deliberately in `.env`: 9B for better capability when memory permits, 4B for lower resource use. JASSIM allows up to 3072 output tokens by default and serializes generations to reduce GPU memory spikes. This improves answer depth and service stability, but does not replace evaluation on Arabic/Tunisian prompts.
-
-## First start
-
-1. Clone this repository on the server.
-2. Copy `.env.example` to `.env`.
-3. Generate a private token and place it in `.env`:
-
-   ```sh
-   python3 -c "import secrets; print(secrets.token_urlsafe(48))"
-   ```
-
-4. Set `JASSIM_CORS_ORIGIN` to the exact HTTPS dashboard origin, or leave it empty if you do not use the browser dashboard.
-5. Start:
-
-   ```sh
-   docker compose --env-file .env -f docker-compose.yml up -d --build
-   ```
-
-   On an NVIDIA host:
-
-   ```sh
-   docker compose --env-file .env -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
-   ```
-
-6. Check:
-
-   ```sh
-   docker compose --env-file .env -f docker-compose.yml ps
-   docker compose --env-file .env -f docker-compose.yml logs -f ollama jassim-api
-   ```
-
-7. Configure Android with the public HTTPS URL and the private token from `.env`. Never commit the token or place it in the APK.
-
-## Persistence and recovery
-
-- SQLite is stored in `jassim-data`; model weights are stored in `ollama-models`.
-- Back up the database volume before upgrades. Find the exact volume name with `docker volume ls`; Compose may prefix it with the project name.
-- Docker starts services again after a host reboot. If model download or API startup failed, inspect logs and run `docker compose ... up -d` again.
-- A health check reports an unhealthy service. Docker's restart policy restarts crashed processes, but does not automatically restart a process that remains alive while unhealthy. Monitor `/ready` externally and alert/restart on sustained failures; test backup restoration periodically.
-
-## Honest limits
-
-- This provides restartability only on a host that remains powered and connected. It cannot prevent a provider from suspending a free instance.
-- A stable public address requires a domain/reverse proxy or a configured named tunnel. Cloudflare Quick Tunnel URLs are temporary.
-- The shared Bearer token is still one shared identity, not individual accounts.
-- `/health` is liveness/diagnostics. `/ready` returns HTTP 503 unless the API token is configured and Ollama is reachable with the configured model installed.
+CMD ["python", "/app/entrypoint.py"]
