@@ -653,7 +653,7 @@ class Handler(BaseHTTPRequestHandler):
                 "chat_endpoint": "/api/chat",
                 "readiness_endpoint": "/ready",
                 "health_endpoint": "/health",
-                "inference": "configured_server_provider"
+                "inference": "private_ollama_only" if JASSIM_PROVIDER == "ollama" else "openai_responses"
             })
             return
         if parsed.path == "/favicon.ico":
@@ -678,6 +678,7 @@ class Handler(BaseHTTPRequestHandler):
                     "ready": ready,
                     "api_token_configured": bool(API_TOKEN),
                     "provider_configured": provider_ready,
+                "ollama_reachable": bool(model_state["reachable"]) if JASSIM_PROVIDER == "ollama" else False,
                     "engine": engine_name,
                     "model": model_name
                 })
