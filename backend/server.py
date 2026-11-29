@@ -12,6 +12,7 @@ import socket
 import hmac
 import urllib.request
 import urllib.error
+from ollama_transport import build_ollama_opener, validate_ollama_url
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -26,7 +27,20 @@ PORT = int(os.environ.get("JASSIM_PORT", "8787"))
 CORS_ORIGIN = os.environ.get("JASSIM_CORS_ORIGIN", "null")
 API_TOKEN = os.environ.get("JASSIM_API_TOKEN", "").strip()
 OLLAMA_URL = os.environ.get("JASSIM_OLLAMA_URL", "http://127.0.0.1:11434")
+validate_ollama_url(OLLAMA_URL)
+OLLAMA_OPENER = build_ollama_opener()
 OLLAMA_MODEL = os.environ.get("JASSIM_OLLAMA_MODEL", "qwen3.5:4b")
+
+# Optional bearer token for a trusted HTTPS authentication proxy in front of remote Ollama.
+# Ollama itself does not validate this token; the proxy must enforce it.
+OLLAMA_AUTH_TOKEN = os.environ.get("JASSIM_OLLAMA_AUTH_TOKEN", "").strip()
+
+
+def ollama_request_headers(json_content=False):
+    headers = {"Content-Type": "application/json"} if json_content else {}
+    if OLLAMA_AUTH_TOKEN:
+        headers["Authorization"] = "Bearer " + OLLAMA_AUTH_TOKEN
+    return headers
 def parse_ollama_keep_alive(value):
     """Keep numeric durations numeric; Ollama expects -1 as a JSON number, not the string "-1"."""
     raw = str(value).strip()
@@ -315,13 +329,13 @@ def ask_ollama(messages):
     request = urllib.request.Request(
         OLLAMA_URL.rstrip("/") + "/api/chat",
         data=payload,
-        headers={"Content-Type": "application/json"},
+        headers=ollama_request_headers(json_content=True),
         method="POST"
     )
     last_error = None
     for attempt in range(2):
         try:
-            with urllib.request.urlopen(request, timeout=OLLAMA_TIMEOUT) as response:
+            with OLLAMA_OPENER.open(request, timeout=OLLAMA_TIMEOUT) as response:
                 result = json.loads(response.read().decode("utf-8"))
             answer = (result.get("message") or {}).get("content", "").strip()
             if not answer:
@@ -348,13 +362,13 @@ def ollama_status():
     """Check model availability and whether Ollama currently keeps it loaded."""
     base = OLLAMA_URL.rstrip("/")
     try:
-        with urllib.request.urlopen(urllib.request.Request(base + "/api/tags"), timeout=1.0) as response:
+        with OLLAMA_OPENER.open(urllib.request.Request(base + "/api/tags", headers=ollama_request_headers()), timeout=1.0) as response:
             tags = json.loads(response.read().decode("utf-8"))
         names = [item.get("name", "") for item in tags.get("models", []) if isinstance(item, dict)]
         available = any(name == OLLAMA_MODEL or name.startswith(OLLAMA_MODEL + ":") for name in names)
         loaded = False
         try:
-            with urllib.request.urlopen(urllib.request.Request(base + "/api/ps"), timeout=1.0) as response:
+            with OLLAMA_OPENER.open(urllib.request.Request(base + "/api/ps", headers=ollama_request_headers()), timeout=1.0) as response:
                 running = json.loads(response.read().decode("utf-8"))
             loaded = any(
                 item.get("name") == OLLAMA_MODEL or str(item.get("name", "")).startswith(OLLAMA_MODEL + ":")
@@ -443,11 +457,11 @@ class Handler(BaseHTTPRequestHandler):
             request = urllib.request.Request(
                 OLLAMA_URL.rstrip("/") + "/api/chat",
                 data=payload,
-                headers={"Content-Type": "application/json"},
+                headers=ollama_request_headers(json_content=True),
                 method="POST"
             )
             try:
-                response = urllib.request.urlopen(request, timeout=OLLAMA_TIMEOUT)
+                response = OLLAMA_OPENER.open(request, timeout=OLLAMA_TIMEOUT)
             except urllib.error.HTTPError as exc:
                 # Do not log response bodies: they may contain user-provided content.
                 print(f"Ollama streaming /api/chat returned HTTP {exc.code}", flush=True)
@@ -697,9 +711,9 @@ class Handler(BaseHTTPRequestHandler):
                 })
                 return
             if parsed.path == "/api/models":
-                request = urllib.request.Request(OLLAMA_URL.rstrip("/") + "/api/tags", method="GET")
+                request = urllib.request.Request(OLLAMA_URL.rstrip("/") + "/api/tags", headers=ollama_request_headers(), method="GET")
                 try:
-                    with urllib.request.urlopen(request, timeout=5) as response:
+                    with OLLAMA_OPENER.open(request, timeout=5) as response:
                         payload = json.loads(response.read().decode("utf-8"))
                     models = [
                         {"name": item.get("name", ""), "size": item.get("size", 0)}
