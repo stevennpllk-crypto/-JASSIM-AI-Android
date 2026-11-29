@@ -399,7 +399,7 @@ def generate_answer(messages):
                 return OPENAI_CLIENT.generate(SYSTEM_PROMPT, messages), "openai"
             return ask_ollama(messages), "ollama"
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, RuntimeError, OSError):
-            return ("محرك JASSIM غير متاح حالياً. لم يتم تحويل رسالتك إلى مزوّد آخر.", "unavailable")
+            return ("محرك JASSIM الخاص غير متاح حالياً. لم تُرسل رسالتك إلى أي خادم أو مزوّد آخر.", "unavailable")
     finally:
         INFERENCE_SEMAPHORE.release()
 
@@ -692,6 +692,7 @@ class Handler(BaseHTTPRequestHandler):
                 "model_ready": model_state["model_ready"],
                 "model_loaded": model_state["model_loaded"],
                 "provider_configured": provider_ready,
+                "ollama_reachable": bool(model_state["reachable"]) if JASSIM_PROVIDER == "ollama" else False,
                 "uptime_seconds": int(time.monotonic() - STARTED_AT),
                 "storage": storage.backend_name(),
                 "authentication": "account-sessions",
