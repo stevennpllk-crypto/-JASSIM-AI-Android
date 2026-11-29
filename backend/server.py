@@ -36,7 +36,7 @@ OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "").strip()
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-6.2-sol").strip()
 if JASSIM_PROVIDER not in ("openai", "ollama"):
     raise ValueError("JASSIM_PROVIDER must be openai or ollama")
-OPENAI_CLIENT = OpenAIResponsesClient(OPENAI_API_KEY, OPENAI_MODEL, timeout=OLLAMA_TIMEOUT) if JASSIM_PROVIDER == "openai" and OPENAI_API_KEY else None
+OPENAI_CLIENT = OpenAIResponsesClient(OPENAI_API_KEY, OPENAI_MODEL, timeout=max(30, min(int(os.environ.get("JASSIM_REQUEST_TIMEOUT", "240")), 600))) if JASSIM_PROVIDER == "openai" and OPENAI_API_KEY else None
 
 # Optional bearer token for a trusted HTTPS authentication proxy in front of remote Ollama.
 # Ollama itself does not validate this token; the proxy must enforce it.
