@@ -12,11 +12,6 @@ parsed = urlparse(OLLAMA_URL)
 LOCAL_OLLAMA = parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost", "::1")
 ollama_process = None
 
-def drop_to_ollama():
-    account = pwd.getpwnam("ollama")
-    os.setgid(account.pw_gid)
-    os.setuid(account.pw_uid)
-
 def stop_ollama(*_args):
     if ollama_process is not None and ollama_process.poll() is None:
         ollama_process.terminate()
@@ -33,7 +28,12 @@ def ollama_json(path, timeout=3):
 
 def start_local_ollama():
     global ollama_process
-    account = pwd.getpwnam("ollama")
+    # Prefer Ollama's dedicated account, but the Docker image also provisions
+    # the unprivileged JASSIM account when the installer omits that account.
+    try:
+        account = pwd.getpwnam("ollama")
+    except KeyError:
+        account = pwd.getpwnam("jassim")
     models_dir = Path(os.environ.get("OLLAMA_MODELS", "/data/ollama-models"))
     models_dir.mkdir(parents=True, exist_ok=True)
     os.chown(models_dir, account.pw_uid, account.pw_gid)
@@ -43,7 +43,14 @@ def start_local_ollama():
     ollama_env["OLLAMA_NUM_PARALLEL"] = "1"
     ollama_env["OLLAMA_MAX_LOADED_MODELS"] = "1"
     print("[JASSIM] Starting private Ollama runtime on loopback.", flush=True)
-    ollama_process = subprocess.Popen(["ollama", "serve"], env=ollama_env, stdout=sys.stdout, stderr=sys.stderr, preexec_fn=drop_to_ollama)
+    ollama_process = subprocess.Popen(
+        ["ollama", "serve"],
+        env=ollama_env,
+        stdout=sys.stdout,
+        stderr=sys.stderr,
+        user=account.pw_uid,
+        group=account.pw_gid,
+    )
     ready = False
     for _ in range(90):
         if ollama_process.poll() is not None:
