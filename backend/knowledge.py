@@ -17,6 +17,7 @@ MAX_DOCUMENT_CHARS = 30_000
 MAX_QUERY_CHARS = 500
 DEFAULT_LIMIT = 8
 MAX_LIMIT = 20
+SHARED_KNOWLEDGE_OWNER = "__jassim_shared_knowledge__"
 _TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 
 
