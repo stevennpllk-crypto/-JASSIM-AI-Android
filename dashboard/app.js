@@ -186,7 +186,8 @@
   async function importKnowledgeFile(){
     const picker=$("knowledgeFile"),file=picker.files&&picker.files[0],status=$("knowledgeImportStatus"),button=$("importKnowledgeFile");
     if(!file){status.textContent="اختر ملف TXT أو Markdown أولاً.";return}
-    const allowed=/\\.(txt|md|markdown)$/i.test(file.name);
+    const lowerName=file.name.toLowerCase();
+    const allowed=lowerName.endsWith(".txt")||lowerName.endsWith(".md")||lowerName.endsWith(".markdown");
     if(!allowed){status.textContent="نوع الملف غير مدعوم. استخدم TXT أو Markdown.";return}
     if(file.size>60000){status.textContent="الملف أكبر من الحد المسموح (60 كيلوبايت).";return}
     button.disabled=true;status.textContent="جارٍ قراءة الملف وإضافته إلى قاعدة المعرفة…";
@@ -195,11 +196,12 @@
       const bytes=new TextEncoder().encode(content).length;
       if(!content.trim()){throw new Error("الملف فارغ")}
       if(content.length>30000||bytes>60000){throw new Error("محتوى الملف يتجاوز الحد الآمن")}
-      const cleanName=file.name.replace(/\\.(txt|md|markdown)$/i,"").replace(/[\\\\/\\0-\\x1f]/g,"_").slice(0,120)||"مستند نصي";
-      const sourceKey="uploads/"+file.name.replace(/[\\\\/\\0-\\x1f]/g,"_").slice(0,180);
+      const dot=file.name.lastIndexOf(".");
+      const cleanName=(dot>0?file.name.slice(0,dot):file.name).slice(0,120)||"مستند نصي";
+      const sourceKey="uploads/"+encodeURIComponent(file.name).slice(0,180);
       const data=await request("/api/knowledge/documents",{method:"POST",body:JSON.stringify({
         source_key:sourceKey,title:cleanName,content,language:"und",
-        metadata:{kind:"user_upload",file_name:file.name,file_type:file.name.split(".").pop().toLowerCase(),size_bytes:file.size}
+        metadata:{kind:"user_upload",file_name:file.name,file_type:lowerName.split(".").pop(),size_bytes:file.size}
       })});
       status.textContent=(data.action==="added"?"أُضيف الملف إلى":"حُدّث الملف في")+" معرفة حسابك بنجاح.";
       picker.value="";
