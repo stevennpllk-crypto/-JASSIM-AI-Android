@@ -55,7 +55,7 @@ export JASSIM_API_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsaf
 export JASSIM_CORS_ORIGIN="https://stevennpllk-crypto.github.io"
 python server.py
 ``
-Enter the same token in the Android app settings or the dashboard connection settings. `/health` remains public for connection checks; chat and history require the token. If `JASSIM_API_TOKEN` is unset, the server remains in local-development mode without authentication, so do not expose it publicly.
+Keep this operator token server-side. Android users discover the private HTTPS endpoint through `dashboard/connection.json` and authenticate with their own account session; they do not enter the operator token or server URL. The dashboard may use its own connection settings. `/health` remains public for connection checks; chat and history require authentication. If `JASSIM_API_TOKEN` is unset, the server remains in local-development mode without authentication, so do not expose it publicly.
 
 ## Enable a real local model
 The API can call an Ollama server compatible with `POST /api/chat`.
@@ -74,7 +74,7 @@ JASSIM_OLLAMA_MODEL=qwen3.5:4b python server.py
 If Ollama or the configured private model is unavailable, chat fails closed with HTTP 503 and an explicit message. The user's prompt is not forwarded to another host or hosted AI provider.
 
 ## Android compatibility
-The API supports `POST /api/chat` for a complete JSON response and `POST /api/chat/stream` for Server-Sent Events. The current Android client uses the streaming route and requires an HTTPS server URL plus an account session token or configured operator token.
+The API supports `POST /api/chat` for a complete JSON response and `POST /api/chat/stream` for Server-Sent Events. The Android client uses the streaming route, discovers its HTTPS endpoint from the owner-published `dashboard/connection.json`, and authenticates with an account session token. It has no manual server URL or operator-token entry.
 
 ## Current limits
 This is a self-hosted API foundation, not an unlimited GPU host. A 3 GB Android phone can host the API and SQLite store, but it is not suitable for large LLM inference. For larger models, connect a separately owned computer or GPU host with sufficient RAM/VRAM and persistent storage.
