@@ -141,3 +141,26 @@ curl -X POST https://YOUR_API_HOST/api/knowledge/documents \
 ```
 
 Search your own documents with `GET /api/knowledge/search?q=stellar%20evolution`. Get your account's document and character totals with `GET /api/knowledge/stats`. Delete a document with `DELETE /api/knowledge/documents?source_key=science%2Fstellar-evolution`. The owner ID is always derived from the authenticated session; any owner ID in a request body is ignored. Document content is limited to 30,000 characters, search queries to 500 characters, and retrieval to at most 20 results. Only ingest material you have permission to store and retain its license/source metadata.
+
+
+## Shared multilingual dictionary corpus
+
+A separate admin-only importer populates the reserved shared namespace `__jassim_shared_knowledge__`. Chat retrieves both the signed-in account's private notes and this shared corpus; the user-facing search endpoint returns both with a `scope` field. Ordinary accounts cannot write into the shared namespace because the API replaces any submitted owner ID with the authenticated account ID.
+
+The importer reads an existing local Wiktextract JSONL or JSONL.GZ file line by line and commits bounded batches (default 250 records). It preserves the source page, language code, edition, attribution and license label. It converts definitions, translations, synonyms, antonyms, forms, examples and pronunciation hints into compact searchable text. It does not download large files automatically and does not add raw dataset files to Git.
+
+Example, after placing an authorized dump file on the admin host:
+
+```sh
+python backend/ingest_wiktextract.py \
+  --input /data/frwiktionary-extract.jsonl.gz \
+  --edition fr \
+  --languages ar,en,fr \
+  --batch-size 250
+```
+
+The `--edition fr` source contains French glosses and Wiktionary entries for multiple languages, including Arabic, English and French. The `--edition en` source supplies English glosses across hundreds of languages. Each imported record states which gloss language it uses. Use the same private `DATABASE_URL` and `JASSIM_DATA_DIR` as the API so ingestion and chat retrieval share durable storage. Run this command only in a controlled administrator environment.
+
+Kaikki/Wiktextract raw data is large: the current English-edition JSONL archive is listed as 24.8 GB (2.9 GB compressed); the French-edition archive is 6.4 GB (702.5 MB compressed). The French edition currently lists 2.65 million French senses, 2.25 million English senses and 27,580 Arabic senses. These are source-dataset counts, not counts already imported into JASSIM. The importer defaults to the selected language codes; verify available storage before running a full ingestion.
+
+Kaikki states that Wiktionary-derived output is provided under CC BY-SA and GFDL. Imported rows therefore retain attribution to Wiktionary contributors and Kaikki/Wiktextract, the source page, and a license label. Any redistribution or adaptation must comply with the applicable share-alike and attribution conditions; do not strip source and license metadata. See [Kaikki raw data and licenses](https://kaikki.org/dictionary/rawdata.html) and [Wiktextract documentation](https://github.com/tatuylonen/wiktextract).
