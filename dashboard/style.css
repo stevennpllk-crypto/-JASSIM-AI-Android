@@ -175,3 +175,41 @@ body{background:radial-gradient(ellipse at 50% 0%,#092d67 0,#030b1c 48%,#01040d 
   .topbar,.chat-panel,.right-rail,.view{min-width:0;}
   .chat-hero img{object-position:center;}
 }
+
+
+/* Reference-inspired hero rebuilt as real interface, not a screenshot image. */
+.chat-hero{position:relative;display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:210px;height:auto;aspect-ratio:auto;padding:24px 28px;background:radial-gradient(ellipse at 78% 48%,#087bff55,transparent 32%),radial-gradient(ellipse at 12% 85%,#0756ad55,transparent 38%),linear-gradient(115deg,#020a1d,#061b3d 55%,#020a1b);isolation:isolate}
+.chat-hero-copy{position:relative;z-index:2;text-align:right}
+.hero-kicker{display:inline-block;color:#6deaff;font:700 10px Inter,sans-serif;letter-spacing:2px;margin-bottom:12px}
+.chat-hero-copy h2{margin:0;color:#f2f8ff;font:800 clamp(20px,3vw,34px) Inter,sans-serif;letter-spacing:1px}
+.chat-hero-copy h2 em{display:block;color:#16d9ff;font-style:normal;font-size:.62em;letter-spacing:4px;margin-top:5px}
+.chat-hero-copy p{font-size:clamp(16px,2.4vw,25px);font-weight:700;color:#fff;margin:15px 0 5px}
+.chat-hero-copy small{font-size:11px;color:#9bc9f5}
+.hero-core{position:relative;z-index:1;flex:0 0 118px;width:118px;height:118px;border-radius:36px;display:grid;place-items:center;background:radial-gradient(circle at 30% 25%,#7ff5ff,#1687ff 42%,#071b54 78%);border:1px solid #35dfff;box-shadow:0 0 35px #087dff88,inset 0 0 22px #c5ffff55}
+.hero-core span{font:800 76px Inter,sans-serif;color:#fff;text-shadow:0 0 20px #fff}
+.hero-grid-glow{position:absolute;inset:0;z-index:-1;opacity:.28;background-image:linear-gradient(#168bff22 1px,transparent 1px),linear-gradient(90deg,#168bff22 1px,transparent 1px);background-size:28px 28px;mask-image:linear-gradient(90deg,transparent,#000)}
+.hero-planet{position:absolute;border-radius:50%;pointer-events:none;filter:blur(.2px)}
+.planet-earth{width:110px;height:110px;left:8%;top:24%;background:radial-gradient(circle at 35% 30%,#b4f4ff,#0875c9 42%,#041331 75%);box-shadow:inset -18px -12px 22px #0009,0 0 28px #087dff66;opacity:.7}
+.planet-ai{width:52px;height:52px;left:28%;top:18%;background:radial-gradient(circle at 35% 30%,#fff,#3bdfff 38%,#1260c9 72%);box-shadow:0 0 24px #31dcff99;opacity:.65}
+@media(max-width:760px){
+  .topbar{gap:7px;overflow:hidden}
+  .top-brand{min-width:0;flex:1;gap:6px}
+  .top-brand strong{font-size:15px;white-space:nowrap}
+  .top-brand b{font-size:8px;letter-spacing:1px;white-space:nowrap}
+  .brain-mark{font-size:24px;flex:0 0 auto}
+  .top-actions{flex:0 0 auto;gap:3px}
+  .top-actions .icon-btn{display:none}
+  .top-actions .pill{max-width:92px;overflow:hidden;text-overflow:ellipsis}
+  .profile-btn{max-width:92px;white-space:nowrap}
+  .chat-hero{min-height:170px;padding:17px 14px;gap:8px;aspect-ratio:auto}
+  .hero-core{flex-basis:72px;width:72px;height:72px;border-radius:23px}
+  .hero-core span{font-size:48px}
+  .planet-earth{width:70px;height:70px;left:4%;top:12%}
+  .planet-ai{width:32px;height:32px;left:24%;top:10%}
+  .chat-hero-copy{max-width:72%}
+  .hero-kicker{font-size:8px;letter-spacing:1px}
+  .chat-hero-copy h2{font-size:19px}
+  .chat-hero-copy h2 em{font-size:10px;letter-spacing:2px}
+  .chat-hero-copy p{font-size:16px;margin-top:10px}
+  .chat-hero-copy small{font-size:9px}
+}
