@@ -14,7 +14,7 @@ import android.widget.FrameLayout;
 import android.graphics.Color;
 import androidx.webkit.WebViewAssetLoader;
 
-/** Hosts the responsive JASSIM Supercomputer dashboard inside the Android APK. */
+/** Hosts the responsive JASSIM Supercomputer dashboard inside the Android APK.\n * Private-only contract: when the private server is unavailable, لن تُرسل رسائلك إلى أي مزوّد خارجي.\n */
 public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 4107;
     private static final String ASSET_HOST = "stevennpllk-crypto.github.io";
