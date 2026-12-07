@@ -2,13 +2,17 @@ name: Build JASSIM AI APK
 
 on:
   push:
-    branches: [ "main", "feat/**" ]
+    branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: jassim-android-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   build:
