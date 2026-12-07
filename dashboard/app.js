@@ -75,6 +75,21 @@
     try{await request("/api/auth/logout",{method:"POST",body:"{}"})}catch(_){}
     state.token="";sessionStorage.removeItem("jassim_token");toast("تم تسجيل الخروج");openSettings();
   });
+  document.querySelectorAll(".suggestion-chips [data-prompt]").forEach(button=>{
+    button.addEventListener("click",()=>{
+      $("chatInput").value=button.dataset.prompt||"";
+      $("chatInput").focus();
+      $("chatInput").dispatchEvent(new Event("input",{bubbles:true}));
+    });
+  });
+  $("chatInput").addEventListener("input",()=>{
+    const field=$("chatInput");field.style.height="auto";field.style.height=Math.min(field.scrollHeight,150)+"px";
+  });
+  $("chatInput").addEventListener("keydown",event=>{
+    if(event.key==="Enter"&&!event.shiftKey&&!event.isComposing){
+      event.preventDefault();$("chatForm").requestSubmit();
+    }
+  });
   $("chatForm").addEventListener("submit",async e=>{
     e.preventDefault();
     if(state.activeController){state.activeController.abort();return}
