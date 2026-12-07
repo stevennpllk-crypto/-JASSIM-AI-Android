@@ -4,7 +4,7 @@ on:
   push:
     branches: [ "main" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "feature/observability-request-ids" ]
   workflow_dispatch:
 
 permissions:
@@ -176,6 +176,23 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Capture Android emulator screen
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/jassim-screenshots"
+          adb -s emulator-5554 shell screencap -p /sdcard/jassim-screen.png || true
+          adb -s emulator-5554 pull /sdcard/jassim-screen.png "$RUNNER_TEMP/jassim-screenshots/jassim-launch.png" || true
+          adb -s emulator-5554 shell uiautomator dump /sdcard/jassim-ui.xml >/dev/null 2>&1 || true
+          adb -s emulator-5554 pull /sdcard/jassim-ui.xml "$RUNNER_TEMP/jassim-screenshots/jassim-ui.xml" || true
+
+      - name: Upload emulator visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: JASSIM-Android-emulator-visual-evidence
+          path: ${{ runner.temp }}/jassim-screenshots/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Verify APK package
         run: |
           python - <<'PY'
