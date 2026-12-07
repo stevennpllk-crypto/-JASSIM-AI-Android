@@ -122,9 +122,11 @@ def record_to_document(record, edition="en", languages=("ar", "en", "fr"),
                 sounds.append(sound_text)
     translations = _translations(record)
 
+    gloss_language = {"en": "English", "fr": "French"}.get(edition, edition)
     sections = [
         f"Word: {word}",
         f"Language: {lang} [{lang_code}]",
+        f"Gloss language: {gloss_language}",
     ]
     if pos:
         sections.append(f"Part of speech: {pos}")
@@ -164,6 +166,7 @@ def record_to_document(record, edition="en", languages=("ar", "en", "fr"),
             "word": word,
             "language_name": lang,
             "language_code": lang_code,
+            "gloss_language": gloss_language,
             "part_of_speech": pos,
             "attribution": "Wiktionary contributors; Kaikki / Wiktextract",
             "license_url": LICENSE_URL,
