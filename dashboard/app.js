@@ -264,7 +264,7 @@
     await discoverPrivateServer();
     $("serverUrlText").textContent=state.endpoint||"الخادم الخاص غير متاح";
     await checkHealth();
-    if(!state.token)openSettings();
+    // Keep the Supercomputer dashboard visible on first launch. Authentication is requested only when a protected action is used or the account control is opened.
   }
   bootDashboard();
 })();
