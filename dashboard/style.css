@@ -79,3 +79,12 @@
 .bubble.ai{background:linear-gradient(140deg,#102b5a,#1a2450);border-color:#2866b5}
 .bubble.user{background:linear-gradient(120deg,#075eea,#1745ae);border-color:#299fff}
 @media(max-width:720px){.chat-hero{height:145px}.chat-hero-overlay{inset:auto 12px 10px auto}.chat-hero-overlay strong{font-size:15px}.chat-hero-overlay small{font-size:9px}.chat-hero-overlay span{font-size:7px}.chat-messages{padding:12px 8px}}
+
+/* Private knowledge file import */
+.knowledge-import{margin-top:18px;padding:15px;border:1px solid #24446f;border-radius:14px;background:linear-gradient(135deg,#0c1932,#101e3d)}
+.knowledge-import-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:9px 0}
+.knowledge-import-row input{min-width:0;flex:1;color:#d9e9ff;font-size:12px}
+.knowledge-import-row button{white-space:nowrap}
+.knowledge-import>small{display:block;color:#91a9c9;line-height:1.7}
+.knowledge-import-status{margin:9px 0 0;color:#70dfff;font-size:12px;line-height:1.6}
+@media(max-width:520px){.knowledge-import-row{align-items:stretch;flex-direction:column}.knowledge-import-row button{width:100%}}
