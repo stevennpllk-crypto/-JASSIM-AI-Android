@@ -182,16 +182,22 @@ class KnowledgeStore:
                 ))
                 db.commit()
                 return {"id": existing[0], "action": "updated"}
-            cur = db.execute("""
+            insert_sql = """
                 INSERT INTO knowledge_documents
                 (owner_id,source_key,content_hash,title,content,language,
                  source_url,license_name,metadata_json)
                 VALUES(?,?,?,?,?,?,?,?,?)
-            """, tuple(item[k] for k in (
+            """
+            values = tuple(item[k] for k in (
                 "owner_id", "source_key", "content_hash", "title", "content",
                 "language", "source_url", "license_name", "metadata_json"
-            )))
-            doc_id = cur.lastrowid
+            ))
+            if self.backend == "postgresql":
+                cur = db.execute(insert_sql + " RETURNING id", values)
+                doc_id = cur.fetchone()[0]
+            else:
+                cur = db.execute(insert_sql, values)
+                doc_id = cur.lastrowid
             db.commit()
             return {"id": doc_id, "action": "added"}
         finally:
