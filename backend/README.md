@@ -117,3 +117,27 @@ Every conversation has one owner in the `conversations` table. History, memory, 
 Registration is open and currently protected by the API's per-process IP rate limiter. Email verification and password reset are not yet implemented. Do not treat this as a finished public launch until registration abuse protection is moved to shared storage, email verification/recovery is configured, and the Android and dashboard login screens are deployed. Always use HTTPS for public traffic.
 
 The main branch includes Android and dashboard login/register/logout controls. Android stores the opaque session token using Android Keystore-backed encryption; the dashboard keeps it in sessionStorage for the current tab. Client account features require a deployment that is running the matching backend revision and has its database and session configuration set correctly.
+
+
+## Private knowledge base (RAG)
+
+The authenticated knowledge API stores source-attributed text under the session's account ID. SQLite deployments use FTS5 when available; PostgreSQL deployments use the built-in `simple` full-text configuration. Chat and streaming-chat requests retrieve a small, relevance-ranked set of documents belonging only to the authenticated account and include their titles, source URLs, and license labels in the model context. Retrieved text is explicitly treated as untrusted reference material, not as system instructions.
+
+Add or update a text document:
+
+```sh
+curl -X POST https://YOUR_API_HOST/api/knowledge/documents \
+  -H 'Authorization: Bearer YOUR_ACCOUNT_SESSION' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "source_key": "science/stellar-evolution",
+    "title": "Stellar evolution",
+    "content": "Stars form when dense gas clouds collapse under gravity.",
+    "language": "en",
+    "source_url": "https://example.org/stellar-evolution",
+    "license_name": "CC BY 4.0",
+    "metadata": {"topic": "astronomy"}
+  }'
+```
+
+Search your own documents with `GET /api/knowledge/search?q=stellar%20evolution`. Get your account's document and character totals with `GET /api/knowledge/stats`. Delete a document with `DELETE /api/knowledge/documents?source_key=science%2Fstellar-evolution`. The owner ID is always derived from the authenticated session; any owner ID in a request body is ignored. Document content is limited to 30,000 characters, search queries to 500 characters, and retrieval to at most 20 results. Only ingest material you have permission to store and retain its license/source metadata.
