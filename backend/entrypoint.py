@@ -84,6 +84,7 @@ def ensure_private_model(ollama_env):
 
         if not model_is_installed(ollama_json("/api/tags", timeout=5)):
             print("[JASSIM] Downloading the configured private model: " + OLLAMA_MODEL, flush=True)
+            account = pwd.getpwnam("ollama")
             ollama_pull_process = subprocess.Popen(
                 ["ollama", "pull", OLLAMA_MODEL],
                 env=ollama_env,
@@ -164,6 +165,7 @@ def main():
         raise SystemExit("JASSIM_DATA_DIR is not writable by the application user")
 
     print("[JASSIM] Starting private API before model initialization completes.", flush=True)
+    account = pwd.getpwnam("jassim")
     api_process = subprocess.Popen(
         [sys.executable, "/app/server.py"],
         env=os.environ.copy(),
