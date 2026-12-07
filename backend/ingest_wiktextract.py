@@ -128,22 +128,22 @@ def record_to_document(record, edition="en", languages=("ar", "en", "fr"),
     ]
     if pos:
         sections.append(f"Part of speech: {pos}")
-    sections.append("Definitions / glosses:\\n" + "\\n".join(f"- {x}" for x in glosses))
+    sections.append("Definitions / glosses:\n" + "\n".join(f"- {x}" for x in glosses))
     if translations:
-        sections.append("Translations:\\n" + "\\n".join(f"- {x}" for x in translations))
+        sections.append("Translations:\n" + "\n".join(f"- {x}" for x in translations))
     if synonyms:
-        sections.append("Synonyms:\\n" + ", ".join(synonyms))
+        sections.append("Synonyms:\n" + ", ".join(synonyms))
     if antonyms:
-        sections.append("Antonyms:\\n" + ", ".join(antonyms))
+        sections.append("Antonyms:\n" + ", ".join(antonyms))
     if related:
-        sections.append("Related terms:\\n" + ", ".join(related))
+        sections.append("Related terms:\n" + ", ".join(related))
     if forms:
-        sections.append("Forms:\\n" + ", ".join(forms))
+        sections.append("Forms:\n" + ", ".join(forms))
     if sounds:
         sections.append("Pronunciation: " + ", ".join(sounds))
     if examples:
-        sections.append("Examples:\\n" + "\\n".join(f"- {x}" for x in examples))
-    content = "\\n\\n".join(sections)[:30_000]
+        sections.append("Examples:\n" + "\n".join(f"- {x}" for x in examples))
+    content = "\n\n".join(sections)[:30_000]
 
     key_seed = f"{edition}|{lang_code}|{word.casefold()}|{pos.casefold()}"
     key_hash = hashlib.sha256(key_seed.encode("utf-8")).hexdigest()[:32]
