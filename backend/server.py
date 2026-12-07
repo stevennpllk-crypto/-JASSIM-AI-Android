@@ -849,7 +849,9 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     counts = {
                         "messages": db.execute("SELECT COUNT(*) FROM messages").fetchone()[0],
-                        "memories": db.execute("SELECT COUNT(*) FROM memories").fetchone()[0],
+                        "conversation_memories": db.execute("SELECT COUNT(*) FROM memories").fetchone()[0],
+                        "account_memories": db.execute("SELECT COUNT(*) FROM user_memories").fetchone()[0],
+                        "knowledge_documents": db.execute("SELECT COUNT(*) FROM knowledge_documents").fetchone()[0],
                     }
                 finally:
                     db.close()
