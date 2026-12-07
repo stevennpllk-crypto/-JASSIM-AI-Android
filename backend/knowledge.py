@@ -127,7 +127,7 @@ class KnowledgeStore:
                 (item["owner_id"], item["source_key"]),
             ).fetchone()
             if existing and existing["content_hash"] == item["content_hash"]:
-                return {"id": existing["id"], "changed": False}
+                return {"id": existing["id"], "action": "unchanged"}
             if existing:
                 db.execute("""
                     UPDATE knowledge_documents
@@ -139,7 +139,7 @@ class KnowledgeStore:
                     item["language"], item["source_url"], item["license_name"],
                     item["metadata_json"], existing["id"], item["owner_id"],
                 ))
-                return {"id": existing["id"], "changed": True}
+                return {"id": existing["id"], "action": "updated"}
             cur = db.execute("""
                 INSERT INTO knowledge_documents
                 (owner_id,source_key,content_hash,title,content,language,
@@ -149,97 +149,12 @@ class KnowledgeStore:
                 "owner_id","source_key","content_hash","title","content",
                 "language","source_url","license_name","metadata_json"
             )))
-            return {"id": cur.lastrowid, "changed": True}
+            return {"id": cur.lastrowid, "action": "added"}
 
     def ingest(self, documents: Iterable[Mapping]) -> dict:
-        added = changed = unchanged = 0
+        counts = {"added": 0, "changed": 0, "unchanged": 0}
         for document in documents:
             result = self.upsert(document)
-            if not result["changed"]:
-                unchanged += 1
-            elif result["id"]:
-                # A stable source key may already exist; upsert reports changed.
-                with self._connect() as db:
-                    row = db.execute(
-                        "SELECT created_at=updated_at AS fresh FROM knowledge_documents WHERE id=?",
-                        (result["id"],),
-                    ).fetchone()
-                if row and row["fresh"]:
-                    added += 1
-                else:
-                    changed += 1
-        return {"added": added, "changed": changed, "unchanged": unchanged}
+            counts[result["action"]] += 1
+        return counts
 
-    def search(self, owner_id: str, query: str, limit: int = DEFAULT_LIMIT) -> list[dict]:
-        owner_id = str(owner_id).strip()
-        query = str(query).strip()
-        if not owner_id:
-            raise ValueError("owner_id_required")
-        if not query:
-            return []
-        if len(query) > MAX_QUERY_CHARS:
-            raise ValueError("query_too_long")
-        limit = max(1, min(int(limit), MAX_LIMIT))
-        with self._connect() as db:
-            rows = []
-            if self.fts_available:
-                # Quoting user terms prevents FTS operators from changing the query.
-                terms = re.findall(r"[\w\u0600-\u06ff]+", query, flags=re.UNICODE)
-                if terms:
-                    match = " AND ".join('"' + term.replace('"', '""') + '"' for term in terms[:20])
-                    try:
-                        rows = db.execute("""
-                            SELECT d.id,d.title,d.content,d.language,d.source_url,
-                                   d.license_name,d.metadata_json,
-                                   bm25(knowledge_fts) AS rank
-                            FROM knowledge_fts f
-                            JOIN knowledge_documents d ON d.id=f.rowid
-                            WHERE knowledge_fts MATCH ? AND d.owner_id=?
-                            ORDER BY rank LIMIT ?
-                        """, (match, owner_id, limit)).fetchall()
-                    except sqlite3.OperationalError:
-                        rows = []
-            if not rows:
-                terms = [t for t in re.findall(r"[\w\u0600-\u06ff]+", query, flags=re.UNICODE) if len(t) > 1][:8]
-                if not terms:
-                    return []
-                where = " AND ".join("(title LIKE ? OR content LIKE ?)" for _ in terms)
-                params = []
-                for term in terms:
-                    pattern = "%" + term.replace("%", "\\%").replace("_", "\\_") + "%"
-                    params.extend([pattern, pattern])
-                rows = db.execute(f"""
-                    SELECT id,title,content,language,source_url,license_name,metadata_json
-                    FROM knowledge_documents
-                    WHERE owner_id=? AND {where}
-                    ORDER BY updated_at DESC LIMIT ?
-                """, [owner_id, *params, limit]).fetchall()
-            return [{
-                "id": row["id"],
-                "title": row["title"],
-                "content": row["content"],
-                "language": row["language"],
-                "source_url": row["source_url"],
-                "license_name": row["license_name"],
-                "metadata": json.loads(row["metadata_json"] or "{}"),
-            } for row in rows]
-
-    def delete(self, owner_id: str, source_key: str) -> bool:
-        with self._connect() as db:
-            cur = db.execute(
-                "DELETE FROM knowledge_documents WHERE owner_id=? AND source_key=?",
-                (str(owner_id), str(source_key)),
-            )
-            return cur.rowcount > 0
-
-    def stats(self, owner_id: str) -> dict:
-        with self._connect() as db:
-            row = db.execute("""
-                SELECT COUNT(*) AS documents, COALESCE(SUM(length(content)),0) AS characters
-                FROM knowledge_documents WHERE owner_id=?
-            """, (str(owner_id),)).fetchone()
-            return {
-                "documents": row["documents"],
-                "characters": row["characters"],
-                "search_backend": "sqlite-fts5" if self.fts_available else "sqlite-like",
-            }
