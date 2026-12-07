@@ -315,7 +315,7 @@ def set_account_memory(user_id, content):
             current = row[0] if row else ""
             entries = [item.strip() for item in current.splitlines() if item.strip()]
             if content not in entries:
-                merged = (current + "\\n" + content).strip() if current else content
+                merged = (current + "\n" + content).strip() if current else content
             else:
                 merged = current
             if len(merged) > 5000:
@@ -1096,7 +1096,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(400, {"error": "memory_content_required"})
                     return
                 set_memory(conversation_id, memory_text, identity["user_id"])
-                answer = "حفظت هذه المعلومة في ذاكرة هذه المحادثة. يمكنك عرضها بقول «ماذا تتذكر عني؟» أو مسحها بقول «انسَ ذاكرتي»."
+                answer = "حفظت هذه المعلومة في ذاكرة هذه المحادثة. يمكنك عرضها بقول «اعرض ذاكرة هذه المحادثة» أو مسحها بقول «امسح ذاكرة هذه المحادثة»."
                 save_message(conversation_id, "user", message, identity["user_id"])
                 save_message(conversation_id, "assistant", answer, identity["user_id"])
                 if streaming:
