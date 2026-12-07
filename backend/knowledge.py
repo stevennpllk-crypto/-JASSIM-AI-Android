@@ -1,8 +1,8 @@
-"""JASSIM AI knowledge store: source-attributed, user-scoped text retrieval.
+"""Owner-scoped, source-attributed knowledge storage for JASSIM AI.
 
-This module is deliberately independent of the chat server so it can be tested
-and migrated without changing the existing conversation database. It uses
-SQLite FTS5 when available and a bounded LIKE fallback otherwise.
+SQLite uses FTS5 when available; PostgreSQL uses its built-in full-text search.
+The store accepts an injected connection factory so chat data and knowledge can
+share the same durable database in deployed environments.
 """
 from __future__ import annotations
 
@@ -17,22 +17,57 @@ MAX_DOCUMENT_CHARS = 30_000
 MAX_QUERY_CHARS = 500
 DEFAULT_LIMIT = 8
 MAX_LIMIT = 20
+_TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 
 
 class KnowledgeStore:
-    def __init__(self, database_path: str | Path):
-        self.path = Path(database_path)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+    def __init__(self, database_path: str | Path | None = None, *,
+                 connection_factory=None, backend: str = "sqlite"):
+        if connection_factory is None and database_path is None:
+            raise ValueError("database_path_or_connection_factory_required")
+        self.path = Path(database_path) if database_path is not None else None
+        self.connection_factory = connection_factory
+        self.backend = "postgresql" if backend == "postgresql" else "sqlite"
+        if self.path is not None:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.fts_available = False
         self._initialize()
 
     def _connect(self):
+        if self.connection_factory is not None:
+            return self.connection_factory()
         db = sqlite3.connect(self.path, timeout=20)
-        db.row_factory = sqlite3.Row
         db.execute("PRAGMA journal_mode=WAL")
         return db
 
     def _initialize(self):
-        with self._connect() as db:
+        db = self._connect()
+        try:
+            if self.backend == "postgresql":
+                db.execute("""
+                    CREATE TABLE IF NOT EXISTS knowledge_documents (
+                        id BIGSERIAL PRIMARY KEY,
+                        owner_id TEXT NOT NULL,
+                        source_key TEXT NOT NULL,
+                        content_hash TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        content TEXT NOT NULL,
+                        language TEXT NOT NULL DEFAULT 'und',
+                        source_url TEXT NOT NULL DEFAULT '',
+                        license_name TEXT NOT NULL DEFAULT '',
+                        metadata_json TEXT NOT NULL DEFAULT '{}',
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        UNIQUE(owner_id, source_key)
+                    )
+                """)
+                db.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_knowledge_owner_updated
+                    ON knowledge_documents(owner_id, updated_at DESC)
+                """)
+                db.commit()
+                return
+
             db.execute("""
                 CREATE TABLE IF NOT EXISTS knowledge_documents (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -87,9 +122,14 @@ class KnowledgeStore:
                 self.fts_available = True
             except sqlite3.OperationalError:
                 self.fts_available = False
+            db.commit()
+        finally:
+            db.close()
 
     @staticmethod
     def _validate_document(document: Mapping):
+        if not isinstance(document, Mapping):
+            raise ValueError("document_must_be_object")
         owner_id = str(document.get("owner_id", "")).strip()
         source_key = str(document.get("source_key", "")).strip()
         title = str(document.get("title", "")).strip()
@@ -121,13 +161,14 @@ class KnowledgeStore:
 
     def upsert(self, document: Mapping) -> dict:
         item = self._validate_document(document)
-        with self._connect() as db:
+        db = self._connect()
+        try:
             existing = db.execute(
                 "SELECT id,content_hash FROM knowledge_documents WHERE owner_id=? AND source_key=?",
                 (item["owner_id"], item["source_key"]),
             ).fetchone()
-            if existing and existing["content_hash"] == item["content_hash"]:
-                return {"id": existing["id"], "action": "unchanged"}
+            if existing and existing[1] == item["content_hash"]:
+                return {"id": existing[0], "action": "unchanged"}
             if existing:
                 db.execute("""
                     UPDATE knowledge_documents
@@ -137,24 +178,138 @@ class KnowledgeStore:
                 """, (
                     item["content_hash"], item["title"], item["content"],
                     item["language"], item["source_url"], item["license_name"],
-                    item["metadata_json"], existing["id"], item["owner_id"],
+                    item["metadata_json"], existing[0], item["owner_id"],
                 ))
-                return {"id": existing["id"], "action": "updated"}
+                db.commit()
+                return {"id": existing[0], "action": "updated"}
             cur = db.execute("""
                 INSERT INTO knowledge_documents
                 (owner_id,source_key,content_hash,title,content,language,
                  source_url,license_name,metadata_json)
                 VALUES(?,?,?,?,?,?,?,?,?)
             """, tuple(item[k] for k in (
-                "owner_id","source_key","content_hash","title","content",
-                "language","source_url","license_name","metadata_json"
+                "owner_id", "source_key", "content_hash", "title", "content",
+                "language", "source_url", "license_name", "metadata_json"
             )))
-            return {"id": cur.lastrowid, "action": "added"}
+            doc_id = cur.lastrowid
+            db.commit()
+            return {"id": doc_id, "action": "added"}
+        finally:
+            db.close()
 
     def ingest(self, documents: Iterable[Mapping]) -> dict:
         counts = {"added": 0, "changed": 0, "unchanged": 0}
         for document in documents:
             result = self.upsert(document)
-            counts[result["action"]] += 1
+            action = "changed" if result["action"] == "updated" else result["action"]
+            counts[action] += 1
         return counts
 
+    def search(self, owner_id: str, query: str, limit: int = DEFAULT_LIMIT) -> list[dict]:
+        owner_id = str(owner_id or "").strip()
+        query = str(query or "").strip()
+        if not owner_id or len(owner_id) > 200:
+            raise ValueError("owner_id_required")
+        if not query:
+            return []
+        if len(query) > MAX_QUERY_CHARS:
+            raise ValueError("query_too_large")
+        try:
+            limit = max(1, min(int(limit), MAX_LIMIT))
+        except (TypeError, ValueError):
+            limit = DEFAULT_LIMIT
+        tokens = _TOKEN_RE.findall(query)[:12]
+        if not tokens:
+            return []
+        db = self._connect()
+        try:
+            if self.backend == "postgresql":
+                rows = db.execute("""
+                    SELECT id,title,content,language,source_url,license_name,
+                           metadata_json,source_key,updated_at
+                    FROM knowledge_documents
+                    WHERE owner_id=?
+                      AND to_tsvector('simple', title || ' ' || content)
+                          @@ plainto_tsquery('simple', ?)
+                    ORDER BY ts_rank(
+                        to_tsvector('simple', title || ' ' || content),
+                        plainto_tsquery('simple', ?)
+                    ) DESC
+                    LIMIT ?
+                """, (owner_id, " ".join(tokens), " ".join(tokens), limit)).fetchall()
+            elif self.fts_available:
+                fts_query = " AND ".join('"' + token.replace('"', '""') + '"' for token in tokens)
+                try:
+                    rows = db.execute("""
+                        SELECT d.id,d.title,d.content,d.language,d.source_url,
+                               d.license_name,d.metadata_json,d.source_key,d.updated_at
+                        FROM knowledge_fts
+                        JOIN knowledge_documents d ON d.id=knowledge_fts.rowid
+                        WHERE knowledge_fts MATCH ? AND d.owner_id=?
+                        ORDER BY bm25(knowledge_fts)
+                        LIMIT ?
+                    """, (fts_query, owner_id, limit)).fetchall()
+                except sqlite3.OperationalError:
+                    rows = self._like_search(db, owner_id, tokens, limit)
+            else:
+                rows = self._like_search(db, owner_id, tokens, limit)
+            return [{
+                "id": row[0], "title": row[1], "content": row[2],
+                "language": row[3], "source_url": row[4],
+                "license_name": row[5],
+                "metadata": self._parse_metadata(row[6]),
+                "source_key": row[7], "updated_at": str(row[8]),
+            } for row in rows]
+        finally:
+            db.close()
+
+    @staticmethod
+    def _parse_metadata(raw):
+        try:
+            value = json.loads(raw or "{}")
+            return value if isinstance(value, dict) else {}
+        except (TypeError, ValueError):
+            return {}
+
+    @staticmethod
+    def _like_search(db, owner_id, tokens, limit):
+        clauses = " AND ".join("(LOWER(title || ' ' || content) LIKE ?)" for _ in tokens)
+        params = [owner_id] + ["%" + token.lower() + "%" for token in tokens] + [limit]
+        return db.execute(f"""
+            SELECT id,title,content,language,source_url,license_name,
+                   metadata_json,source_key,updated_at
+            FROM knowledge_documents
+            WHERE owner_id=? AND {clauses}
+            ORDER BY updated_at DESC
+            LIMIT ?
+        """, tuple(params)).fetchall()
+
+    def delete(self, owner_id: str, source_key: str) -> bool:
+        owner_id = str(owner_id or "").strip()
+        source_key = str(source_key or "").strip()
+        if not owner_id or not source_key:
+            return False
+        db = self._connect()
+        try:
+            cursor = db.execute(
+                "DELETE FROM knowledge_documents WHERE owner_id=? AND source_key=?",
+                (owner_id, source_key),
+            )
+            db.commit()
+            return cursor.rowcount > 0
+        finally:
+            db.close()
+
+    def stats(self, owner_id: str) -> dict:
+        owner_id = str(owner_id or "").strip()
+        if not owner_id:
+            raise ValueError("owner_id_required")
+        db = self._connect()
+        try:
+            row = db.execute("""
+                SELECT COUNT(*),COALESCE(SUM(LENGTH(content)),0)
+                FROM knowledge_documents WHERE owner_id=?
+            """, (owner_id,)).fetchone()
+            return {"documents": int(row[0]), "characters": int(row[1])}
+        finally:
+            db.close()
