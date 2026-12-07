@@ -59,6 +59,15 @@
           <label for="knowledgeQuery">ابحث في قاعدة المعرفة</label>
           <div class="knowledge-search"><input id="knowledgeQuery" type="search" placeholder="اكتب مصطلحاً أو سؤالاً"><button class="primary" id="searchKnowledge">بحث</button></div>
           <div id="knowledgeResults" class="knowledge-results" aria-live="polite">لا توجد نتائج محمّلة.</div>
+          <div class="knowledge-import">
+            <label for="knowledgeFile">أضف ملفاً إلى معرفة JASSIM</label>
+            <div class="knowledge-import-row">
+              <input id="knowledgeFile" type="file" accept=".txt,.md,.markdown,text/plain,text/markdown">
+              <button class="secondary" id="importKnowledgeFile" type="button">استيراد الملف</button>
+            </div>
+            <small>يدعم TXT وMarkdown حتى 60 كيلوبايت لكل ملف. تُحفظ الملفات في مساحة حسابك الخاصة.</small>
+            <p id="knowledgeImportStatus" class="knowledge-import-status" aria-live="polite">اختر ملفاً نصياً لبدء الاستيراد.</p>
+          </div>
         </article>
       </div>
       <article class="panel history-panel"><div class="panel-head"><div><h3>سجل المحادثة الحالية</h3><p>عرض الرسائل المحفوظة في الخادم للمحادثة الحالية.</p></div><button class="secondary" id="loadHistory">تحميل السجل</button></div><pre id="historyOutput" class="history-output">لا توجد بيانات محمّلة.</pre></article>
