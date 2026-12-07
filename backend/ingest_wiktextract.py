@@ -14,6 +14,8 @@ import gzip
 import hashlib
 import json
 import sys
+from collections import Counter
+from itertools import islice
 from pathlib import Path
 from urllib.parse import quote
 
@@ -201,12 +203,16 @@ def main():
     parser.add_argument("--edition", choices=("en", "fr"), default="en", help="Wiktionary edition used as the source of the dump.")
     parser.add_argument("--languages", default="ar,en,fr", help="Comma-separated language codes to retain.")
     parser.add_argument("--batch-size", type=int, default=250, help="Rows per database transaction (1..1000).")
+    parser.add_argument("--max-documents", type=int, default=0, help="Optional cap for a controlled sample; 0 means all matching records.")
+    parser.add_argument("--dry-run", action="store_true", help="Scan and count matching records without writing to the database.")
     parser.add_argument("--database", type=Path, default=None, help="Optional SQLite database path; otherwise uses JASSIM_DATA_DIR or DATABASE_URL.")
     parser.add_argument("--owner-id", default=SHARED_KNOWLEDGE_OWNER, help="Admin-only knowledge namespace; default is the shared JASSIM corpus.")
     args = parser.parse_args()
 
     if not args.input.is_file():
         parser.error(f"Input file does not exist: {args.input}")
+    if args.max_documents < 0:
+        parser.error("--max-documents cannot be negative")
     languages = tuple(dict.fromkeys(x.strip() for x in args.languages.split(",") if x.strip()))
     if not languages or len(languages) > 20 or any(len(x) > 24 for x in languages):
         parser.error("Provide between 1 and 20 valid language codes.")
@@ -218,16 +224,26 @@ def main():
     finally:
         db.close()
 
+    documents = iter_documents(args.input, args.edition, languages)
+    if args.max_documents:
+        documents = islice(documents, args.max_documents)
+    print(f"Reading {args.input} for language codes: {', '.join(languages)}")
+    if args.dry_run:
+        counts = Counter(document["language"] for document in documents)
+        print(json.dumps({
+            "dry_run": True,
+            "matching_documents": sum(counts.values()),
+            "language_counts": dict(counts),
+            "database_written": False,
+        }, ensure_ascii=False, indent=2))
+        return
+
     store = KnowledgeStore(
         connection_factory=lambda: storage.connect(sqlite_path=sqlite_path),
         backend=storage.backend_name(),
     )
-    print(f"Importing {args.input} for language codes: {', '.join(languages)}")
     print(f"Database backend: {storage.backend_name()}; owner namespace: {args.owner_id}")
-    totals = store.ingest(
-        iter_documents(args.input, args.edition, languages),
-        batch_size=args.batch_size,
-    )
+    totals = store.ingest(documents, batch_size=args.batch_size)
     print(json.dumps({"result": totals, "stats": store.stats(args.owner_id)}, ensure_ascii=False, indent=2))
 
 
