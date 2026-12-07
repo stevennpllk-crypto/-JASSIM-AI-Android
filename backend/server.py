@@ -282,14 +282,100 @@ def clear_memory(conversation_id, user_id="legacy-owner"):
             db.close()
 
 
+def get_account_memory(user_id):
+    user_id = str(user_id or "").strip()
+    if not user_id or len(user_id) > 200:
+        raise ValueError("user_id_required")
+    with DB_LOCK:
+        db = connect_db()
+        try:
+            row = db.execute(
+                "SELECT content FROM user_memories WHERE user_id=?",
+                (user_id,)
+            ).fetchone()
+            return row[0] if row else ""
+        finally:
+            db.close()
+
+
+def set_account_memory(user_id, content):
+    user_id = str(user_id or "").strip()
+    content = str(content or "").strip()
+    if not user_id or len(user_id) > 200:
+        raise ValueError("user_id_required")
+    if not content or len(content) > 2000:
+        raise ValueError("memory_must_be_1_to_2000_chars")
+    with DB_LOCK:
+        db = connect_db()
+        try:
+            row = db.execute(
+                "SELECT content FROM user_memories WHERE user_id=?",
+                (user_id,)
+            ).fetchone()
+            current = row[0] if row else ""
+            entries = [item.strip() for item in current.splitlines() if item.strip()]
+            if content not in entries:
+                merged = (current + "\\n" + content).strip() if current else content
+            else:
+                merged = current
+            if len(merged) > 5000:
+                raise ValueError("account_memory_limit_exceeded")
+            now = datetime.now(timezone.utc).isoformat()
+            db.execute(
+                """INSERT INTO user_memories(user_id,content,updated_at)
+                   VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET
+                   content=excluded.content,updated_at=excluded.updated_at""",
+                (user_id, merged, now)
+            )
+            db.commit()
+            return merged
+        finally:
+            db.close()
+
+
+def clear_account_memory(user_id):
+    user_id = str(user_id or "").strip()
+    if not user_id:
+        return False
+    with DB_LOCK:
+        db = connect_db()
+        try:
+            cursor = db.execute("DELETE FROM user_memories WHERE user_id=?", (user_id,))
+            db.commit()
+            return cursor.rowcount > 0
+        finally:
+            db.close()
+
+
+def account_memory_command(message):
+    text = str(message).strip()
+    for prefix in (
+        "تذكر عني أن ", "تذكّر عني أن ", "احفظ عني أن ",
+        "احفظ في ذاكرتك أن ", "احتفظ في ذاكرتك بأن ",
+    ):
+        if text.startswith(prefix):
+            return "save", text[len(prefix):].strip()
+    if text in (
+        "ماذا تتذكر عني؟", "ماذا تتذكر عني", "اعرض ذاكرة حسابي",
+        "اعرض ذاكرتي الدائمة", "اعرض ما حفظته عني",
+    ):
+        return "show", ""
+    if text in (
+        "انسَ ذاكرتي", "انس ذاكرتي", "امسح ذاكرتي",
+        "احذف ذاكرتي", "امسح ذاكرة حسابي",
+    ):
+        return "clear", ""
+    return "", ""
+
+
 def memory_command(message):
     text = str(message).strip()
     for prefix in ("تذكر أن ", "تذكّر أن ", "احفظ أن ", "تذكر ان ", "احفظ ان "):
         if text.startswith(prefix):
             return "save", text[len(prefix):].strip()
-    if text in ("ماذا تتذكر عني؟", "ماذا تتذكر عني", "اعرض ذاكرتك", "اعرض ما حفظته"):
+    if text in ("اعرض ذاكرة هذه المحادثة", "ماذا حفظت في هذه المحادثة؟"):
         return "show", ""
-    if text in ("انسَ ذاكرتي", "انس ذاكرتي", "امسح ذاكرتي", "احذف ذاكرتي"):
+    if text in ("امسح ذاكرة هذه المحادثة", "احذف ذاكرة هذه المحادثة"):
         return "clear", ""
     return "", ""
 
