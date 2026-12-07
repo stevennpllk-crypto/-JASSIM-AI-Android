@@ -110,6 +110,9 @@ public class MainActivity extends Activity {
     // The registry contains an endpoint only after explicit owner opt-in.
     private static final String DISCOVERY_URL =
         "https://stevennpllk-crypto.github.io/-JASSIM-AI-Android/connection.json";
+    // Built-in private JASSIM endpoint; no user-entered URL or provider fallback.
+    private static final String DEFAULT_SERVER_URL =
+        "https://jassim-ai-core-final-production.up.railway.app";
 
     private void autoConnect() {
         executor.execute(() -> {
@@ -139,7 +142,7 @@ public class MainActivity extends Activity {
                     }
                 }
             } catch (Exception ignored) {
-                // Retain the last manually configured or previously discovered private endpoint.
+                // Use the built-in private JASSIM endpoint when discovery is unavailable.
             } finally {
                 if (discovery != null) discovery.disconnect();
             }
@@ -155,8 +158,8 @@ public class MainActivity extends Activity {
                     status.setTextColor(0xFFFF7777);
                 } else {
                     status.setText(endpoint.isEmpty()
-                        ? "● تعذر تحديث الرابط — نجرب آخر عنوان محفوظ"
-                        : "● تم اكتشاف الخادم تلقائياً — جارٍ الاتصال...");
+                        ? "● جارٍ الاتصال بخادم JASSIM الخاص..."
+                        : "● تم اكتشاف خادم JASSIM الخاص — جارٍ الاتصال...");
                     checkHealth();
                     if (readApiToken().isEmpty()) {
                         status.setText("● أنشئ حساباً أو سجّل الدخول للبدء");
@@ -267,10 +270,6 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams newLp = new LinearLayout.LayoutParams(dp(40), dp(38));
         newLp.setMargins(dp(5), 0, 0, 0);
         header.addView(newChat, newLp);
-        Button settings = actionButton("⚙", "إعدادات الاتصال", () -> endpointDialog());
-        LinearLayout.LayoutParams settingsLp = new LinearLayout.LayoutParams(dp(40), dp(38));
-        settingsLp.setMargins(dp(5), 0, 0, 0);
-        header.addView(settings, settingsLp);
         root.addView(header);
 
         status = new TextView(this);
@@ -401,7 +400,9 @@ public class MainActivity extends Activity {
     }
 
     private String baseUrl() {
-        String endpoint = prefs.getString("endpoint", "").trim();
+        String endpoint = prefs.getString("endpoint", DEFAULT_SERVER_URL);
+        if (endpoint == null || endpoint.trim().isEmpty()) endpoint = DEFAULT_SERVER_URL;
+        endpoint = endpoint.trim();
         while (endpoint.endsWith("/")) endpoint = endpoint.substring(0, endpoint.length() - 1);
         return endpoint;
     }
@@ -881,68 +882,6 @@ public class MainActivity extends Activity {
                 if (connection != null) connection.disconnect();
             }
         });
-    }
-
-    private void endpointDialog() {
-        LinearLayout fields = new LinearLayout(this);
-        fields.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int)(18 * getResources().getDisplayMetrics().density);
-        fields.setPadding(pad, pad / 2, pad, 0);
-
-        EditText field = new EditText(this);
-        field.setSingleLine(true);
-        field.setHint("https://your-server.trycloudflare.com");
-        field.setText(prefs.getString("endpoint", ""));
-        fields.addView(field);
-
-        EditText tokenField = new EditText(this);
-        tokenField.setSingleLine(true);
-        tokenField.setHint("رمز إداري قديم (اختياري للمطور)");
-        tokenField.setInputType(android.text.InputType.TYPE_CLASS_TEXT
-            | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        // Never prefill the account session token into the legacy developer-token field.
-        tokenField.setText("");
-        fields.addView(tokenField);
-
-        new AlertDialog.Builder(this)
-            .setTitle("اتصال خادم JASSIM AI")
-            .setMessage("المستخدم العادي لا يحتاج رمز API؛ استخدم زر حساب لتسجيل الدخول. هذا الحقل اختياري للمطور فقط.")
-            .setView(fields)
-            .setNegativeButton("إلغاء", null)
-            .setPositiveButton("حفظ وفحص", (d, w) -> {
-                String value = field.getText().toString().trim();
-                String token = tokenField.getText().toString().trim();
-                if (!value.isEmpty() && !value.startsWith("https://")) {
-                    Toast.makeText(this, "الحماية مفعّلة: يجب استخدام رابط HTTPS فقط", Toast.LENGTH_LONG).show();
-                    return;
-                }
-                if (value.isEmpty()) {
-                    Toast.makeText(this, "أدخل رابط الخادم", Toast.LENGTH_LONG).show();
-                    return;
-                }
-                try {
-                    String normalizedEndpoint = value;
-                    while (normalizedEndpoint.endsWith("/")) {
-                        normalizedEndpoint = normalizedEndpoint.substring(0, normalizedEndpoint.length() - 1);
-                    }
-                    boolean endpointChanged = !normalizedEndpoint.equals(baseUrl());
-                    // Bearer session tokens belong to one server; never forward them to a newly configured host.
-                    if (endpointChanged) saveApiToken("");
-                    if (!token.isEmpty()) saveApiToken(token);
-                    prefs.edit().putString("endpoint", normalizedEndpoint).apply();
-                    checkHealth();
-                    if (readApiToken().isEmpty()) {
-                        d.dismiss();
-                        status.setText("● تم تغيير الخادم — سجّل الدخول مجدداً");
-                        status.setTextColor(0xFFFFC36B);
-                        accountDialog();
-                    } else {
-                        loadHistory();
-                    }
-                } catch (Exception e) {
-                    Toast.makeText(this, "تعذر حفظ الرمز بأمان على هذا الجهاز", Toast.LENGTH_LONG).show();
-                }
-            }).show();
     }
 
     @Override protected void onDestroy() {
