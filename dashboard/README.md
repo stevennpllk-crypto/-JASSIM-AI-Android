@@ -18,3 +18,8 @@ Configure the base URL of the JASSIM API (without `/api/chat`). The dashboard ca
 The current API must permit browser CORS from the dashboard origin. Do not expose an unauthenticated API publicly. Use HTTPS, authentication, rate limits, and private networking before public deployment.
 
 This dashboard displays only values actually returned by the server; it does not fabricate CPU, RAM, GPU, or online status.
+
+- `GET /api/memory/account`, `POST /api/memory/account`, `DELETE /api/memory/account` (authenticated long-term account memory)
+- `GET /api/knowledge/stats` and `GET /api/knowledge/search?q=...` (authenticated personal/shared knowledge statistics and search)
+
+The **الذاكرة وقاعدة المعرفة** page reads these account-scoped endpoints to display and manage opt-in memory, report personal/shared corpus totals, and search source-attributed reference documents. The memory panel is available only after sign-in.

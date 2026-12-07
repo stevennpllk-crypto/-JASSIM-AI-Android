@@ -1,6 +1,6 @@
 {
-  "status": "offline",
-  "url": "",
-  "updated_at": null,
+  "status": "configured",
+  "url": "https://jassim-ai-core-final-production.up.railway.app",
+  "updated_at": "2026-12-07",
   "service": "JASSIM AI"
 }

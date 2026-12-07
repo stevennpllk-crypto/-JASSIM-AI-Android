@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: jassim-android-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -42,6 +46,9 @@ jobs:
 
       - name: Build private Ollama runtime image
         run: docker build --pull -t jassim-ai:ci .
+
+      - name: Verify private runtime users
+        run: docker run --rm --entrypoint sh jassim-ai:ci -c 'id jassim && id ollama'
 
       - name: Validate dashboard JavaScript and local assets
         run: |

@@ -27,6 +27,12 @@ class SinglePrivateEngineTest(unittest.TestCase):
         self.assertNotIn("الخدمة الاحتياطية متاحة", android)
         self.assertIn("لن تُرسل رسائلك إلى أي مزوّد خارجي", android)
         self.assertIn('prefs.getString("endpoint", "")', android)
+        self.assertIn("DISCOVERY_URL", android)
+        self.assertIn('"configured".equals(registryStatus)', android)
+        self.assertNotIn("endpointDialog", android)
+        self.assertNotIn("your-server.trycloudflare.com", android)
+        self.assertNotIn("رمز إداري قديم", android)
+        self.assertIn("خادم JASSIM الخاص غير منشور حالياً", android)
 
     def test_clients_have_no_provider_evaluation_controls(self):
         android = ANDROID_CHAT.read_text(encoding="utf-8")

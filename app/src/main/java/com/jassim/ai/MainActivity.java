@@ -110,7 +110,6 @@ public class MainActivity extends Activity {
     // The registry contains an endpoint only after explicit owner opt-in.
     private static final String DISCOVERY_URL =
         "https://stevennpllk-crypto.github.io/-JASSIM-AI-Android/connection.json";
-
     private void autoConnect() {
         executor.execute(() -> {
             String discovered = "";
@@ -132,31 +131,32 @@ public class MainActivity extends Activity {
                     }
                     JSONObject registry = new JSONObject(body.toString());
                     String candidate = registry.optString("url", "").trim();
-                    if ("online".equals(registry.optString("status", "")) &&
+                    String registryStatus = registry.optString("status", "");
+                    if (("online".equals(registryStatus) || "configured".equals(registryStatus)) &&
                             candidate.startsWith("https://") &&
                             candidate.length() <= 300) {
                         discovered = candidate;
                     }
                 }
             } catch (Exception ignored) {
-                // Retain the last manually configured or previously discovered private endpoint.
+                // Keep the client disconnected until the owner publishes a verified private endpoint.
             } finally {
                 if (discovery != null) discovery.disconnect();
             }
 
             final String endpoint = discovered;
-            if (!endpoint.isEmpty()) {
+            if (endpoint.isEmpty()) {
+                prefs.edit().remove("endpoint").apply();
+            } else {
                 prefs.edit().putString("endpoint", endpoint).apply();
             }
             runOnUiThread(() -> {
                 if (baseUrl().isEmpty()) {
-                    addMessage("JASSIM AI", "لم يتم العثور على خادم JASSIM الخاص. افتح الإعدادات وأدخل رابط الخادم الخاص بعد تشغيله. لن تُرسل رسائلك إلى أي مزوّد خارجي.");
-                    status.setText("● الخادم الخاص غير متصل — لا يوجد مزوّد خارجي");
+                    addMessage("JASSIM AI", "خادم JASSIM الخاص غير منشور حالياً. لن تُرسل رسائلك إلى أي مزوّد خارجي.");
+                    status.setText("● الخادم الخاص غير متاح — لا يوجد اتصال خارجي");
                     status.setTextColor(0xFFFF7777);
                 } else {
-                    status.setText(endpoint.isEmpty()
-                        ? "● تعذر تحديث الرابط — نجرب آخر عنوان محفوظ"
-                        : "● تم اكتشاف الخادم تلقائياً — جارٍ الاتصال...");
+                    status.setText("● تم اكتشاف خادم JASSIM الخاص — جارٍ الاتصال...");
                     checkHealth();
                     if (readApiToken().isEmpty()) {
                         status.setText("● أنشئ حساباً أو سجّل الدخول للبدء");
@@ -267,10 +267,6 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams newLp = new LinearLayout.LayoutParams(dp(40), dp(38));
         newLp.setMargins(dp(5), 0, 0, 0);
         header.addView(newChat, newLp);
-        Button settings = actionButton("⚙", "إعدادات الاتصال", () -> endpointDialog());
-        LinearLayout.LayoutParams settingsLp = new LinearLayout.LayoutParams(dp(40), dp(38));
-        settingsLp.setMargins(dp(5), 0, 0, 0);
-        header.addView(settings, settingsLp);
         root.addView(header);
 
         status = new TextView(this);
@@ -881,68 +877,6 @@ public class MainActivity extends Activity {
                 if (connection != null) connection.disconnect();
             }
         });
-    }
-
-    private void endpointDialog() {
-        LinearLayout fields = new LinearLayout(this);
-        fields.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int)(18 * getResources().getDisplayMetrics().density);
-        fields.setPadding(pad, pad / 2, pad, 0);
-
-        EditText field = new EditText(this);
-        field.setSingleLine(true);
-        field.setHint("https://your-server.trycloudflare.com");
-        field.setText(prefs.getString("endpoint", ""));
-        fields.addView(field);
-
-        EditText tokenField = new EditText(this);
-        tokenField.setSingleLine(true);
-        tokenField.setHint("رمز إداري قديم (اختياري للمطور)");
-        tokenField.setInputType(android.text.InputType.TYPE_CLASS_TEXT
-            | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        // Never prefill the account session token into the legacy developer-token field.
-        tokenField.setText("");
-        fields.addView(tokenField);
-
-        new AlertDialog.Builder(this)
-            .setTitle("اتصال خادم JASSIM AI")
-            .setMessage("المستخدم العادي لا يحتاج رمز API؛ استخدم زر حساب لتسجيل الدخول. هذا الحقل اختياري للمطور فقط.")
-            .setView(fields)
-            .setNegativeButton("إلغاء", null)
-            .setPositiveButton("حفظ وفحص", (d, w) -> {
-                String value = field.getText().toString().trim();
-                String token = tokenField.getText().toString().trim();
-                if (!value.isEmpty() && !value.startsWith("https://")) {
-                    Toast.makeText(this, "الحماية مفعّلة: يجب استخدام رابط HTTPS فقط", Toast.LENGTH_LONG).show();
-                    return;
-                }
-                if (value.isEmpty()) {
-                    Toast.makeText(this, "أدخل رابط الخادم", Toast.LENGTH_LONG).show();
-                    return;
-                }
-                try {
-                    String normalizedEndpoint = value;
-                    while (normalizedEndpoint.endsWith("/")) {
-                        normalizedEndpoint = normalizedEndpoint.substring(0, normalizedEndpoint.length() - 1);
-                    }
-                    boolean endpointChanged = !normalizedEndpoint.equals(baseUrl());
-                    // Bearer session tokens belong to one server; never forward them to a newly configured host.
-                    if (endpointChanged) saveApiToken("");
-                    if (!token.isEmpty()) saveApiToken(token);
-                    prefs.edit().putString("endpoint", normalizedEndpoint).apply();
-                    checkHealth();
-                    if (readApiToken().isEmpty()) {
-                        d.dismiss();
-                        status.setText("● تم تغيير الخادم — سجّل الدخول مجدداً");
-                        status.setTextColor(0xFFFFC36B);
-                        accountDialog();
-                    } else {
-                        loadHistory();
-                    }
-                } catch (Exception e) {
-                    Toast.makeText(this, "تعذر حفظ الرمز بأمان على هذا الجهاز", Toast.LENGTH_LONG).show();
-                }
-            }).show();
     }
 
     @Override protected void onDestroy() {

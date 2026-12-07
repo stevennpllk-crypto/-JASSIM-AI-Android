@@ -21,6 +21,7 @@ RUN apt-get update \
     && curl -fsSL https://ollama.com/install.sh | sh \
     && pip install --no-cache-dir 'psycopg[binary]>=3.2,<4' \
     && useradd --system --uid 10001 --create-home jassim \
+    && useradd --system --uid 10002 --create-home ollama \
     && mkdir -p /data \
     && chown -R jassim:jassim /app /data \
     && apt-get purge -y --auto-remove curl \
@@ -30,6 +31,6 @@ USER root
 EXPOSE 8787
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=180s --retries=3 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/ready', timeout=3)"
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/health', timeout=3)"
 
 CMD ["python", "/app/entrypoint.py"]
