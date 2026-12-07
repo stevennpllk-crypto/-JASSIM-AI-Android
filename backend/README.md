@@ -179,3 +179,12 @@ Arabic commands:
 - `امسح ذاكرة هذه المحادثة` — clear only the current conversation's memory.
 
 The account memory is limited to 5,000 characters. Avoid saving passwords, access tokens, financial details or other secrets. Schema migration version 2 also copies an existing SQLite account-memory table when moving to PostgreSQL.
+
+
+Account memory can also be managed by authenticated clients without using chat commands:
+
+- `GET /api/memory/account` — returns the current account's saved memory.
+- `POST /api/memory/account` — JSON body `{"content":"..." }`; explicitly appends a memory entry.
+- `DELETE /api/memory/account` — clears only the current account's long-term memory.
+
+All three routes require the account session and derive the owner ID from that session. The client cannot choose another account's memory namespace.
