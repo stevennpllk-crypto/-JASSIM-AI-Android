@@ -43,6 +43,17 @@ class KnowledgeStoreTests(unittest.TestCase):
         self.assertEqual(results[0]["license_name"], "CC BY 4.0")
         self.assertEqual(self.store.search("user-c", "luminous sphere"), [])
 
+    def test_search_supports_unicode_terms(self):
+        self.store.upsert({
+            "owner_id": "user-ar",
+            "source_key": "arabic/tawhid",
+            "title": "التوحيد",
+            "content": "التوحيد هو إفراد الله بالعبادة.",
+            "language": "ar",
+            "metadata": {},
+        })
+        self.assertEqual(len(self.store.search("user-ar", "إفراد الله")), 1)
+
     def test_delete_is_owner_scoped(self):
         self.store.upsert(self.document())
         self.assertFalse(self.store.delete("user-b", "astro/star"))
@@ -54,12 +65,19 @@ class KnowledgeStoreTests(unittest.TestCase):
             self.store.upsert({"owner_id": "user-a", "source_key": "x", "title": "x", "content": ""})
         with self.assertRaises(ValueError):
             self.store.upsert(self.document(content="x" * 30001))
+        with self.assertRaises(ValueError):
+            self.store.upsert({**self.document(), "metadata": "not-an-object"})
 
     def test_query_limit_is_bounded(self):
         self.store.upsert(self.document())
         self.assertLessEqual(len(self.store.search("user-a", "star", limit=999)), 20)
         with self.assertRaises(ValueError):
             self.store.search("user-a", "x" * 501)
+
+    def test_like_fallback_is_available(self):
+        self.store.upsert(self.document())
+        self.store.fts_available = False
+        self.assertEqual(len(self.store.search("user-a", "luminous sphere")), 1)
 
 
 if __name__ == "__main__":
