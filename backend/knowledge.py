@@ -159,56 +159,77 @@ class KnowledgeStore:
             "content_hash": hashlib.sha256(content.encode("utf-8")).hexdigest(),
         }
 
+    def _upsert_on_connection(self, db, item: dict) -> dict:
+        existing = db.execute(
+            "SELECT id,content_hash FROM knowledge_documents WHERE owner_id=? AND source_key=?",
+            (item["owner_id"], item["source_key"]),
+        ).fetchone()
+        if existing and existing[1] == item["content_hash"]:
+            return {"id": existing[0], "action": "unchanged"}
+        if existing:
+            db.execute("""
+                UPDATE knowledge_documents
+                SET content_hash=?,title=?,content=?,language=?,source_url=?,
+                    license_name=?,metadata_json=?,updated_at=CURRENT_TIMESTAMP
+                WHERE id=? AND owner_id=?
+            """, (
+                item["content_hash"], item["title"], item["content"],
+                item["language"], item["source_url"], item["license_name"],
+                item["metadata_json"], existing[0], item["owner_id"],
+            ))
+            return {"id": existing[0], "action": "updated"}
+        insert_sql = """
+            INSERT INTO knowledge_documents
+            (owner_id,source_key,content_hash,title,content,language,
+             source_url,license_name,metadata_json)
+            VALUES(?,?,?,?,?,?,?,?,?)
+        """
+        values = tuple(item[k] for k in (
+            "owner_id", "source_key", "content_hash", "title", "content",
+            "language", "source_url", "license_name", "metadata_json"
+        ))
+        if self.backend == "postgresql":
+            cur = db.execute(insert_sql + " RETURNING id", values)
+            doc_id = cur.fetchone()[0]
+        else:
+            cur = db.execute(insert_sql, values)
+            doc_id = cur.lastrowid
+        return {"id": doc_id, "action": "added"}
+
     def upsert(self, document: Mapping) -> dict:
         item = self._validate_document(document)
         db = self._connect()
         try:
-            existing = db.execute(
-                "SELECT id,content_hash FROM knowledge_documents WHERE owner_id=? AND source_key=?",
-                (item["owner_id"], item["source_key"]),
-            ).fetchone()
-            if existing and existing[1] == item["content_hash"]:
-                return {"id": existing[0], "action": "unchanged"}
-            if existing:
-                db.execute("""
-                    UPDATE knowledge_documents
-                    SET content_hash=?,title=?,content=?,language=?,source_url=?,
-                        license_name=?,metadata_json=?,updated_at=CURRENT_TIMESTAMP
-                    WHERE id=? AND owner_id=?
-                """, (
-                    item["content_hash"], item["title"], item["content"],
-                    item["language"], item["source_url"], item["license_name"],
-                    item["metadata_json"], existing[0], item["owner_id"],
-                ))
-                db.commit()
-                return {"id": existing[0], "action": "updated"}
-            insert_sql = """
-                INSERT INTO knowledge_documents
-                (owner_id,source_key,content_hash,title,content,language,
-                 source_url,license_name,metadata_json)
-                VALUES(?,?,?,?,?,?,?,?,?)
-            """
-            values = tuple(item[k] for k in (
-                "owner_id", "source_key", "content_hash", "title", "content",
-                "language", "source_url", "license_name", "metadata_json"
-            ))
-            if self.backend == "postgresql":
-                cur = db.execute(insert_sql + " RETURNING id", values)
-                doc_id = cur.fetchone()[0]
-            else:
-                cur = db.execute(insert_sql, values)
-                doc_id = cur.lastrowid
+            result = self._upsert_on_connection(db, item)
             db.commit()
-            return {"id": doc_id, "action": "added"}
+            return result
         finally:
             db.close()
 
-    def ingest(self, documents: Iterable[Mapping]) -> dict:
+    def ingest(self, documents: Iterable[Mapping], batch_size: int = 250) -> dict:
+        """Stream documents in bounded transactions; never materialize the corpus."""
+        from itertools import islice
+
+        try:
+            batch_size = max(1, min(int(batch_size), 1000))
+        except (TypeError, ValueError):
+            batch_size = 250
         counts = {"added": 0, "changed": 0, "unchanged": 0}
-        for document in documents:
-            result = self.upsert(document)
-            action = "changed" if result["action"] == "updated" else result["action"]
-            counts[action] += 1
+        iterator = iter(documents)
+        while True:
+            batch = list(islice(iterator, batch_size))
+            if not batch:
+                break
+            prepared = [self._validate_document(document) for document in batch]
+            db = self._connect()
+            try:
+                for item in prepared:
+                    result = self._upsert_on_connection(db, item)
+                    action = "changed" if result["action"] == "updated" else result["action"]
+                    counts[action] += 1
+                db.commit()
+            finally:
+                db.close()
         return counts
 
     def search(self, owner_id: str, query: str, limit: int = DEFAULT_LIMIT) -> list[dict]:
