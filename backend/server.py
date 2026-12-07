@@ -1052,6 +1052,44 @@ class Handler(BaseHTTPRequestHandler):
             if len(message) > MAX_MESSAGE_CHARS:
                 self.send_json(413, {"error": "message_too_long", "limit": MAX_MESSAGE_CHARS})
                 return
+            account_command, account_memory_text = account_memory_command(message)
+            if account_command == "save":
+                if not account_memory_text:
+                    self.send_json(400, {"error": "memory_content_required"})
+                    return
+                try:
+                    set_account_memory(identity["user_id"], account_memory_text)
+                except ValueError as exc:
+                    self.send_json(400, {"error": str(exc)})
+                    return
+                answer = "حفظت هذه المعلومة في ذاكرة حسابك الدائمة، وستظل متاحة في محادثاتك الأخرى. يمكنك عرضها بقول «اعرض ذاكرة هذه المحادثة» أو مسحها بقول «امسح ذاكرة هذه المحادثة»."
+                save_message(conversation_id, "user", message, identity["user_id"])
+                save_message(conversation_id, "assistant", answer, identity["user_id"])
+                if streaming:
+                    self.send_sse_static(answer, conversation_id, "memory")
+                else:
+                    self.send_json(200, {"answer": answer, "reply": answer, "conversation_id": conversation_id, "engine": "memory"})
+                return
+            if account_command == "show":
+                saved = get_account_memory(identity["user_id"])
+                answer = ("المحفوظ في ذاكرة حسابك الدائمة: " + saved) if saved else "لا توجد معلومات محفوظة في ذاكرة حسابك الدائمة."
+                save_message(conversation_id, "user", message, identity["user_id"])
+                save_message(conversation_id, "assistant", answer, identity["user_id"])
+                if streaming:
+                    self.send_sse_static(answer, conversation_id, "memory")
+                else:
+                    self.send_json(200, {"answer": answer, "reply": answer, "conversation_id": conversation_id, "engine": "memory"})
+                return
+            if account_command == "clear":
+                clear_account_memory(identity["user_id"])
+                answer = "تم مسح ذاكرة حسابك الدائمة."
+                save_message(conversation_id, "user", message, identity["user_id"])
+                save_message(conversation_id, "assistant", answer, identity["user_id"])
+                if streaming:
+                    self.send_sse_static(answer, conversation_id, "memory")
+                else:
+                    self.send_json(200, {"answer": answer, "reply": answer, "conversation_id": conversation_id, "engine": "memory"})
+                return
             command, memory_text = memory_command(message)
             if command == "save":
                 if not memory_text:
@@ -1092,7 +1130,10 @@ class Handler(BaseHTTPRequestHandler):
                 previous.insert(0, retrieved)
             saved_memory = get_memory(conversation_id, identity["user_id"])
             if saved_memory:
-                previous.insert(0, {"role": "system", "content": "معلومات اختار المستخدم حفظها صراحةً في ذاكرة حسابه الخاصة، استخدمها فقط عندما تكون ذات صلة ولا تفترض أنها حقائق خارج هذا السياق: " + saved_memory})
+                previous.append({"role": "system", "content": "معلومة اختار المستخدم حفظها صراحةً في ذاكرة هذه المحادثة، استخدمها فقط عندما تكون ذات صلة: " + saved_memory})
+            account_memory = get_account_memory(identity["user_id"])
+            if account_memory:
+                previous.append({"role": "system", "content": "معلومات اختار المستخدم حفظها صراحةً في ذاكرة حسابه الدائمة. استخدمها فقط عندما تكون ذات صلة، ولا تفترض أنها حقائق مؤكدة خارج هذا السياق: " + account_memory})
             context = fit_history_to_budget(previous + [{"role": "user", "content": message}])
             if streaming:
                 self.stream_chat_response(conversation_id, message, context, identity["user_id"])
