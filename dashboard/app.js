@@ -49,15 +49,24 @@
     try{await Promise.all([loadAccountMemory(),loadKnowledgeStats()])}
     catch(error){$("memoryStatus").textContent="تعذر التحميل: "+error.message}
   }
-  function showView(id){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.view===id));document.querySelectorAll(".bottom-nav [data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===id));const names={overview:"تحليل البيانات",chat:"الدردشة الذكية",memory:"قاعدة المعرفة ومركز الملفات",images:"استوديو الصور",systems:"إدارة النظام",agents:"الوكلاء الذكيون"};$("pageTitle").textContent=names[id]||"JASSIM AI";if(id==="memory")refreshMemoryDashboard();if(id==="overview")checkHealth();if(id==="agents"){} }
+  function showView(id){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.view===id));document.querySelectorAll(".bottom-nav [data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===id));const names={overview:"تحليل البيانات",chat:"الدردشة الذكية",memory:"قاعدة المعرفة ومركز الملفات",images:"استوديو الصور",systems:"إدارة النظام",agents:"الوكلاء الذكيون"};$("pageTitle").textContent=names[id]||"JASSIM AI";if(id==="memory")refreshMemoryDashboard();if(id==="overview")checkHealth();if(id==="agents"){}if(id==="favorites")renderFavorites()}
   document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
   document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.open)));
   document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>{showView("chat");const field=$("chatInput");field.value=b.dataset.prompt||"";field.focus();field.dispatchEvent(new Event("input",{bubbles:true}));}));
-  document.querySelectorAll("[data-focus]").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.focus;setTimeout(()=>{const target=$(id);if(target){target.scrollIntoView({behavior:"smooth",block:"center"});target.focus();}},80)}));
+  document.querySelectorAll("[data-focus]").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.focus;setTimeout(()=>{const target=$(id);if(target){target.scrollIntoView({behavior:"smooth",block:"center"});if(target.focus)target.focus();if(id==="historyOutput")$("loadHistory").click();}},80)}));
   $("rocketBtn").addEventListener("click",()=>{showView("chat");$("chatInput").value="أريد بدء مهمة جديدة. ساعدني في تحديد الهدف والخطوات ثم تنفيذ ما تسمح به قدرات خادم JASSIM."; $("chatInput").focus()});
   $("notificationsBtn").addEventListener("click",()=>toast("حالة الخادم: "+($("connectionLabel").textContent||"غير معروفة")+" · لا توجد إشعارات مستقلة مهيأة."));
+  function getFavorites(){try{return JSON.parse(localStorage.getItem("jassim_favorite_prompts")||"[]").filter(x=>typeof x==="string")}catch(_){return []}}
+  function renderFavorites(){
+    const area=$("favoritesList");if(!area)return;area.replaceChildren();
+    const items=getFavorites();
+    if(!items.length){area.textContent="لا توجد طلبات محفوظة بعد. اكتب طلباً في المحادثة واضغط ☆ لحفظه.";return}
+    items.forEach((item,index)=>{const row=document.createElement("div");row.className="favorite-row";const open=document.createElement("button");open.type="button";open.textContent=item;open.addEventListener("click",()=>{showView("chat");$("chatInput").value=item;$("chatInput").focus()});const remove=document.createElement("button");remove.type="button";remove.textContent="حذف";remove.addEventListener("click",()=>{const next=getFavorites();next.splice(index,1);localStorage.setItem("jassim_favorite_prompts",JSON.stringify(next));renderFavorites()});row.append(open,remove);area.append(row)});
+  }
+  $("savePromptBtn").addEventListener("click",()=>{const value=$("chatInput").value.trim();if(!value){toast("اكتب طلباً أولاً لحفظه في المفضلة.");return}const items=getFavorites();if(items.includes(value)){toast("هذا الطلب محفوظ بالفعل.");return}items.unshift(value);localStorage.setItem("jassim_favorite_prompts",JSON.stringify(items.slice(0,30)));$("chatInput").value="";toast("حُفظ الطلب في مفضلات هذا الجهاز.");});
+  $("clearFavorites").addEventListener("click",()=>{localStorage.removeItem("jassim_favorite_prompts");renderFavorites();});
   $("bottomSettings").addEventListener("click",openSettings);
-  $("favoriteNav").addEventListener("click",()=>{showView("chat");const field=$("chatInput");field.value="اعرض لي طريقة تنظيم المهام والمحادثات المهمة في JASSIM.";field.focus();toast("المفضلة: لا توجد قائمة محفوظة بعد؛ أعددنا لك نقطة بدء للمحادثة.")});
+
 
   $("settingsBtn").addEventListener("click",openSettings);$("heroConnect").addEventListener("click",openSettings);$("systemSettings").addEventListener("click",openSettings);$("refreshBtn").addEventListener("click",checkHealth);
   $("settingsForm").addEventListener("submit",async e=>{if(e.submitter&&e.submitter.id==="saveEndpoint"){e.preventDefault();const value=$("endpoint").value.trim().replace(/\/$/,"");if(!/^https:\/\//i.test(value)){toast("استخدم رابط HTTPS الآمن");return}state.endpoint=value;localStorage.setItem("jassim_endpoint",value);$("settingsDialog").close();await checkHealth()}});
