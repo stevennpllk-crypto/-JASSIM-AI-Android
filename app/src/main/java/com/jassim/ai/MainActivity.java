@@ -138,7 +138,7 @@ public class MainActivity extends Activity {
                     }
                 }
             } catch (Exception ignored) {
-                // Use the built-in private JASSIM endpoint when discovery is unavailable.
+                // Keep the client disconnected until the owner publishes a verified private endpoint.
             } finally {
                 if (discovery != null) discovery.disconnect();
             }
