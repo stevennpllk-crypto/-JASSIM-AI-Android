@@ -131,7 +131,8 @@ public class MainActivity extends Activity {
                     }
                     JSONObject registry = new JSONObject(body.toString());
                     String candidate = registry.optString("url", "").trim();
-                    if ("online".equals(registry.optString("status", "")) &&
+                    String registryStatus = registry.optString("status", "");
+                    if (("online".equals(registryStatus) || "configured".equals(registryStatus)) &&
                             candidate.startsWith("https://") &&
                             candidate.length() <= 300) {
                         discovered = candidate;
