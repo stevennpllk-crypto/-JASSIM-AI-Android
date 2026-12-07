@@ -49,6 +49,7 @@ class EntrypointStartupTests(unittest.TestCase):
 
         with patch.object(module.pwd, "getpwnam", return_value=account), \
              patch.object(module.os, "chown"), \
+             patch.dict(module.os.environ, {"OLLAMA_MODELS": str(Path(self.temp.name) / "ollama-models")}), \
              patch.object(module.subprocess, "Popen", return_value=fake_ollama) as spawn, \
              patch.object(module.threading, "Thread", return_value=fake_thread) as thread_factory:
             module.start_local_ollama()
