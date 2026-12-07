@@ -8,7 +8,7 @@ See [ROADMAP.md](ROADMAP.md) for the complete staged plan: streaming chat, user-
 
 ## Components
 
-- `app/`: native Android client (Java). Configure the server URL and API token in the app's Settings. The active conversation transcript is restored from the authenticated history endpoint on startup.
+- `app/`: native Android client (Java). It discovers the private HTTPS endpoint from the owner-published `dashboard/connection.json`; users sign in with their own account. No server URL or operator API key is entered in the Android app.
 - `DEPLOYMENT.md`: restartable Docker deployment, persistent model/database volumes, readiness checks, and HTTPS guidance.
 - `backend/server.py`: Python standard-library API (v0.6.0) with SQLite/PostgreSQL storage, account sessions, owner-scoped conversation history, input-size checks, per-IP rate limiting, private Ollama readiness checks, and SSE streaming chat.
 - `dashboard/`: Arabic RTL dashboard for health checks and chat.
@@ -18,7 +18,7 @@ See [ROADMAP.md](ROADMAP.md) for the complete staged plan: streaming chat, user-
 ## Important security notes
 
 - Never commit `JASSIM_API_TOKEN`, tunnel credentials, or private keys.
-- The Android client stores its API token encrypted with Android Keystore (AES-GCM); the token is entered on the device and is not compiled into the APK.
+- The Android client stores each account session token encrypted with Android Keystore (AES-GCM). Users obtain session tokens through account registration/login; operator API credentials are never entered in the app.
 - The dashboard stores its endpoint in browser local storage and its token in session storage. Use it only on a trusted device and close the browser session when finished.
 - Use HTTPS for any server reachable over the internet. The Android app intentionally rejects plain HTTP endpoints.
 - Keep the API bound to `127.0.0.1` behind a trusted HTTPS reverse proxy/tunnel. Do not expose the Python HTTP server directly to the public internet.
@@ -48,7 +48,7 @@ python backend/server.py
 
 The API serializes model inference by default (one generation at a time) to avoid overloading small GPUs; tune `JASSIM_MAX_CONCURRENT` only when the host has enough memory. The API defaults to 3072 output tokens and a 24,000-character recent-history budget. The Colab GPU profile keeps the 3072-token output budget and raises the history budget to 32,000 characters.
 
-Keep the generated token private. Enter the server's HTTPS URL and this token in the Android app's Settings. Do not paste the token into GitHub, public issues, screenshots, or chat messages.
+Keep the generated operator token private and configure it only as a server-side secret. Android users do not need it: they discover the published private endpoint and authenticate with their own JASSIM account.
 
 Check local API health:
 
@@ -85,7 +85,7 @@ curl -N -X POST "http://127.0.0.1:8787/api/chat/stream" \
 
 ## Google Colab / temporary tunnels
 
-Colab can run the API and Ollama for experiments, but its runtime and public tunnel URL are temporary. The notebook automatically selects `qwen3.5:9b` when an NVIDIA GPU is detected and falls back to `qwen3.5:4b` otherwise; it uses an 8K context and a 3K output budget in the Colab profile, and configures indefinite model residency while the runtime remains active; this does not prevent Colab from disconnecting or reclaiming the machine. After a runtime restart, start Ollama, the API, and the tunnel again, then update the endpoint in the Android app if the tunnel URL changed. Run the notebook's **Watchdog** cell after the startup cells: it restarts crashed Ollama/API/tunnel processes while the Colab runtime remains alive and prints a replacement tunnel URL when needed. It cannot prevent Colab from disconnecting or reclaiming the machine. SQLite data persists only when `JASSIM_DATA_DIR` points to a mounted persistent drive.
+Colab can run the API and Ollama for experiments, but its runtime and public tunnel URL are temporary. The notebook automatically selects `qwen3.5:9b` when an NVIDIA GPU is detected and falls back to `qwen3.5:4b` otherwise; it uses an 8K context and a 3K output budget in the Colab profile, and configures indefinite model residency while the runtime remains active; this does not prevent Colab from disconnecting or reclaiming the machine. After a runtime restart, start Ollama, the API, and the tunnel again, verify `/ready`, then update `dashboard/connection.json` with the new HTTPS URL and `status: "online"`. The Android app discovers the published URL automatically; users do not edit connection settings. Run the notebook's **Watchdog** cell after the startup cells: it restarts crashed Ollama/API/tunnel processes while the Colab runtime remains alive and prints a replacement tunnel URL when needed. It cannot prevent Colab from disconnecting or reclaiming the machine. SQLite data persists only when `JASSIM_DATA_DIR` points to a mounted persistent drive.
 
 For a restartable private API + Ollama stack on an always-on Linux host, use the root `docker-compose.yml`; Ollama and the API communicate on a private Docker network.
 
@@ -94,6 +94,20 @@ A temporary tunnel is not permanent hosting. For always-on access, deploy the AP
 ## Android build
 
 The repository's GitHub Actions workflow runs backend integration/security tests, builds `app/build/outputs/apk/debug/app-debug.apk`, installs and launches it in an Android API 35 emulator, verifies the APK archive, and uploads it as the `JASSIM-AI-debug-APK` artifact. Download the artifact only from a successful Actions run. The emulator smoke test verifies installation and foreground launch; it does not prove a live Ollama generation on the production server.
+
+## Android private endpoint discovery
+
+The Android app reads `dashboard/connection.json` at startup. Publish a URL only after the private API passes its `/ready` check. The file format is:
+
+```json
+{
+  "status": "online",
+  "url": "https://YOUR_PRIVATE_HTTPS_HOST",
+  "service": "JASSIM AI"
+}
+```
+
+When the server is unavailable, keep `status` as `offline` and `url` empty. This registry contains a public endpoint address only, never an API token, password, or other secret. The app has no manual server URL or operator-token form and does not fall back to an external AI provider. The current repository registry is intentionally offline until production readiness is verified.
 
 ## Dashboard deployment
 
