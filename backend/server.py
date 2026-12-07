@@ -698,7 +698,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         # Structured access logs deliberately omit query strings, bodies, tokens and IPs.
-        status = args[1] if len(args) > 1 and isinstance(args[1], int) else None
+        try:
+            status = int(args[1]) if len(args) > 1 else None
+        except (TypeError, ValueError):
+            status = None
         event = {
             "level": "info",
             "event": "http_access",
