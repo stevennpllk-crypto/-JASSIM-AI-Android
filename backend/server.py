@@ -10,6 +10,7 @@ import time
 import re
 import select
 import socket
+import secrets
 import hmac
 import urllib.request
 import urllib.error
@@ -548,6 +549,11 @@ def generate_answer(messages):
 class Handler(BaseHTTPRequestHandler):
     server_version = "JASSIM-AI/0.6.0"
 
+    def handle_one_request(self):
+        # One opaque correlation ID per HTTP request; never derive it from user input.
+        self.request_id = secrets.token_hex(8)
+        return super().handle_one_request()
+
     def client_disconnected(self):
         """Detect a closed downstream TCP connection before persisting a streamed turn."""
         try:
@@ -691,7 +697,17 @@ class Handler(BaseHTTPRequestHandler):
         super().send_error(code, message, explain)
 
     def log_message(self, fmt, *args):
-        print("[JASSIM] " + (fmt % args))
+        # Structured access logs deliberately omit query strings, bodies, tokens and IPs.
+        status = args[1] if len(args) > 1 and isinstance(args[1], int) else None
+        event = {
+            "level": "info",
+            "event": "http_access",
+            "request_id": getattr(self, "request_id", None),
+            "method": getattr(self, "command", None),
+            "path": urlparse(getattr(self, "path", "/")).path,
+            "status": status,
+        }
+        print(json.dumps(event, ensure_ascii=False, separators=(",", ":")), flush=True)
 
     def send_json(self, status, payload):
         raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -713,6 +729,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         self.send_header("Vary", "Origin")
+        request_id = getattr(self, "request_id", "")
+        if request_id:
+            self.send_header("X-Request-ID", request_id)
         super().end_headers()
 
     def current_identity(self):
