@@ -237,10 +237,14 @@ class ServerSmokeTest(unittest.TestCase):
                 spec = importlib.util.spec_from_file_location("jassim_memory_test", Path(__file__).with_name("server.py"))
                 module = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(module)
-                self.assertEqual(module.memory_command("تذكر أن لغتي المفضلة العربية"),
+                self.assertEqual(module.account_memory_command("تذكر عني أن لغتي المفضلة العربية"),
                                  ("save", "لغتي المفضلة العربية"))
-                self.assertEqual(module.memory_command("ماذا تتذكر عني؟"), ("show", ""))
-                self.assertEqual(module.memory_command("انسَ ذاكرتي"), ("clear", ""))
+                self.assertEqual(module.account_memory_command("ماذا تتذكر عني؟"), ("show", ""))
+                self.assertEqual(module.account_memory_command("انسَ ذاكرتي"), ("clear", ""))
+                self.assertEqual(module.memory_command("تذكر أن هذه للمحادثة الحالية"),
+                                 ("save", "هذه للمحادثة الحالية"))
+                self.assertEqual(module.memory_command("اعرض ذاكرة هذه المحادثة"), ("show", ""))
+                self.assertEqual(module.memory_command("امسح ذاكرة هذه المحادثة"), ("clear", ""))
                 module.set_memory("chat-test", "أفضل الشرح المختصر")
                 self.assertEqual(module.get_memory("chat-test"), "أفضل الشرح المختصر")
                 self.assertTrue(module.clear_memory("chat-test"))
@@ -514,7 +518,7 @@ class ServerSmokeTest(unittest.TestCase):
                     urlopen(Request(api_base + "/api/conversations"), timeout=5)
                 headers = {"Authorization": "Bearer smoke-test-token"}
                 memory_payload = json.dumps({
-                    "message": "تذكر أن أفضل الإجابات المختصرة",
+                    "message": "تذكر عني أن أفضل الإجابات المختصرة",
                     "conversation_id": "memory-chat"
                 }).encode()
                 memory_req = Request(
@@ -527,7 +531,7 @@ class ServerSmokeTest(unittest.TestCase):
                 with urlopen(memory_history_req, timeout=5) as response:
                     memory_history = json.loads(response.read())["messages"]
                 self.assertEqual(len(memory_history), 2)
-                self.assertIn("حفظت هذه المعلومة", memory_history[1]["content"])
+                self.assertIn("ذاكرة حسابك الدائمة", memory_history[1]["content"])
                 show_memory_payload = json.dumps({
                     "message": "ماذا تتذكر عني؟",
                     "conversation_id": "memory-chat"
