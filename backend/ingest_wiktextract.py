@@ -197,6 +197,21 @@ def iter_documents(path: Path, edition: str, languages: tuple[str, ...], owner_i
         print(f"Skipped malformed JSONL lines: {malformed:,}", file=sys.stderr)
 
 
+def create_store(database_path=None):
+    """Use an explicitly requested SQLite file, or the API's configured shared DB."""
+    if database_path is not None:
+        return KnowledgeStore(database_path=database_path, backend="sqlite")
+    db = storage.connect()
+    try:
+        storage.ensure_schema(db)
+    finally:
+        db.close()
+    return KnowledgeStore(
+        connection_factory=storage.connect,
+        backend=storage.backend_name(),
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description="Import a local Wiktextract JSONL or JSONL.GZ dump into JASSIM.")
     parser.add_argument("--input", required=True, type=Path, help="Existing local JSONL or JSONL.GZ file; no automatic download.")
@@ -231,17 +246,7 @@ def main():
         }, ensure_ascii=False, indent=2))
         return
 
-    sqlite_path = args.database or (Path(storage.DATA_DIR) / "jassim.db")
-    db = storage.connect(sqlite_path=sqlite_path)
-    try:
-        storage.ensure_schema(db, sqlite_path=sqlite_path)
-    finally:
-        db.close()
-
-    store = KnowledgeStore(
-        connection_factory=lambda: storage.connect(sqlite_path=sqlite_path),
-        backend=storage.backend_name(),
-    )
+    store = create_store(args.database)
     print(f"Database backend: {storage.backend_name()}; owner namespace: {args.owner_id}")
     totals = store.ingest(documents, batch_size=args.batch_size)
     print(json.dumps({"result": totals, "stats": store.stats(args.owner_id)}, ensure_ascii=False, indent=2))
