@@ -55,3 +55,27 @@
 .history-panel{margin-top:14px}
 @media(max-width:900px){.memory-grid{grid-template-columns:1fr}}
 @media(max-width:520px){.memory-actions button{flex:1}.knowledge-stats{gap:7px}.knowledge-stats>div{padding:10px}}
+
+
+/* Supercomputer chat workspace */
+.chat-panel{overflow:hidden;border-color:#274c8d;background:linear-gradient(150deg,#0c1730,#0a1225 65%,#101333);box-shadow:0 18px 55px #02081680,0 0 30px #1769d522}
+.chat-heading{padding:15px 18px;border-bottom:1px solid #263b67;background:#0b1530}
+.chat-identity h3{letter-spacing:.5px;color:#f4f8ff}
+.chat-avatar{background:linear-gradient(140deg,#092b68,#127ce0 60%,#6d62ff);box-shadow:0 0 22px #188cff77;border:1px solid #55caff}
+.chat-hero{height:190px;position:relative;overflow:hidden;border-bottom:1px solid #2353a1;background:#07132e}
+.chat-hero img{width:100%;height:100%;object-fit:cover;display:block;opacity:.92}
+.chat-hero-overlay{position:absolute;inset:auto 22px 15px auto;display:flex;flex-direction:column;gap:5px;text-shadow:0 2px 10px #020819}
+.chat-hero-overlay span{font:700 9px Inter,sans-serif;letter-spacing:1.4px;color:#7beaff}
+.chat-hero-overlay strong{font-size:19px;color:white}
+.chat-hero-overlay small{font-size:10px;color:#d0e5ff}
+.chat-messages{background:radial-gradient(ellipse at 50% 0%,#15336b55,transparent 55%),#091226;padding:18px 15px;min-height:360px}
+.welcome{margin:16px auto 25px}
+.welcome-avatar{background:radial-gradient(circle at 30% 25%,#a9faff,#248bff 34%,#18205d 75%);border:1px solid #4adfff;box-shadow:0 0 38px #168cff66,inset -8px -9px 22px #0c164d}
+.welcome-kicker{color:#65dfff}
+.suggestion-chips button{border:1px solid #285aab;background:linear-gradient(130deg,#101f45,#172b57);color:#d9edff;border-radius:30px;padding:9px 13px;font-size:10px;cursor:pointer;transition:.18s}
+.suggestion-chips button:hover{border-color:#46dfff;background:#163b70;transform:translateY(-1px)}
+.composer{border-color:#168fff;background:#081630;box-shadow:0 0 24px #087eff35}
+.send-btn{background:linear-gradient(120deg,#09bfff,#365cff);box-shadow:0 5px 20px #168cff55}
+.bubble.ai{background:linear-gradient(140deg,#102b5a,#1a2450);border-color:#2866b5}
+.bubble.user{background:linear-gradient(120deg,#075eea,#1745ae);border-color:#299fff}
+@media(max-width:720px){.chat-hero{height:145px}.chat-hero-overlay{inset:auto 12px 10px auto}.chat-hero-overlay strong{font-size:15px}.chat-hero-overlay small{font-size:9px}.chat-hero-overlay span{font-size:7px}.chat-messages{padding:12px 8px}}
