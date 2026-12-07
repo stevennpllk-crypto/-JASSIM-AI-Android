@@ -542,6 +542,24 @@ class ServerSmokeTest(unittest.TestCase):
                 with urlopen(show_memory_req, timeout=5) as response:
                     shown_memory = json.loads(response.read())["answer"]
                 self.assertIn("أفضل الإجابات المختصرة", shown_memory)
+                with self.assertRaises(Exception):
+                    urlopen(Request(api_base + "/api/memory/account"), timeout=5)
+                account_memory_req = Request(api_base + "/api/memory/account", headers=headers)
+                with urlopen(account_memory_req, timeout=5) as response:
+                    account_memory = json.loads(response.read())["memory"]
+                self.assertIn("أفضل الإجابات المختصرة", account_memory)
+                add_memory_payload = json.dumps({"content": "يُفضّل استخدام العربية"}).encode()
+                add_memory_req = Request(
+                    api_base + "/api/memory/account", data=add_memory_payload,
+                    headers={"Content-Type": "application/json", **headers})
+                with urlopen(add_memory_req, timeout=5) as response:
+                    self.assertIn("يُفضّل استخدام العربية", json.loads(response.read())["memory"])
+                clear_account_req = Request(
+                    api_base + "/api/memory/account", headers=headers, method="DELETE")
+                with urlopen(clear_account_req, timeout=5) as response:
+                    self.assertTrue(json.loads(response.read())["deleted"])
+                with urlopen(account_memory_req, timeout=5) as response:
+                    self.assertEqual(json.loads(response.read())["memory"], "")
                 delete_memory_chat = Request(
                     api_base + "/api/conversations?conversation_id=memory-chat",
                     headers=headers, method="DELETE")
