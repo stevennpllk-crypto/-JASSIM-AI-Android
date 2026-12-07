@@ -161,3 +161,6 @@ body{background:radial-gradient(ellipse at 50% 0%,#092d67 0,#030b1c 48%,#01040d 
 .favorite-row button:last-child{border:1px solid #773d67;border-radius:12px;background:#28152c;color:#ffc9df;padding:0 14px;cursor:pointer}
 
 .profile-avatar{object-fit:cover;display:block;overflow:hidden;border:1px solid #8caeff;box-shadow:0 0 12px #087dff66}
+
+.attach-file-btn,.image-studio-btn{flex:0 0 38px;width:38px;height:38px;border:1px solid #2869b8;border-radius:11px;background:#0a2147;color:#9eeeff;font-size:20px;cursor:pointer}
+.attach-file-btn:hover,.image-studio-btn:hover{border-color:#51eaff;box-shadow:0 0 12px #168dff77}
