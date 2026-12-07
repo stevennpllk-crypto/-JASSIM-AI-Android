@@ -89,29 +89,31 @@ jobs:
           PY
 
 
-      - name: Verify configured private JASSIM model readiness
-        if: ${{ vars.JASSIM_HEALTHCHECK_URL != '' }}
-        env:
-          JASSIM_HEALTHCHECK_URL: ${{ vars.JASSIM_HEALTHCHECK_URL }}
+      - name: Verify private JASSIM model readiness from connection registry
         run: |
           python - <<'PY'
           import json
-          import os
           import time
-          import urllib.request
+          from pathlib import Path
+          from urllib.request import urlopen
 
-          base_url = os.environ["JASSIM_HEALTHCHECK_URL"].strip().rstrip("/")
+          registry = json.loads(Path("dashboard/connection.json").read_text(encoding="utf-8"))
+          if registry.get("status") not in ("configured", "online"):
+              raise SystemExit("JASSIM connection registry is not configured")
+          base_url = str(registry.get("url", "")).strip().rstrip("/")
           if not base_url.startswith("https://"):
-              raise SystemExit("JASSIM_HEALTHCHECK_URL must use HTTPS")
+              raise SystemExit("JASSIM connection registry must contain an HTTPS URL")
           url = base_url + "/ready"
           for attempt in range(12):
               try:
-                  with urllib.request.urlopen(url, timeout=15) as response:
+                  with urlopen(url, timeout=15) as response:
                       data = json.loads(response.read().decode("utf-8"))
                   if data.get("ready") is not True or data.get("engine") != "private-ollama":
                       raise RuntimeError(
                           "Private JASSIM model is not ready: "
-                          f"ready={data.get('ready')} engine={data.get('engine')}"
+                          f"ready={data.get('ready')} engine={data.get('engine')} "
+                          f"ollama_reachable={data.get('ollama_reachable')} "
+                          f"model_ready={data.get('model_ready')}"
                       )
                   print("JASSIM_PRIVATE_MODEL_READY:", data.get("engine"))
                   break
@@ -121,10 +123,6 @@ jobs:
                   print(f"Readiness attempt {attempt + 1}/12 failed: {exc}")
                   time.sleep(5)
           PY
-
-      - name: Explain skipped private deployment check
-        if: ${{ vars.JASSIM_HEALTHCHECK_URL == '' }}
-        run: echo "No JASSIM_HEALTHCHECK_URL repository variable; private deployment readiness check skipped. Local backend and emulator tests still run."
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
