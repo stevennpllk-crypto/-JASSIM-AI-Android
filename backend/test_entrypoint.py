@@ -45,7 +45,11 @@ class EntrypointStartupTests(unittest.TestCase):
         module = self.entrypoint
         fake_ollama = FakeProcess()
         fake_thread = Mock()
-        account = SimpleNamespace(pw_uid=10002, pw_gid=10002)
+        account = SimpleNamespace(
+            pw_uid=10002,
+            pw_gid=10002,
+            pw_dir=str(Path(self.temp.name) / "ollama-home"),
+        )
 
         with patch.object(module.pwd, "getpwnam", return_value=account), \
              patch.object(module.os, "chown"), \
@@ -56,6 +60,8 @@ class EntrypointStartupTests(unittest.TestCase):
 
         spawn.assert_called_once()
         self.assertEqual(spawn.call_args.args[0], ["ollama", "serve"])
+        self.assertEqual(spawn.call_args.kwargs["env"]["HOME"], account.pw_dir)
+        self.assertEqual(spawn.call_args.kwargs["env"]["USER"], "ollama")
         self.assertEqual(
             (spawn.call_args.kwargs["user"], spawn.call_args.kwargs["group"], spawn.call_args.kwargs["extra_groups"]),
             (10002, 10002, ()),
@@ -97,12 +103,17 @@ class EntrypointStartupTests(unittest.TestCase):
         installed = {"models": [{"name": module.OLLAMA_MODEL}]}
 
         with patch.object(module, "ollama_json", side_effect=[empty, empty, installed]), \
-             patch.object(module.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=10002, pw_gid=10002)), \
+             patch.object(module.pwd, "getpwnam", return_value=SimpleNamespace(
+                 pw_uid=10002, pw_gid=10002,
+                 pw_dir=str(Path(self.temp.name) / "ollama-home")
+             )), \
              patch.object(module.subprocess, "Popen", return_value=FakeProcess()) as spawn:
             module.ensure_private_model({"OLLAMA_MODELS": "/tmp/ollama-models"})
 
         spawn.assert_called_once()
         self.assertEqual(spawn.call_args.args[0], ["ollama", "pull", module.OLLAMA_MODEL])
+        self.assertEqual(spawn.call_args.kwargs["env"]["HOME"], str(Path(self.temp.name) / "ollama-home"))
+        self.assertEqual(spawn.call_args.kwargs["env"]["USER"], "ollama")
         self.assertEqual(
             (spawn.call_args.kwargs["user"], spawn.call_args.kwargs["group"], spawn.call_args.kwargs["extra_groups"]),
             (10002, 10002, ()),
