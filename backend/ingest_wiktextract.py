@@ -217,13 +217,6 @@ def main():
     if not languages or len(languages) > 20 or any(len(x) > 24 for x in languages):
         parser.error("Provide between 1 and 20 valid language codes.")
 
-    sqlite_path = args.database or (Path(storage.DATA_DIR) / "jassim.db")
-    db = storage.connect(sqlite_path=sqlite_path)
-    try:
-        storage.ensure_schema(db, sqlite_path=sqlite_path)
-    finally:
-        db.close()
-
     documents = iter_documents(args.input, args.edition, languages)
     if args.max_documents:
         documents = islice(documents, args.max_documents)
@@ -237,6 +230,13 @@ def main():
             "database_written": False,
         }, ensure_ascii=False, indent=2))
         return
+
+    sqlite_path = args.database or (Path(storage.DATA_DIR) / "jassim.db")
+    db = storage.connect(sqlite_path=sqlite_path)
+    try:
+        storage.ensure_schema(db, sqlite_path=sqlite_path)
+    finally:
+        db.close()
 
     store = KnowledgeStore(
         connection_factory=lambda: storage.connect(sqlite_path=sqlite_path),
