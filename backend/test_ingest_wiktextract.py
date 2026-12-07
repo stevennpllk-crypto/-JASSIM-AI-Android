@@ -52,8 +52,11 @@ class WiktextractImporterTests(unittest.TestCase):
             with gzip.open(path, "wt", encoding="utf-8") as handle:
                 for record in records:
                     handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-            docs = list(iter_documents(path, edition="en", languages=("ar",)))
+            docs = list(iter_documents(
+                path, edition="en", languages=("ar",), owner_id="admin-import-test"))
         self.assertEqual(len(docs), 2)
+        self.assertEqual(docs[0]["owner_id"], "admin-import-test")
+        self.assertEqual(docs[1]["owner_id"], "admin-import-test")
         self.assertEqual(docs[0]["language"], "ar")
         self.assertNotEqual(docs[0]["source_key"], docs[1]["source_key"])
 
