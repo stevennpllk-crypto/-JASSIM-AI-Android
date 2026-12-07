@@ -49,8 +49,8 @@
     try{await Promise.all([loadAccountMemory(),loadKnowledgeStats()])}
     catch(error){$("memoryStatus").textContent="تعذر التحميل: "+error.message}
   }
-  function showView(id){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.view===id));const names={overview:"تحليل البيانات",chat:"الدردشة الذكية",memory:"قاعدة المعرفة ومركز الملفات",images:"استوديو الصور",systems:"إدارة النظام",agents:"الوكلاء الذكيون"};$("pageTitle").textContent=names[id]||"JASSIM AI";if(id==="memory")refreshMemoryDashboard();if(id==="overview")checkHealth();if(id==="agents"){} }
-  document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
+  function showView(id){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.view===id));document.querySelectorAll(".bottom-nav [data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===id));const names={overview:"تحليل البيانات",chat:"الدردشة الذكية",memory:"قاعدة المعرفة ومركز الملفات",images:"استوديو الصور",systems:"إدارة النظام",agents:"الوكلاء الذكيون"};$("pageTitle").textContent=names[id]||"JASSIM AI";if(id==="memory")refreshMemoryDashboard();if(id==="overview")checkHealth();if(id==="agents"){} }
+  document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
   document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.open)));
   document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>{showView("chat");const field=$("chatInput");field.value=b.dataset.prompt||"";field.focus();field.dispatchEvent(new Event("input",{bubbles:true}));}));
   document.querySelectorAll("[data-focus]").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.focus;setTimeout(()=>{const target=$(id);if(target){target.scrollIntoView({behavior:"smooth",block:"center"});target.focus();}},80)}));
