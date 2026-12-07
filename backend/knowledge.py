@@ -66,6 +66,11 @@ class KnowledgeStore:
                     CREATE INDEX IF NOT EXISTS idx_knowledge_owner_updated
                     ON knowledge_documents(owner_id, updated_at DESC)
                 """)
+                db.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_knowledge_search
+                    ON knowledge_documents USING GIN
+                    (to_tsvector('simple', title || ' ' || content))
+                """)
                 db.commit()
                 return
 
@@ -91,6 +96,9 @@ class KnowledgeStore:
                 ON knowledge_documents(owner_id, updated_at DESC)
             """)
             try:
+                fts_existed = db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='knowledge_fts'"
+                ).fetchone() is not None
                 db.execute("""
                     CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_fts
                     USING fts5(title, content, content='knowledge_documents',
@@ -119,7 +127,8 @@ class KnowledgeStore:
                       VALUES(new.id,new.title,new.content);
                     END
                 """)
-                db.execute("INSERT INTO knowledge_fts(knowledge_fts) VALUES('rebuild')")
+                if not fts_existed:
+                    db.execute("INSERT INTO knowledge_fts(knowledge_fts) VALUES('rebuild')")
                 self.fts_available = True
             except sqlite3.OperationalError:
                 self.fts_available = False
