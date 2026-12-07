@@ -833,7 +833,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.send_json(200, {"user": {"id": identity["user_id"], "email": identity["email"], "role": identity["role"]}})
             return
-        if parsed.path in ("/api/models", "/api/history", "/api/conversations", "/api/admin/storage", "/api/knowledge/search", "/api/knowledge/stats"):
+        if parsed.path in ("/api/models", "/api/history", "/api/conversations", "/api/admin/storage", "/api/knowledge/search", "/api/knowledge/stats", "/api/memory/account"):
             identity = self.current_identity()
             if not identity:
                 self.send_json(401, {"error": "unauthorized"})
@@ -855,9 +855,12 @@ class Handler(BaseHTTPRequestHandler):
                     db.close()
                 self.send_json(200, {
                     "backend": storage.backend_name(),
-                    "migration": "sqlite_to_postgres_v1",
+                    "migration": "sqlite_to_postgres_v2",
                     "counts": counts
                 })
+                return
+            if parsed.path == "/api/memory/account":
+                self.send_json(200, {"memory": get_account_memory(identity["user_id"])})
                 return
             if parsed.path == "/api/knowledge/stats":
                 self.send_json(200, {
@@ -912,6 +915,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/api/memory/account":
+            identity = self.current_identity()
+            if not identity:
+                self.send_json(401, {"error": "unauthorized"})
+                return
+            if self.rate_limited(identity):
+                self.send_json(429, {"error": "rate_limit_exceeded", "retry_after_seconds": 60})
+                return
+            deleted = clear_account_memory(identity["user_id"])
+            self.send_json(200, {"deleted": deleted, "memory": ""})
+            return
         if parsed.path == "/api/knowledge/documents":
             identity = self.current_identity()
             if not identity:
@@ -957,7 +971,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         request_path = urlparse(self.path).path
         streaming = request_path == "/api/chat/stream"
-        if request_path not in ("/api/chat", "/api/chat/stream", "/api/knowledge/documents", "/api/auth/register", "/api/auth/login", "/api/auth/logout"):
+        if request_path not in ("/api/chat", "/api/chat/stream", "/api/knowledge/documents", "/api/memory/account", "/api/auth/register", "/api/auth/login", "/api/auth/logout"):
             self.send_json(404, {"error": "not_found"})
             return
         if request_path in ("/api/auth/register", "/api/auth/login"):
@@ -1026,6 +1040,14 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length).decode("utf-8"))
             if not isinstance(body, dict):
                 self.send_json(400, {"error": "json_object_required"})
+                return
+            if request_path == "/api/memory/account":
+                try:
+                    saved = set_account_memory(identity["user_id"], str(body.get("content") or ""))
+                except ValueError as exc:
+                    self.send_json(400, {"error": str(exc)})
+                    return
+                self.send_json(200, {"memory": saved})
                 return
             if request_path == "/api/knowledge/documents":
                 document = dict(body)
