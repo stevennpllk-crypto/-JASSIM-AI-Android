@@ -30,7 +30,16 @@ KNOWLEDGE_STORE = KnowledgeStore(
 )
 HOST = os.environ.get("JASSIM_HOST", "127.0.0.1")
 PORT = int(os.environ.get("JASSIM_PORT", "8787"))
-CORS_ORIGIN = os.environ.get("JASSIM_CORS_ORIGIN", "null")
+# Exact browser origins allowed to call the authenticated dashboard API.
+# Comma-separated entries support the hosted dashboard and its Android WebView asset origin.
+CORS_ORIGINS = {
+    item.strip().rstrip("/")
+    for item in (os.environ.get(
+        "JASSIM_CORS_ORIGIN",
+        "https://stevennpllk-crypto.github.io",
+    ) or "https://stevennpllk-crypto.github.io").split(",")
+    if item.strip()
+}
 API_TOKEN = os.environ.get("JASSIM_API_TOKEN", "").strip()
 OLLAMA_URL = os.environ.get("JASSIM_OLLAMA_URL", "http://127.0.0.1:11434")
 validate_ollama_url(OLLAMA_URL)
@@ -725,8 +734,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def end_headers(self):
         origin = self.headers.get("Origin")
-        if origin and CORS_ORIGIN not in ("", "null") and origin == CORS_ORIGIN:
-            self.send_header("Access-Control-Allow-Origin", CORS_ORIGIN)
+        if origin and origin.rstrip("/") in CORS_ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
         self.send_header("Access-Control-Allow-Methods", "GET, HEAD, POST, DELETE, OPTIONS")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
