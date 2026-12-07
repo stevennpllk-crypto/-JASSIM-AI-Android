@@ -110,10 +110,6 @@ public class MainActivity extends Activity {
     // The registry contains an endpoint only after explicit owner opt-in.
     private static final String DISCOVERY_URL =
         "https://stevennpllk-crypto.github.io/-JASSIM-AI-Android/connection.json";
-    // Built-in private JASSIM endpoint; no user-entered URL or provider fallback.
-    private static final String DEFAULT_SERVER_URL =
-        "https://jassim-ai-core-final-production.up.railway.app";
-
     private void autoConnect() {
         executor.execute(() -> {
             String discovered = "";
@@ -147,19 +143,27 @@ public class MainActivity extends Activity {
                 if (discovery != null) discovery.disconnect();
             }
 
-            final String endpoint = discovered.isEmpty() ? DEFAULT_SERVER_URL : discovered;
-            prefs.edit().putString("endpoint", endpoint).apply();
+            final String endpoint = discovered;
+            if (endpoint.isEmpty()) {
+                prefs.edit().remove("endpoint").apply();
+            } else {
+                prefs.edit().putString("endpoint", endpoint).apply();
+            }
             runOnUiThread(() -> {
-                status.setText(discovered.isEmpty()
-                    ? "● جارٍ الاتصال بخادم JASSIM الخاص..."
-                    : "● تم اكتشاف خادم JASSIM الخاص — جارٍ الاتصال...");
-                checkHealth();
-                if (readApiToken().isEmpty()) {
-                    status.setText("● أنشئ حساباً أو سجّل الدخول للبدء");
-                    status.setTextColor(0xFFFFC36B);
-                    accountDialog();
+                if (baseUrl().isEmpty()) {
+                    addMessage("JASSIM AI", "خادم JASSIM الخاص غير منشور حالياً. لن تُرسل رسائلك إلى أي مزوّد خارجي.");
+                    status.setText("● الخادم الخاص غير متاح — لا يوجد اتصال خارجي");
+                    status.setTextColor(0xFFFF7777);
                 } else {
-                    loadHistory();
+                    status.setText("● تم اكتشاف خادم JASSIM الخاص — جارٍ الاتصال...");
+                    checkHealth();
+                    if (readApiToken().isEmpty()) {
+                        status.setText("● أنشئ حساباً أو سجّل الدخول للبدء");
+                        status.setTextColor(0xFFFFC36B);
+                        accountDialog();
+                    } else {
+                        loadHistory();
+                    }
                 }
             });
         });
@@ -392,9 +396,7 @@ public class MainActivity extends Activity {
     }
 
     private String baseUrl() {
-        String endpoint = prefs.getString("endpoint", DEFAULT_SERVER_URL);
-        if (endpoint == null || endpoint.trim().isEmpty()) endpoint = DEFAULT_SERVER_URL;
-        endpoint = endpoint.trim();
+        String endpoint = prefs.getString("endpoint", "").trim();
         while (endpoint.endsWith("/")) endpoint = endpoint.substring(0, endpoint.length() - 1);
         return endpoint;
     }
