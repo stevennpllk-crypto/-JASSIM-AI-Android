@@ -2,9 +2,10 @@ import gzip
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
-from ingest_wiktextract import iter_documents, record_to_document
+from ingest_wiktextract import create_store, iter_documents, record_to_document
 from knowledge import SHARED_KNOWLEDGE_OWNER
 
 
@@ -25,6 +26,14 @@ class WiktextractImporterTests(unittest.TestCase):
             "forms": [{"form": "نجوم"}],
             "sounds": [{"ipa": "/nad͡ʒm/"}],
         }
+
+    def test_explicit_database_path_overrides_database_url(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "explicit.sqlite3"
+            with patch.dict("os.environ", {"DATABASE_URL": "postgresql://invalid.invalid/jassim"}):
+                store = create_store(path)
+            self.assertEqual(store.backend, "sqlite")
+            self.assertEqual(store.stats("isolated-test")["documents"], 0)
 
     def test_record_conversion_keeps_metadata_and_attribution(self):
         document = record_to_document(self.record(), edition="en")
