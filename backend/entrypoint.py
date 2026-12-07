@@ -85,9 +85,13 @@ def ensure_private_model(ollama_env):
         if not model_is_installed(ollama_json("/api/tags", timeout=5)):
             print("[JASSIM] Downloading the configured private model: " + OLLAMA_MODEL, flush=True)
             account = pwd.getpwnam("ollama")
+            pull_env = ollama_env.copy()
+            pull_env["HOME"] = account.pw_dir
+            pull_env["USER"] = "ollama"
+            pull_env["LOGNAME"] = "ollama"
             ollama_pull_process = subprocess.Popen(
                 ["ollama", "pull", OLLAMA_MODEL],
-                env=ollama_env,
+                env=pull_env,
                 stdout=sys.stdout,
                 stderr=sys.stderr,
                 user=account.pw_uid,
@@ -115,11 +119,21 @@ def start_local_ollama():
     """Start Ollama and initialize its model in a daemon thread."""
     global ollama_process, model_setup_thread
     account = pwd.getpwnam("ollama")
+    ollama_home = Path(account.pw_dir)
+    ollama_home.mkdir(parents=True, exist_ok=True)
+    ollama_config_dir = ollama_home / ".ollama"
+    ollama_config_dir.mkdir(parents=True, exist_ok=True)
+    os.chown(ollama_home, account.pw_uid, account.pw_gid)
+    os.chown(ollama_config_dir, account.pw_uid, account.pw_gid)
+
     models_dir = Path(os.environ.get("OLLAMA_MODELS", "/data/ollama-models"))
     models_dir.mkdir(parents=True, exist_ok=True)
     os.chown(models_dir, account.pw_uid, account.pw_gid)
 
     ollama_env = os.environ.copy()
+    ollama_env["HOME"] = str(ollama_home)
+    ollama_env["USER"] = "ollama"
+    ollama_env["LOGNAME"] = "ollama"
     ollama_env["OLLAMA_HOST"] = "127.0.0.1:11434"
     ollama_env["OLLAMA_MODELS"] = str(models_dir)
     ollama_env["OLLAMA_NUM_PARALLEL"] = "1"
