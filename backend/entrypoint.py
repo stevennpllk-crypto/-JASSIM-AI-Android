@@ -27,20 +27,6 @@ model_setup_thread = None
 shutdown_event = threading.Event()
 
 
-def drop_to_ollama():
-    account = pwd.getpwnam("ollama")
-    os.setgroups([])
-    os.setgid(account.pw_gid)
-    os.setuid(account.pw_uid)
-
-
-def drop_to_jassim():
-    account = pwd.getpwnam("jassim")
-    os.setgroups([])
-    os.setgid(account.pw_gid)
-    os.setuid(account.pw_uid)
-
-
 def stop_process(process, name):
     if process is None or process.poll() is not None:
         return
@@ -103,7 +89,9 @@ def ensure_private_model(ollama_env):
                 env=ollama_env,
                 stdout=sys.stdout,
                 stderr=sys.stderr,
-                preexec_fn=drop_to_ollama,
+                user=account.pw_uid,
+                group=account.pw_gid,
+                extra_groups=(),
             )
             pull_status = ollama_pull_process.wait(timeout=900)
             ollama_pull_process = None
@@ -142,7 +130,9 @@ def start_local_ollama():
         env=ollama_env,
         stdout=sys.stdout,
         stderr=sys.stderr,
-        preexec_fn=drop_to_ollama,
+        user=account.pw_uid,
+                group=account.pw_gid,
+                extra_groups=(),
     )
     model_setup_thread = threading.Thread(
         target=ensure_private_model,
@@ -179,7 +169,9 @@ def main():
         env=os.environ.copy(),
         stdout=sys.stdout,
         stderr=sys.stderr,
-        preexec_fn=drop_to_jassim,
+        user=account.pw_uid,
+        group=account.pw_gid,
+        extra_groups=(),
     )
     try:
         return api_process.wait()
