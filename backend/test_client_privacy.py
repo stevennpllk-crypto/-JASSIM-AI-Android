@@ -28,6 +28,7 @@ class SinglePrivateEngineTest(unittest.TestCase):
         self.assertIn("لن تُرسل رسائلك إلى أي مزوّد خارجي", android)
         self.assertIn('prefs.getString("endpoint", "")', android)
         self.assertIn("DISCOVERY_URL", android)
+        self.assertIn('"configured".equals(registryStatus)', android)
         self.assertNotIn("endpointDialog", android)
         self.assertNotIn("your-server.trycloudflare.com", android)
         self.assertNotIn("رمز إداري قديم", android)
