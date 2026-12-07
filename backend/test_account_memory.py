@@ -49,6 +49,8 @@ class AccountMemoryTests(unittest.TestCase):
             server.set_account_memory("account-a", "b" * 1800)
             with self.assertRaisesRegex(ValueError, "account_memory_limit_exceeded"):
                 server.set_account_memory("account-a", "c" * 1500)
+            with self.assertRaisesRegex(ValueError, "memory_content_must_be_text"):
+                server.set_account_memory("account-a", {"not": "text"})
 
     def test_conversation_memory_commands_remain_separate(self):
         with tempfile.TemporaryDirectory() as tmp:
