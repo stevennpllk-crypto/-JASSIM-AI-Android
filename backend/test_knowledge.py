@@ -68,6 +68,16 @@ class KnowledgeStoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.upsert({**self.document(), "metadata": "not-an-object"})
 
+    def test_batch_ingestion_is_streamed_and_counts_actions(self):
+        documents = [
+            self.document(content="A star is a luminous sphere of plasma."),
+            self.document(content="A star emits light."),
+            self.document(content="A star is a luminous sphere of plasma."),
+        ]
+        result = self.store.ingest(iter(documents), batch_size=2)
+        self.assertEqual(result, {"added": 1, "changed": 1, "unchanged": 1})
+        self.assertEqual(self.store.stats("user-a")["documents"], 1)
+
     def test_query_limit_is_bounded(self):
         self.store.upsert(self.document())
         self.assertLessEqual(len(self.store.search("user-a", "star", limit=999)), 20)
