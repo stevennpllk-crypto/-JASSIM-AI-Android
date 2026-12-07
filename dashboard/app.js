@@ -8,7 +8,48 @@
   async function request(path,options={}){if(!state.endpoint)throw new Error("أدخل عنوان الخادم أولاً");const url=state.endpoint.replace(/\/$/,"")+path;const response=await fetch(url,{...options,headers:{"Content-Type":"application/json",...(state.token?{"Authorization":"Bearer "+state.token}:{}),...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok){const detail=data.message||data.error||data.detail;throw new Error("HTTP "+response.status+(detail?": "+detail:""))}return data}
   async function checkHealth(){if(!state.endpoint){setStatus(false,"لم يتم إعداد الخادم");$("engineStat").textContent="غير معروف";$("storageStat").textContent="—";return}try{const h=await request("/health");state.health=h;setStatus(!!h.ok,h.ok?"الخادم متصل":"الخادم غير جاهز");const imageReady=!!h.image_generation_ready;const imageButton=$("generateImage");if(imageButton)imageButton.disabled=!imageReady;if($("imageStatus"))$("imageStatus").textContent=imageReady?"توليد الصور جاهز · "+(h.image_model||"FLUX"):"توليد الصور غير متاح حالياً ضمن وضع الخادم الخاص الوحيد. لن نستخدم مزوّداً خارجياً للصور.";$("engineStat").textContent=h.model||h.engine||"غير معروف";$("engineDetail").textContent=h.model_ready?"النموذج جاهز للطلبات":(h.ollama_reachable?"Ollama متصل لكن النموذج غير محمّل":"محرك Ollama غير متاح");$("storageStat").textContent=h.storage||"غير معروف";$("checkedStat").textContent=new Date().toLocaleTimeString("ar-TN");$("systemEngine").textContent=h.engine||"غير معروف";$("systemStorage").textContent=h.storage||"غير معروف";$("serverUrlText").textContent=state.endpoint}catch(e){setStatus(false,"تعذر الاتصال");$("apiDetail").textContent=e.message;toast("فشل فحص الخادم: "+e.message)}}
   function addBubble(text,who){const box=document.createElement("div");box.className="bubble "+who;box.textContent=text; $("messages").appendChild(box); $("messages").scrollTop=$("messages").scrollHeight;return box}
-  function showView(id){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.view===id));const names={overview:"نظرة عامة",chat:"مركز المحادثة",memory:"الذاكرة والسجل",images:"استوديو الصور",systems:"الخادم والمحركات"};$("pageTitle").textContent=names[id]||"JASSIM AI"}
+  async function loadAccountMemory(){
+    const data=await request("/api/memory/account");
+    $("accountMemoryView").value=data.memory||"";
+    $("memoryStatus").textContent=data.memory?"تم تحميل الذاكرة الدائمة لهذا الحساب.":"لا توجد معلومات محفوظة حالياً.";
+  }
+  async function loadKnowledgeStats(){
+    const data=await request("/api/knowledge/stats");
+    const personal=data.personal||{},shared=data.shared||{};
+    $("personalKnowledgeCount").textContent=Number(personal.documents||0).toLocaleString("ar-TN");
+    $("personalKnowledgeChars").textContent=Number(personal.characters||0).toLocaleString("ar-TN")+" حرف";
+    $("sharedKnowledgeCount").textContent=Number(shared.documents||0).toLocaleString("ar-TN");
+    $("sharedKnowledgeChars").textContent=Number(shared.characters||0).toLocaleString("ar-TN")+" حرف";
+  }
+  async function searchKnowledge(){
+    const query=$("knowledgeQuery").value.trim();
+    if(!query){$("knowledgeResults").textContent="اكتب مصطلحاً للبحث.";return}
+    const area=$("knowledgeResults");area.textContent="جارٍ البحث…";
+    try{
+      const data=await request("/api/knowledge/search?q="+encodeURIComponent(query));
+      area.replaceChildren();
+      if(!data.results||!data.results.length){area.textContent="لم يُعثر على مستندات مطابقة.";return}
+      for(const item of data.results){
+        const card=document.createElement("article");card.className="knowledge-result";
+        const heading=document.createElement("strong");heading.textContent=item.title||"مصدر معرفي";
+        const scope=document.createElement("small");scope.textContent=item.scope==="personal"?"ملاحظة شخصية خاصة بحسابك":"من القاموس المشترك";
+        const excerpt=document.createElement("p");excerpt.textContent=String(item.content||"").slice(0,520);
+        card.append(heading,scope,excerpt);
+        if(item.source_url&&/^https?:\/\//i.test(item.source_url)){
+          const link=document.createElement("a");link.href=item.source_url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="فتح المصدر";
+          card.appendChild(link);
+        }
+        if(item.license_name){const license=document.createElement("small");license.className="knowledge-license";license.textContent="الترخيص: "+item.license_name;card.appendChild(license)}
+        area.appendChild(card);
+      }
+    }catch(error){area.textContent="تعذر البحث: "+error.message}
+  }
+  async function refreshMemoryDashboard(){
+    $("memoryStatus").textContent="جارٍ تحميل بيانات الذاكرة والمعرفة…";
+    try{await Promise.all([loadAccountMemory(),loadKnowledgeStats()])}
+    catch(error){$("memoryStatus").textContent="تعذر التحميل: "+error.message}
+  }
+  function showView(id){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.view===id));const names={overview:"نظرة عامة",chat:"مركز المحادثة",memory:"الذاكرة وقاعدة المعرفة",images:"استوديو الصور",systems:"الخادم والمحركات"};$("pageTitle").textContent=names[id]||"JASSIM AI";if(id==="memory")refreshMemoryDashboard()}
   document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
   document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.open)));
   $("settingsBtn").addEventListener("click",openSettings);$("heroConnect").addEventListener("click",openSettings);$("systemSettings").addEventListener("click",openSettings);$("refreshBtn").addEventListener("click",checkHealth);
@@ -101,6 +142,33 @@
     }catch(e){status.textContent="تعذر التوليد: "+e.message;toast("فشل توليد الصورة")}
     finally{btn.disabled=false;btn.textContent="توليد الصورة ✦"}
   });
+  $("refreshMemory").addEventListener("click",refreshMemoryDashboard);
+  $("saveMemoryEntry").addEventListener("click",async()=>{
+    const content=$("memoryEntry").value.trim();
+    if(!content){toast("اكتب المعلومة المراد حفظها أولاً");return}
+    const button=$("saveMemoryEntry");button.disabled=true;
+    try{
+      const data=await request("/api/memory/account",{method:"POST",body:JSON.stringify({content})});
+      $("accountMemoryView").value=data.memory||"";
+      $("memoryEntry").value="";
+      $("memoryStatus").textContent="تم حفظ المعلومة في ذاكرة حسابك الدائمة.";
+      toast("تم حفظ المعلومة");
+    }catch(error){$("memoryStatus").textContent="تعذر الحفظ: "+error.message;toast("فشل حفظ الذاكرة")}
+    finally{button.disabled=false}
+  });
+  $("clearAccountMemory").addEventListener("click",async()=>{
+    if(!window.confirm("هل تريد مسح كل الذاكرة الدائمة لهذا الحساب؟"))return;
+    const button=$("clearAccountMemory");button.disabled=true;
+    try{
+      await request("/api/memory/account",{method:"DELETE"});
+      $("accountMemoryView").value="";
+      $("memoryStatus").textContent="تم مسح الذاكرة الدائمة لهذا الحساب.";
+      toast("تم مسح الذاكرة");
+    }catch(error){$("memoryStatus").textContent="تعذر المسح: "+error.message}
+    finally{button.disabled=false}
+  });
+  $("searchKnowledge").addEventListener("click",searchKnowledge);
+  $("knowledgeQuery").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();searchKnowledge()}});
   $("loadHistory").addEventListener("click",async()=>{try{const h=await request("/api/history?conversation_id="+encodeURIComponent(state.conversation));$("historyOutput").textContent=JSON.stringify(h,null,2)}catch(e){$("historyOutput").textContent="تعذر تحميل السجل: "+e.message}});
   $("serverUrlText").textContent=state.endpoint||"لم يتم الإعداد";checkHealth();
   if(!state.token)openSettings();
