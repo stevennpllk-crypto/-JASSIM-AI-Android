@@ -164,3 +164,18 @@ The `--edition fr` source contains French glosses and Wiktionary entries for mul
 Kaikki/Wiktextract raw data is large: the current English-edition JSONL archive is listed as 24.8 GB (2.9 GB compressed); the French-edition archive is 6.4 GB (702.5 MB compressed). The French edition currently lists 2.65 million French senses, 2.25 million English senses and 27,580 Arabic senses. These are source-dataset counts, not counts already imported into JASSIM. The importer defaults to the selected language codes; verify available storage before running a full ingestion.
 
 Kaikki states that Wiktionary-derived output is provided under CC BY-SA and GFDL. Imported rows therefore retain attribution to Wiktionary contributors and Kaikki/Wiktextract, the source page, and a license label. Any redistribution or adaptation must comply with the applicable share-alike and attribution conditions; do not strip source and license metadata. See [Kaikki raw data and licenses](https://kaikki.org/dictionary/rawdata.html) and [Wiktextract documentation](https://github.com/tatuylonen/wiktextract).
+
+
+## Explicit long-term account memory
+
+The authenticated backend supports a separate `user_memories` record for each account. It is loaded into later conversations owned by that same account; it is never shared with the public dictionary namespace or another user. Memory is written only through an explicit command, not by silently extracting facts from ordinary chat messages.
+
+Arabic commands:
+
+- `تذكر عني أن ...` — add a fact to the account's long-term memory.
+- `ماذا تتذكر عني؟` — display the saved account memory.
+- `انسَ ذاكرتي` — clear the account memory.
+- `تذكر أن ...` — retain the existing conversation-only memory.
+- `امسح ذاكرة هذه المحادثة` — clear only the current conversation's memory.
+
+The account memory is limited to 5,000 characters. Avoid saving passwords, access tokens, financial details or other secrets. Schema migration version 2 also copies an existing SQLite account-memory table when moving to PostgreSQL.
