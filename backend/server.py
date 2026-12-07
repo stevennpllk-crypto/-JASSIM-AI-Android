@@ -774,14 +774,24 @@ class Handler(BaseHTTPRequestHandler):
                 })
                 return
             if parsed.path == "/api/knowledge/stats":
-                self.send_json(200, {"knowledge": KNOWLEDGE_STORE.stats(identity["user_id"])})
+                self.send_json(200, {
+                    "personal": KNOWLEDGE_STORE.stats(identity["user_id"]),
+                    "shared": KNOWLEDGE_STORE.stats(SHARED_KNOWLEDGE_OWNER),
+                })
                 return
             if parsed.path == "/api/knowledge/search":
                 query = parse_qs(parsed.query).get("q", [""])[0]
                 if len(query) > 500:
                     self.send_json(400, {"error": "query_too_large"})
                     return
-                results = KNOWLEDGE_STORE.search(identity["user_id"], query, limit=8)
+                results = []
+                for scope, owner_id in (
+                    ("personal", identity["user_id"]),
+                    ("shared", SHARED_KNOWLEDGE_OWNER),
+                ):
+                    for item in KNOWLEDGE_STORE.search(owner_id, query, limit=8):
+                        item["scope"] = scope
+                        results.append(item)
                 self.send_json(200, {"results": results, "count": len(results)})
                 return
             if parsed.path == "/api/models":
