@@ -177,7 +177,7 @@ def record_to_document(record, edition="en", languages=("ar", "en", "fr"),
     }
 
 
-def iter_documents(path: Path, edition: str, languages: tuple[str, ...]):
+def iter_documents(path: Path, edition: str, languages: tuple[str, ...], owner_id=SHARED_KNOWLEDGE_OWNER):
     opener = gzip.open if path.suffix.lower() == ".gz" else open
     malformed = 0
     for line_number, raw in enumerate(opener(path, "rt", encoding="utf-8", errors="replace"), 1):
@@ -188,7 +188,7 @@ def iter_documents(path: Path, edition: str, languages: tuple[str, ...]):
         except json.JSONDecodeError:
             malformed += 1
             continue
-        document = record_to_document(record, edition=edition, languages=languages)
+        document = record_to_document(record, edition=edition, languages=languages, owner_id=owner_id)
         if document:
             yield document
         if line_number % 100_000 == 0:
@@ -217,7 +217,7 @@ def main():
     if not languages or len(languages) > 20 or any(len(x) > 24 for x in languages):
         parser.error("Provide between 1 and 20 valid language codes.")
 
-    documents = iter_documents(args.input, args.edition, languages)
+    documents = iter_documents(args.input, args.edition, languages, owner_id=args.owner_id)
     if args.max_documents:
         documents = islice(documents, args.max_documents)
     print(f"Reading {args.input} for language codes: {', '.join(languages)}")
