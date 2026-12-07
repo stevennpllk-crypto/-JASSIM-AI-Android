@@ -2,7 +2,7 @@ plugins {
     id 'com.android.application'
 }
 
-android {
+android {\n    sourceSets { main { assets.srcDirs += ['../dashboard'] } }
     namespace 'com.jassim.ai'
     compileSdk 35
 
@@ -19,3 +19,4 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+\n\ndependencies {\n    implementation 'androidx.webkit:webkit:1.12.1'\n}\n
