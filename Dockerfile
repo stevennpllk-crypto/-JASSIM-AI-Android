@@ -21,6 +21,7 @@ RUN apt-get update \
     && curl -fsSL https://ollama.com/install.sh | sh \
     && pip install --no-cache-dir 'psycopg[binary]>=3.2,<4' \
     && useradd --system --uid 10001 --create-home jassim \
+    && useradd --system --uid 10002 --create-home ollama \
     && mkdir -p /data \
     && chown -R jassim:jassim /app /data \
     && apt-get purge -y --auto-remove curl \
