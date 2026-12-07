@@ -67,12 +67,22 @@ done
 printf 'Resumed activity: %s\n' "$resumed"
 printf '%s' "$resumed" | grep -Fq "$ACTIVITY" || fail "MainActivity is not the resumed foreground activity"
 
-# Give the WebView a short interval to render before collecting a visual snapshot.
-sleep 5
+# Wait for the actual Supercomputer web dashboard to render inside the Android WebView.
 mkdir -p "$RUNNER_TEMP/jassim-screenshots"
+dashboard_rendered=false
+for attempt in $(seq 1 30); do
+  adb -s "$SERIAL" shell uiautomator dump /sdcard/jassim-ui.xml >/dev/null 2>&1 || true
+  adb -s "$SERIAL" pull /sdcard/jassim-ui.xml "$RUNNER_TEMP/jassim-screenshots/jassim-ui.xml" >/dev/null 2>&1 || true
+  if [[ -s "$RUNNER_TEMP/jassim-screenshots/jassim-ui.xml" ]] && grep -Eqi 'SUPERCOMPUTER|أدوات سريعة|الدردشة الذكية' "$RUNNER_TEMP/jassim-screenshots/jassim-ui.xml"; then
+    dashboard_rendered=true
+    break
+  fi
+  sleep 2
+done
 adb -s "$SERIAL" shell screencap -p /sdcard/jassim-screen.png || fail "Could not capture emulator screen"
 adb -s "$SERIAL" pull /sdcard/jassim-screen.png "$RUNNER_TEMP/jassim-screenshots/jassim-launch.png" || fail "Could not retrieve emulator screenshot"
-adb -s "$SERIAL" shell uiautomator dump /sdcard/jassim-ui.xml >/dev/null 2>&1 || true
-adb -s "$SERIAL" pull /sdcard/jassim-ui.xml "$RUNNER_TEMP/jassim-screenshots/jassim-ui.xml" || true
+if [[ "$dashboard_rendered" != "true" ]]; then
+  fail "Android app launched but the reference Supercomputer dashboard was not detected in the rendered WebView"
+fi
 
 echo "ANDROID_EMULATOR_SMOKE_OK: APK installed, MainActivity foregrounded, and process alive ($process)"
