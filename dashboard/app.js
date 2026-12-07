@@ -63,6 +63,23 @@
     if(!items.length){area.textContent="لا توجد طلبات محفوظة بعد. اكتب طلباً في المحادثة واضغط ☆ لحفظه.";return}
     items.forEach((item,index)=>{const row=document.createElement("div");row.className="favorite-row";const open=document.createElement("button");open.type="button";open.textContent=item;open.addEventListener("click",()=>{showView("chat");$("chatInput").value=item;$("chatInput").focus()});const remove=document.createElement("button");remove.type="button";remove.textContent="حذف";remove.addEventListener("click",()=>{const next=getFavorites();next.splice(index,1);localStorage.setItem("jassim_favorite_prompts",JSON.stringify(next));renderFavorites()});row.append(open,remove);area.append(row)});
   }
+  $("attachFileBtn").addEventListener("click",()=> $("chatAttachment").click());
+  $("chatAttachment").addEventListener("change",async event=>{
+    const file=event.target.files&&event.target.files[0];if(!file)return;
+    const name=file.name.toLowerCase();
+    if(!(name.endsWith(".txt")||name.endsWith(".md")||name.endsWith(".markdown"))){toast("المرفقات النصية المدعومة حالياً: TXT وMarkdown.");event.target.value="";return}
+    if(file.size>30000){toast("الملف أكبر من 30 كيلوبايت. أضفه إلى قاعدة المعرفة من مركز الملفات.");event.target.value="";return}
+    try{
+      const content=await file.text();
+      if(!content.trim())throw new Error("الملف فارغ");
+      const field=$("chatInput"),prefix=field.value.trim(),attachment="\n\n[مرفق: "+file.name+"]\n"+content.slice(0,6000);
+      const next=(prefix?prefix+"\n\n":"")+"اقرأ المرفق النصي التالي واستخدم محتواه في الإجابة:\n"+attachment;
+      if(next.length>8000)throw new Error("المرفق يتجاوز سعة رسالة المحادثة. اختصره أو أضفه إلى قاعدة المعرفة.");
+      field.value=next;field.focus();field.dispatchEvent(new Event("input",{bubbles:true}));toast("أُرفق الملف النصي في الرسالة. اضغط إرسال لإرساله إلى خادم JASSIM.");
+    }catch(error){toast("تعذر إرفاق الملف: "+error.message)}
+    finally{event.target.value=""}
+  });
+  $("openImageStudio").addEventListener("click",()=>showView("images"));
   $("savePromptBtn").addEventListener("click",()=>{const value=$("chatInput").value.trim();if(!value){toast("اكتب طلباً أولاً لحفظه في المفضلة.");return}const items=getFavorites();if(items.includes(value)){toast("هذا الطلب محفوظ بالفعل.");return}items.unshift(value);localStorage.setItem("jassim_favorite_prompts",JSON.stringify(items.slice(0,30)));$("chatInput").value="";toast("حُفظ الطلب في مفضلات هذا الجهاز.");});
   $("clearFavorites").addEventListener("click",()=>{localStorage.removeItem("jassim_favorite_prompts");renderFavorites();});
   $("bottomSettings").addEventListener("click",openSettings);
