@@ -56,7 +56,10 @@ class EntrypointStartupTests(unittest.TestCase):
 
         spawn.assert_called_once()
         self.assertEqual(spawn.call_args.args[0], ["ollama", "serve"])
-        self.assertIs(spawn.call_args.kwargs["preexec_fn"], module.drop_to_ollama)
+        self.assertEqual(
+            (spawn.call_args.kwargs["user"], spawn.call_args.kwargs["group"], spawn.call_args.kwargs["extra_groups"]),
+            (10002, 10002, ()),
+        )
         thread_factory.assert_called_once()
         self.assertTrue(thread_factory.call_args.kwargs["daemon"])
         fake_thread.start.assert_called_once()
@@ -70,13 +73,17 @@ class EntrypointStartupTests(unittest.TestCase):
         old_int = signal.getsignal(signal.SIGINT)
         try:
             with patch.object(module, "start_local_ollama") as start_model, \
+                 patch.object(module.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=10001, pw_gid=10001)), \
                  patch.object(module.os, "chown"), \
                  patch.object(module.subprocess, "Popen", return_value=api) as spawn:
                 self.assertEqual(module.main(), 0)
             start_model.assert_called_once()
             spawn.assert_called_once()
             self.assertEqual(spawn.call_args.args[0], [module.sys.executable, "/app/server.py"])
-            self.assertIs(spawn.call_args.kwargs["preexec_fn"], module.drop_to_jassim)
+            self.assertEqual(
+                (spawn.call_args.kwargs["user"], spawn.call_args.kwargs["group"], spawn.call_args.kwargs["extra_groups"]),
+                (10001, 10001, ()),
+            )
         finally:
             signal.signal(signal.SIGTERM, old_term)
             signal.signal(signal.SIGINT, old_int)
@@ -90,12 +97,16 @@ class EntrypointStartupTests(unittest.TestCase):
         installed = {"models": [{"name": module.OLLAMA_MODEL}]}
 
         with patch.object(module, "ollama_json", side_effect=[empty, empty, installed]), \
+             patch.object(module.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=10002, pw_gid=10002)), \
              patch.object(module.subprocess, "Popen", return_value=FakeProcess()) as spawn:
             module.ensure_private_model({"OLLAMA_MODELS": "/tmp/ollama-models"})
 
         spawn.assert_called_once()
         self.assertEqual(spawn.call_args.args[0], ["ollama", "pull", module.OLLAMA_MODEL])
-        self.assertIs(spawn.call_args.kwargs["preexec_fn"], module.drop_to_ollama)
+        self.assertEqual(
+            (spawn.call_args.kwargs["user"], spawn.call_args.kwargs["group"], spawn.call_args.kwargs["extra_groups"]),
+            (10002, 10002, ()),
+        )
         self.assertIsNone(module.ollama_pull_process)
 
 
