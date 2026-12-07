@@ -28,3 +28,30 @@
 .chat-info{background:#101a33;border-color:#303c70}
 .chat-info strong{color:#a99cff}
 @media(max-width:720px){.chat-panel{min-height:600px}.chat-heading{gap:8px}.chat-heading .text-btn{font-size:10px}.welcome{margin:24px auto 36px;padding:14px 5px}.welcome>b{font-size:20px}.chat-messages{min-height:390px;padding:15px 2px}.bubble{max-width:92%;font-size:12px}.composer{gap:6px}.send-btn{min-width:70px;padding:0 10px}}
+
+.memory-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.memory-panel{min-width:0}
+.memory-panel label{display:block;font-size:11px;color:#aab7ca;margin:16px 0 7px}
+.memory-panel textarea,.knowledge-search input{width:100%;background:#0a1220;border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--text);resize:vertical;outline:none;line-height:1.8;font-size:11px}
+.memory-panel textarea:focus,.knowledge-search input:focus{border-color:var(--purple)}
+.memory-panel textarea[readonly]{color:#c2cde0;background:#0c1625}
+.memory-actions,.knowledge-search{display:flex;gap:9px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.memory-status{font-size:10px;color:var(--muted);line-height:1.8;margin:12px 0 0}
+.knowledge-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.knowledge-stats>div{border:1px solid var(--line);background:#0b1422;border-radius:12px;padding:13px}
+.knowledge-stats small,.knowledge-stats strong,.knowledge-stats span{display:block}
+.knowledge-stats small{font-size:10px;color:var(--muted)}
+.knowledge-stats strong{font:700 20px Inter,sans-serif;color:#c2b4ff;margin:7px 0}
+.knowledge-stats span{font-size:10px;color:#8594aa}
+.knowledge-search input{flex:1;min-width:120px;direction:rtl;text-align:right}
+.knowledge-results{display:grid;gap:9px;margin-top:13px;max-height:390px;overflow:auto;color:var(--muted);font-size:11px;line-height:1.8}
+.knowledge-result{border:1px solid var(--line);background:#0b1422;border-radius:11px;padding:12px}
+.knowledge-result strong,.knowledge-result small{display:block}
+.knowledge-result strong{font-size:12px;color:#e9efff}
+.knowledge-result small{font-size:9px;color:#a995ff;margin-top:4px}
+.knowledge-result p{font-size:10px;color:#a6b3c7;white-space:pre-wrap;margin:8px 0}
+.knowledge-result a{color:#7bd8eb;font-size:10px;text-decoration:none}
+.knowledge-result .knowledge-license{color:#788ba5;margin-top:7px}
+.history-panel{margin-top:14px}
+@media(max-width:900px){.memory-grid{grid-template-columns:1fr}}
+@media(max-width:520px){.memory-actions button{flex:1}.knowledge-stats{gap:7px}.knowledge-stats>div{padding:10px}}
