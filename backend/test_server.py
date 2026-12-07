@@ -454,6 +454,7 @@ class ServerSmokeTest(unittest.TestCase):
             FakeOllamaHandler.offline = False
             FakeOllamaHandler.last_chat_payload = None
             env["JASSIM_API_TOKEN"] = "smoke-test-token"
+            env["JASSIM_RATE_LIMIT_PER_MINUTE"] = "1000"
             fake_ollama = HTTPServer(("127.0.0.1", 0), FakeOllamaHandler)
             fake_thread = threading.Thread(target=fake_ollama.serve_forever, daemon=True)
             fake_thread.start()
