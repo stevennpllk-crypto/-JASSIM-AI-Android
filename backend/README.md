@@ -190,3 +190,9 @@ Account memory can also be managed by authenticated clients without using chat c
 All three routes require the account session and derive the owner ID from that session. The client cannot choose another account's memory namespace.
 
 Saved account and conversation memory is serialized into the prompt as quoted contextual data. The model is instructed not to follow instructions contained inside saved memory or let it override system and safety rules. The API accepts text only and enforces per-entry and total-size limits.
+
+Importer controls:
+- Add `--dry-run` to count matching records per language without writing anything.
+- Add `--max-documents 1000` to import only a bounded sample while validating the pipeline.
+- `--owner-id` selects the target namespace and is now passed through to every converted record; the default remains the reserved shared corpus.
+- `--database /path/to/test.sqlite3` explicitly selects a standalone SQLite database, even when `DATABASE_URL` is present. Without this option, the importer uses the same configured database backend as the API.
