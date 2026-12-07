@@ -147,27 +147,19 @@ public class MainActivity extends Activity {
                 if (discovery != null) discovery.disconnect();
             }
 
-            final String endpoint = discovered;
-            if (!endpoint.isEmpty()) {
-                prefs.edit().putString("endpoint", endpoint).apply();
-            }
+            final String endpoint = discovered.isEmpty() ? DEFAULT_SERVER_URL : discovered;
+            prefs.edit().putString("endpoint", endpoint).apply();
             runOnUiThread(() -> {
-                if (baseUrl().isEmpty()) {
-                    addMessage("JASSIM AI", "لم يتم العثور على خادم JASSIM الخاص. افتح الإعدادات وأدخل رابط الخادم الخاص بعد تشغيله. لن تُرسل رسائلك إلى أي مزوّد خارجي.");
-                    status.setText("● الخادم الخاص غير متصل — لا يوجد مزوّد خارجي");
-                    status.setTextColor(0xFFFF7777);
+                status.setText(discovered.isEmpty()
+                    ? "● جارٍ الاتصال بخادم JASSIM الخاص..."
+                    : "● تم اكتشاف خادم JASSIM الخاص — جارٍ الاتصال...");
+                checkHealth();
+                if (readApiToken().isEmpty()) {
+                    status.setText("● أنشئ حساباً أو سجّل الدخول للبدء");
+                    status.setTextColor(0xFFFFC36B);
+                    accountDialog();
                 } else {
-                    status.setText(endpoint.isEmpty()
-                        ? "● جارٍ الاتصال بخادم JASSIM الخاص..."
-                        : "● تم اكتشاف خادم JASSIM الخاص — جارٍ الاتصال...");
-                    checkHealth();
-                    if (readApiToken().isEmpty()) {
-                        status.setText("● أنشئ حساباً أو سجّل الدخول للبدء");
-                        status.setTextColor(0xFFFFC36B);
-                        accountDialog();
-                    } else {
-                        loadHistory();
-                    }
+                    loadHistory();
                 }
             });
         });
