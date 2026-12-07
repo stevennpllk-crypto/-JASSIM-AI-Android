@@ -32,6 +32,7 @@ class WiktextractImporterTests(unittest.TestCase):
         self.assertEqual(document["owner_id"], SHARED_KNOWLEDGE_OWNER)
         self.assertEqual(document["language"], "ar")
         self.assertIn("A luminous astronomical object.", document["content"])
+        self.assertIn("Gloss language: English", document["content"])
         self.assertIn("star (English)", document["content"])
         self.assertIn("The star is visible tonight.", document["content"])
         self.assertEqual(document["license_name"], "CC BY-SA 4.0 / GFDL (Wiktionary-derived)")
