@@ -82,6 +82,11 @@ def ensure_schema(db, sqlite_path=None):
                     revoked_at TEXT
                 )""",
                 "CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)",
+                """CREATE TABLE IF NOT EXISTS user_memories (
+                    user_id TEXT PRIMARY KEY,
+                    content TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )""",
                 """CREATE TABLE IF NOT EXISTS conversations (
                     conversation_id TEXT PRIMARY KEY,
                     user_id TEXT NOT NULL,
@@ -124,6 +129,11 @@ def ensure_schema(db, sqlite_path=None):
                     revoked_at TEXT
                 )""",
                 "CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)",
+                """CREATE TABLE IF NOT EXISTS user_memories (
+                    user_id TEXT PRIMARY KEY,
+                    content TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )""",
                 """CREATE TABLE IF NOT EXISTS conversations (
                     conversation_id TEXT PRIMARY KEY,
                     user_id TEXT NOT NULL,
@@ -161,7 +171,7 @@ def ensure_schema(db, sqlite_path=None):
 
 
 def _migrate_sqlite_once(target):
-    marker = "sqlite_to_postgres_v1"
+    marker = "sqlite_to_postgres_v2"
     if target.execute("SELECT name FROM schema_migrations WHERE name=?", (marker,)).fetchone():
         return
     source_path = SQLITE_PATH
@@ -188,6 +198,16 @@ def _migrate_sqlite_once(target):
                     target.execute(
                         """INSERT INTO memories(conversation_id,content,updated_at) VALUES(?,?,?)
                            ON CONFLICT(conversation_id) DO UPDATE SET
+                           content=EXCLUDED.content,updated_at=EXCLUDED.updated_at""",
+                        tuple(row)
+                    )
+            if "user_memories" in tables:
+                for row in source.execute(
+                    "SELECT user_id,content,updated_at FROM user_memories"
+                ):
+                    target.execute(
+                        """INSERT INTO user_memories(user_id,content,updated_at) VALUES(?,?,?)
+                           ON CONFLICT(user_id) DO UPDATE SET
                            content=EXCLUDED.content,updated_at=EXCLUDED.updated_at""",
                         tuple(row)
                     )
