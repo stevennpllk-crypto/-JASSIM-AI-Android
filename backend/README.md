@@ -188,3 +188,5 @@ Account memory can also be managed by authenticated clients without using chat c
 - `DELETE /api/memory/account` — clears only the current account's long-term memory.
 
 All three routes require the account session and derive the owner ID from that session. The client cannot choose another account's memory namespace.
+
+Saved account and conversation memory is serialized into the prompt as quoted contextual data. The model is instructed not to follow instructions contained inside saved memory or let it override system and safety rules. The API accepts text only and enforces per-entry and total-size limits.
