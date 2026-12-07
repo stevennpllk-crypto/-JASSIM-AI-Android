@@ -97,7 +97,7 @@ The repository's GitHub Actions workflow runs backend integration/security tests
 
 ## Android private endpoint discovery
 
-The Android app reads `dashboard/connection.json` at startup. Publish a URL only after the private API passes its `/ready` check. The file format is:
+The Android app reads `dashboard/connection.json` at startup. Set `status: "configured"` when the private API address is known and its liveness endpoint has been observed; the app then checks `/health` and displays model readiness separately. Set `status: "online"` only after `/ready` returns ready. The file format is:
 
 ```json
 {
@@ -107,7 +107,7 @@ The Android app reads `dashboard/connection.json` at startup. Publish a URL only
 }
 ```
 
-When the server is unavailable, keep `status` as `offline` and `url` empty. This registry contains a public endpoint address only, never an API token, password, or other secret. The app has no manual server URL or operator-token form and does not fall back to an external AI provider. The current repository registry is intentionally offline until production readiness is verified.
+When no endpoint is configured, keep `status` as `offline` and `url` empty. This registry contains a public endpoint address only, never an API token, password, or other secret. The app has no manual server URL or operator-token form and does not fall back to an external AI provider. The current branch uses `configured` because Railway reports the API service online, but the model's `/ready` response has not yet been independently verified.
 
 ## Dashboard deployment
 
