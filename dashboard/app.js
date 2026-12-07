@@ -199,10 +199,11 @@
       const dot=file.name.lastIndexOf(".");
       const cleanName=(dot>0?file.name.slice(0,dot):file.name).slice(0,120)||"مستند نصي";
       const sourceKey="uploads/"+encodeURIComponent(file.name).slice(0,180);
-      const data=await request("/api/knowledge/documents",{method:"POST",body:JSON.stringify({
-        source_key:sourceKey,title:cleanName,content,language:"und",
-        metadata:{kind:"user_upload",file_name:file.name,file_type:lowerName.split(".").pop(),size_bytes:file.size}
-      })});
+      const payload={source_key:sourceKey,title:cleanName,content,language:"und",
+        metadata:{kind:"user_upload",file_name:file.name,file_type:lowerName.split(".").pop(),size_bytes:file.size}};
+      const serialized=JSON.stringify(payload);
+      if(new TextEncoder().encode(serialized).length>64000){throw new Error("الملف كبير جداً بعد ترميزه لإرساله بأمان")}
+      const data=await request("/api/knowledge/documents",{method:"POST",body:serialized});
       status.textContent=(data.action==="added"?"أُضيف الملف إلى":"حُدّث الملف في")+" معرفة حسابك بنجاح.";
       picker.value="";
       await loadKnowledgeStats();
