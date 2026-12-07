@@ -4,7 +4,7 @@
   $("conversationId").textContent = state.conversation;
   function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600)}
   function setStatus(ok,label){state.connected=ok;$("connectionLabel").textContent=label;$("sideStatus").textContent=label;$("chatConnection").textContent=label;document.querySelectorAll(".live-dot").forEach(x=>x.classList.toggle("online",ok));$("apiStat").textContent=ok?"متصل":"غير متصل";$("apiDetail").textContent=ok?"تم فحص /health بنجاح":"تحقق من عنوان الخادم";$("step1").textContent=ok?"✓":"●"}
-  function openSettings(){$("endpoint").value=state.endpoint;$("accountEmail").value="";$("accountPassword").value="";$("accountStatus").textContent=state.token?"هناك جلسة حساب محفوظة في علامة التبويب هذه.":"سجّل الدخول أو أنشئ حساباً. لا تحتاج إلى رمز الخادم.";$("logoutAccount").disabled=!state.token;$("settingsDialog").showModal()}
+  function openSettings(){$("endpoint").value=state.endpoint||"جارٍ اكتشاف الخادم الخاص…";$("accountEmail").value="";$("accountPassword").value="";$("accountStatus").textContent=state.token?"هناك جلسة حساب محفوظة في علامة التبويب هذه.":"سجّل الدخول أو أنشئ حساباً. لا تحتاج إلى رمز الخادم.";$("logoutAccount").disabled=!state.token;$("settingsDialog").showModal()}
   async function request(path,options={}){if(!state.endpoint)throw new Error("أدخل عنوان الخادم أولاً");const url=state.endpoint.replace(/\/$/,"")+path;const response=await fetch(url,{...options,headers:{"Content-Type":"application/json",...(state.token?{"Authorization":"Bearer "+state.token}:{}),...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok){const detail=data.message||data.error||data.detail;throw new Error("HTTP "+response.status+(detail?": "+detail:""))}return data}
   async function checkHealth(){if(!state.endpoint){setStatus(false,"لم يتم إعداد الخادم");$("engineStat").textContent="غير معروف";$("storageStat").textContent="—";return}try{const h=await request("/health");state.health=h;setStatus(!!h.ok,h.ok?"الخادم متصل":"الخادم غير جاهز");const imageReady=!!h.image_generation_ready;const imageButton=$("generateImage");if(imageButton)imageButton.disabled=!imageReady;if($("imageStatus"))$("imageStatus").textContent=imageReady?"توليد الصور جاهز · "+(h.image_model||"FLUX"):"توليد الصور غير متاح حالياً ضمن وضع الخادم الخاص الوحيد. لن نستخدم مزوّداً خارجياً للصور.";$("engineStat").textContent=h.model||h.engine||"غير معروف";$("engineDetail").textContent=h.model_ready?"النموذج جاهز للطلبات":(h.ollama_reachable?"Ollama متصل لكن النموذج غير محمّل":"محرك Ollama غير متاح");$("storageStat").textContent=h.storage||"غير معروف";$("checkedStat").textContent=new Date().toLocaleTimeString("ar-TN");$("systemEngine").textContent=h.engine||"غير معروف";$("systemStorage").textContent=h.storage||"غير معروف";$("serverUrlText").textContent=state.endpoint}catch(e){setStatus(false,"تعذر الاتصال");$("apiDetail").textContent=e.message;toast("فشل فحص الخادم: "+e.message)}}
   function addBubble(text,who){const box=document.createElement("div");box.className="bubble "+who;box.textContent=text; $("messages").appendChild(box); $("messages").scrollTop=$("messages").scrollHeight;return box}
@@ -86,7 +86,7 @@
 
 
   $("settingsBtn").addEventListener("click",openSettings);$("heroConnect").addEventListener("click",openSettings);$("systemSettings").addEventListener("click",openSettings);$("refreshBtn").addEventListener("click",checkHealth);
-  $("settingsForm").addEventListener("submit",async e=>{if(e.submitter&&e.submitter.id==="saveEndpoint"){e.preventDefault();const value=$("endpoint").value.trim().replace(/\/$/,"");if(!/^https:\/\//i.test(value)){toast("استخدم رابط HTTPS الآمن");return}state.endpoint=value;localStorage.setItem("jassim_endpoint",value);$("settingsDialog").close();await checkHealth()}});
+
   async function authenticateAccount(mode){
     const email=$("accountEmail").value.trim(),password=$("accountPassword").value;
     if(!email||password.length<10){toast("أدخل بريداً صحيحاً وكلمة مرور من 10 أحرف على الأقل");return}
@@ -249,6 +249,22 @@
   $("searchKnowledge").addEventListener("click",searchKnowledge);
   $("knowledgeQuery").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();searchKnowledge()}});
   $("loadHistory").addEventListener("click",async()=>{try{const h=await request("/api/history?conversation_id="+encodeURIComponent(state.conversation));$("historyOutput").textContent=JSON.stringify(h,null,2)}catch(e){$("historyOutput").textContent="تعذر تحميل السجل: "+e.message}});
-  $("serverUrlText").textContent=state.endpoint||"لم يتم الإعداد";checkHealth();
-  if(!state.token)openSettings();
+  async function discoverPrivateServer(){
+    if(state.endpoint)return true;
+    try{
+      const response=await fetch("./connection.json",{cache:"no-store"});
+      if(!response.ok)throw new Error("تعذر قراءة سجل اتصال JASSIM");
+      const registry=await response.json();
+      const candidate=String(registry.url||"").trim().replace(/\/$/,"");
+      if(!["configured","online"].includes(registry.status)||!candidate.startsWith("https://"))throw new Error("الخادم الخاص غير منشور");
+      state.endpoint=candidate;localStorage.setItem("jassim_endpoint",candidate);return true;
+    }catch(error){$("serverUrlText").textContent="الخادم الخاص غير مكتشف";setStatus(false,"تعذر اكتشاف الخادم الخاص");$("apiDetail").textContent=error.message;return false}
+  }
+  async function bootDashboard(){
+    await discoverPrivateServer();
+    $("serverUrlText").textContent=state.endpoint||"الخادم الخاص غير متاح";
+    await checkHealth();
+    if(!state.token)openSettings();
+  }
+  bootDashboard();
 })();
