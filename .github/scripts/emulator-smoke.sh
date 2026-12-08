@@ -91,10 +91,8 @@ dump_ui() {
   adb -s "$SERIAL" pull /sdcard/jassim-ui.xml "$UI_XML" >/dev/null 2>&1 || return 1
   [[ -s "$UI_XML" ]]
 }
-tap_visible_text() {
-  local needle="$1" point
-  dump_ui || fail "Could not refresh Android UI hierarchy before tapping: $needle"
-  point="$(python - "$UI_XML" "$needle" <<'PY'
+find_clickable_point() {
+  python - "$UI_XML" "$1" <<'PY'
 import sys, xml.etree.ElementTree as ET
 root=ET.parse(sys.argv[1]).getroot()
 needle=sys.argv[2]
@@ -112,8 +110,34 @@ for node in root.iter("node"):
         print((left+right)//2, (top+bottom)//2)
         break
 PY
-)"
-  [[ -n "$point" ]] || fail "Visible clickable control not found: $needle"
+}
+scroll_to_page_top() {
+  # On narrow Android screens the sidebar navigation is above the chat workspace.
+  # A dialog can be closed while the WebView remains scrolled below that navigation.
+  for attempt in 1 2 3; do
+    adb -s "$SERIAL" shell input swipe 500 180 500 1350 300 || true
+    sleep 0.3
+  done
+}
+tap_visible_text() {
+  local needle="$1" point
+  dump_ui || fail "Could not refresh Android UI hierarchy before tapping: $needle"
+  point="$(find_clickable_point "$needle")"
+  if [[ -z "$point" ]]; then
+    echo "Control not in current viewport; returning WebView to page top: $needle"
+    scroll_to_page_top
+    for attempt in 1 2 3; do
+      dump_ui || true
+      point="$(find_clickable_point "$needle")"
+      [[ -n "$point" ]] && break
+      sleep 0.5
+    done
+  fi
+  if [[ -z "$point" ]]; then
+    echo "Current UI hierarchy (first 120 lines):"
+    sed -n '1,120p' "$UI_XML" || true
+    fail "Visible clickable control not found after scrolling to page top: $needle"
+  fi
   adb -s "$SERIAL" shell input tap $point || fail "Tap failed: $needle"
   sleep 1
   dump_ui || fail "Could not read Android UI after tapping: $needle"
