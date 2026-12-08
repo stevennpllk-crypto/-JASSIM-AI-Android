@@ -1,0 +1,75 @@
+import re
+import unittest
+from html.parser import HTMLParser
+from pathlib import Path
+
+import connectors
+
+ROOT = Path(__file__).resolve().parents[1]
+DASHBOARD = ROOT / "dashboard"
+
+
+class DashboardMarkup(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.ids = []
+        self.views = []
+        self.nav_views = []
+        self.connector_options = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if attrs.get("id"):
+            self.ids.append(attrs["id"])
+        classes = attrs.get("class", "").split()
+        if tag == "section" and "view" in classes and attrs.get("id"):
+            self.views.append(attrs["id"])
+        if attrs.get("data-view"):
+            self.nav_views.append(attrs["data-view"])
+        if tag == "option" and attrs.get("value") and attrs["value"] in {
+            "wikipedia", "arxiv", "crossref", "github", "open_meteo"
+        }:
+            self.connector_options.append(attrs["value"])
+
+
+class DashboardContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = (DASHBOARD / "index.html").read_text(encoding="utf-8")
+        cls.js = (DASHBOARD / "app.js").read_text(encoding="utf-8")
+        cls.css = (DASHBOARD / "style.css").read_text(encoding="utf-8")
+        cls.parser = DashboardMarkup()
+        cls.parser.feed(cls.html)
+
+    def test_navigation_targets_exist(self):
+        missing = sorted(set(self.parser.nav_views) - set(self.parser.views))
+        self.assertEqual(missing, [])
+
+    def test_html_ids_are_unique(self):
+        duplicates = sorted({item for item in self.parser.ids if self.parser.ids.count(item) > 1})
+        self.assertEqual(duplicates, [])
+
+    def test_javascript_dom_references_exist(self):
+        references = set(re.findall(r'\$\("([^"]+)"\)', self.js))
+        missing = sorted(references - set(self.parser.ids))
+        self.assertEqual(missing, [])
+
+    def test_connector_catalog_matches_dashboard_options(self):
+        catalog = {item["id"] for item in connectors.CATALOG if item["enabled"]}
+        self.assertEqual(set(self.parser.connector_options), catalog)
+
+    def test_connector_results_are_rendered_as_text_not_html(self):
+        self.assertIn("snippet.textContent=item.snippet||\"\"", self.js)
+        self.assertIn('link.rel="noopener noreferrer"', self.js)
+
+    def test_responsive_navigation_has_one_authoritative_rule_set(self):
+        self.assertNotIn("Mobile navigation: keep every workspace destination", self.css)
+        self.assertIn("@media(max-width:760px)", self.css)
+
+    def test_connector_status_does_not_claim_unverified_connectivity(self):
+        self.assertIn("لم يُختبر المصدر بعد", self.js)
+        self.assertIn("نجح الاتصال", self.js)
+
+
+if __name__ == "__main__":
+    unittest.main()
