@@ -49,7 +49,7 @@
     try{await Promise.all([loadAccountMemory(),loadKnowledgeStats()])}
     catch(error){$("memoryStatus").textContent="تعذر التحميل: "+error.message}
   }
-  function showView(id){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.view===id));document.querySelectorAll(".bottom-nav [data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===id));const names={overview:"تحليل البيانات",chat:"الدردشة الذكية",memory:"قاعدة المعرفة ومركز الملفات",images:"استوديو الصور",systems:"إدارة النظام",agents:"الوكلاء الذكيون",favorites:"المفضلة"};const pageTitle=$("pageTitle");if(pageTitle)pageTitle.textContent=names[id]||"JASSIM AI";if(id==="memory")refreshMemoryDashboard();if(id==="overview")checkHealth();if(id==="agents"){}if(id==="favorites")renderFavorites()}
+  function showView(id){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.view===id));document.querySelectorAll(".bottom-nav [data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===id));const names={overview:"تحليل البيانات",chat:"الدردشة الذكية",memory:"قاعدة المعرفة ومركز الملفات",images:"استوديو الصور",systems:"إدارة النظام",agents:"الوكلاء الذكيون",favorites:"المفضلة"};const pageTitle=$("pageTitle");if(pageTitle)pageTitle.textContent=names[id]||"JASSIM AI";if(id==="memory")refreshMemoryDashboard();if(id==="overview")checkHealth();if(id==="agents"){}if(id==="connectors")loadConnectors();if(id==="favorites")renderFavorites()}
   document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
   document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.open)));
   document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>{showView("chat");const field=$("chatInput");field.value=b.dataset.prompt||"";field.focus();field.dispatchEvent(new Event("input",{bubbles:true}));}));
@@ -251,6 +251,54 @@
   $("searchKnowledge").addEventListener("click",searchKnowledge);
   $("knowledgeQuery").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();searchKnowledge()}});
   $("loadHistory").addEventListener("click",async()=>{try{const h=await request("/api/history?conversation_id="+encodeURIComponent(state.conversation));$("historyOutput").textContent=JSON.stringify(h,null,2)}catch(e){$("historyOutput").textContent="تعذر تحميل السجل: "+e.message}});
+  async function loadConnectors(){
+    const area=$("connectorCatalog");if(!area)return;
+    area.textContent="جارٍ تحميل الموصلات…";
+    try{
+      const data=await request("/api/connectors");
+      area.replaceChildren();
+      for(const item of (data.connectors||[])){
+        const card=document.createElement("article");card.className="connector-card";
+        const name=document.createElement("strong");name.textContent=item.name||item.id;
+        const category=document.createElement("span");category.className="connector-category";category.textContent=item.category||"مصدر";
+        const description=document.createElement("p");description.textContent=item.description||"";
+        const auth=document.createElement("small");auth.textContent=item.auth||"";
+        const status=document.createElement("small");status.className="connector-enabled";status.textContent=item.enabled?"متاح":"غير مفعّل";
+        card.append(name,category,description,auth,status);area.appendChild(card);
+      }
+    }catch(error){area.textContent="تعذر تحميل الموصلات: "+error.message}
+  }
+  async function runConnector(){
+    const button=$("runConnector"),status=$("connectorStatus"),results=$("connectorResults");
+    const connector=$("connectorSelect").value,query=$("connectorQuery").value.trim();
+    if(!query){status.textContent="اكتب موضوعاً أو اسم مدينة أولاً.";return}
+    button.disabled=true;status.textContent="جارٍ الاتصال بالمصدر العام…";results.replaceChildren();
+    try{
+      const data=await request("/api/connectors/run",{method:"POST",body:JSON.stringify({connector,query})});
+      const result=data.result||{};
+      if(connector==="open_meteo"){
+        const current=result.current||{},units=result.units||{},daily=result.daily||{};
+        const summary=document.createElement("p");summary.textContent=(result.location||query)+" · الحرارة "+(current.temperature_2m??"—")+(units.temperature_2m||"")+" · المحسوسة "+(current.apparent_temperature??"—")+(units.apparent_temperature||"")+" · الرياح "+(current.wind_speed_10m??"—")+(units.wind_speed_10m||"");
+        results.appendChild(summary);
+        if(daily.time){const forecast=document.createElement("p");forecast.textContent="توقعات الأيام: "+daily.time.map((day,i)=>day+": "+(daily.temperature_2m_min||[])[i]+"° إلى "+(daily.temperature_2m_max||[])[i]+"°").join(" | ");results.appendChild(forecast)}
+      }else{
+        const items=result.results||[];
+        if(!items.length){results.textContent="لم يعثر المصدر على نتائج.";status.textContent="اكتمل البحث دون نتائج.";return}
+        for(const item of items){
+          const card=document.createElement("article");card.className="connector-result";
+          const title=document.createElement("strong");title.textContent=item.title||"نتيجة";
+          const snippet=document.createElement("p");snippet.textContent=item.snippet||"";
+          card.append(title,snippet);
+          if(item.url){const link=document.createElement("a");link.href=item.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="فتح المصدر";card.appendChild(link)}
+          results.appendChild(card);
+        }
+      }
+      status.textContent="اكتمل الاتصال بالمصدر: "+connector;
+    }catch(error){status.textContent="تعذر تشغيل الموصل: "+error.message}
+    finally{button.disabled=false}
+  }
+  $("runConnector").addEventListener("click",runConnector);
+  $("connectorQuery").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();runConnector()}});
   async function discoverPrivateServer(){
     if(state.endpoint)return true;
     try{
