@@ -26,9 +26,10 @@ Pull request: #59
 - [x] Rewrote the four agent presets as distinct research, programming, data-analysis, and creative-production workflows with explicit evidence and execution boundaries.
 
 - [x] Decoupled verified APK packaging/upload from emulator smoke success so a UI-test failure no longer suppresses an otherwise valid debug APK artifact.
+- [x] Corrected the mobile sidebar layout: a legacy `display:block` override had disabled horizontal flex scrolling, clipping later navigation buttons outside the viewport. Added a final mobile flex/overflow override and an emulator swipe retry for off-screen destinations.
 
 ## In progress
-- [ ] Re-run Android CI to verify scroll-aware sidebar navigation, remaining workspace interactions, screenshot capture, APK package verification, and artifact upload.
+- [ ] Re-run Android CI to verify the corrected horizontally scrollable mobile sidebar, remaining workspace interactions, screenshot capture, APK package verification, and artifact upload.
 - [ ] Complete automated interaction coverage for all remaining controls, separating UI navigation tests from actions that require a signed-in account or a live private model.
 - [ ] Add a structured, persistent development-task ledger with status, timestamps, and failure evidence.
 - [x] Expand diagnostics to distinguish API liveness, authentication configuration, Ollama reachability, configured model presence, loaded state, and inference readiness.
@@ -37,7 +38,7 @@ Pull request: #59
 
 ## Validation status
 - Source changes were committed to the feature branch.
-- CI run 47967515526 (commit 0a57609386fa3c8715dbdd8cb0cc7ca3bebc52fe) completed with failure at the Android smoke test. All stages through debug APK compilation passed. The app installed and launched; knowledge, chat, favorites, and settings taps passed. The images navigation tap failed because the page remained scrolled below the sidebar. A scroll-to-top retry was added to the smoke script; this correction is pending CI verification. APK verification and upload were moved directly after compilation, before emulator testing, so build output remains available when UI smoke testing fails.
+- CI run 47967515526 (commit 0a57609386fa3c8715dbdd8cb0cc7ca3bebc52fe) completed with failure at the Android smoke test. All stages through debug APK compilation passed. The app installed and launched; knowledge, chat, favorites, and settings taps passed. The images navigation tap failed because the page remained scrolled below the sidebar. The scroll-to-top retry alone was insufficient: UI hierarchy showed later sidebar buttons at zero-sized bounds because the legacy mobile CSS forced the sidebar to block layout. A final CSS override restores the horizontal flex rail, and the smoke test now swipes the rail to reveal clipped controls. These corrections are pending CI verification. APK verification and upload were moved directly after compilation, before emulator testing, so build output remains available when UI smoke testing fails.
 - APK package verification and APK upload were skipped because the smoke step failed. No downloadable APK or successful screenshot is claimed.
 - No physical-device test or live emulator video stream is available.
 
