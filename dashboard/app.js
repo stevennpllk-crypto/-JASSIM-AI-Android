@@ -187,7 +187,7 @@
     finally{event.target.value=""}
   });
   $("openImageStudio").addEventListener("click",()=>showView("images"));
-  $("savePromptBtn").addEventListener("click",()=>{const value=$("chatInput").value.trim();if(!value){toast("اكتب طلباً أولاً لحفظه في المفضلة.");return}const items=getFavorites();if(items.includes(value)){toast("هذا الطلب محفوظ بالفعل.");return}items.unshift(value);localStorage.setItem("jassim_favorite_prompts",JSON.stringify(items.slice(0,30)));$("chatInput").value="";toast("حُفظ الطلب في مفضلات هذا الجهاز.");});
+  $("savePromptBtn").addEventListener("click",()=>{closeComposerMenu();const value=$("chatInput").value.trim();if(!value){toast("اكتب طلباً أولاً لحفظه في المفضلة.");return}const items=getFavorites();if(items.includes(value)){toast("هذا الطلب محفوظ بالفعل.");return}items.unshift(value);localStorage.setItem("jassim_favorite_prompts",JSON.stringify(items.slice(0,30)));$("chatInput").value="";toast("حُفظ الطلب في مفضلات هذا الجهاز.");});
   $("clearFavorites").addEventListener("click",()=>{localStorage.removeItem("jassim_favorite_prompts");renderFavorites();});
   $("bottomSettings").addEventListener("click",openSettings);
 
