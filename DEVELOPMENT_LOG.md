@@ -12,7 +12,7 @@ Pull request: #59
 - Chat attachments currently support TXT/Markdown/CSV/JSON text only; image attachments are not passed to the model because no verified vision request contract exists.
 
 ## Completed in this phase
-- [x] Inspected the latest Android CI failure and identified the failing assertion: the Favorites view text was not visible immediately after a navigation tap.
+- [x] Inspected Android CI run 47967515526: backend tests, private Ollama image/runtime checks, dashboard validation, private-model readiness, and debug APK compilation all passed. The emulator launched the app and passed knowledge, chat, favorites, and settings interactions; the remaining failure was the images sidebar control being outside the current mobile WebView viewport after closing settings.
 - [x] Made Android UI smoke assertions refresh and poll the live accessibility hierarchy for up to 10 seconds before failing.
 - [x] Added a 15-second timeout to dashboard API requests with an explicit timeout error.
 - [x] Added a 30-second foreground-only refresh of backend and private Ollama health.
@@ -26,7 +26,7 @@ Pull request: #59
 - [x] Rewrote the four agent presets as distinct research, programming, data-analysis, and creative-production workflows with explicit evidence and execution boundaries.
 
 ## In progress
-- [ ] Re-run Android CI and confirm the actual Favorites navigation interaction and screenshot capture.
+- [ ] Re-run Android CI to verify scroll-aware sidebar navigation, remaining workspace interactions, screenshot capture, APK package verification, and artifact upload.
 - [ ] Complete automated interaction coverage for all remaining controls, separating UI navigation tests from actions that require a signed-in account or a live private model.
 - [ ] Add a structured, persistent development-task ledger with status, timestamps, and failure evidence.
 - [x] Expand diagnostics to distinguish API liveness, authentication configuration, Ollama reachability, configured model presence, loaded state, and inference readiness.
@@ -35,9 +35,9 @@ Pull request: #59
 
 ## Validation status
 - Source changes were committed to the feature branch.
-- The latest known CI run before these fixes failed during Android UI interaction: the Favorites empty-state text was not detected after the tap. The APK build and app launch had progressed far enough to show the app's MainActivity in the foreground.
-- The timeout, polling, attachment, and diagnostics regression tests have been added. CI is running on the current branch; no final pass/fail result is claimed yet.
-- No new emulator screenshot, successful CI run, or rebuilt APK is claimed yet.
+- CI run 47967515526 (commit 0a57609386fa3c8715dbdd8cb0cc7ca3bebc52fe) completed with failure at the Android smoke test. All stages through debug APK compilation passed. The app installed and launched; knowledge, chat, favorites, and settings taps passed. The images navigation tap failed because the page remained scrolled below the sidebar. A scroll-to-top retry was added to the smoke script; this correction is pending CI verification.
+- APK package verification and APK upload were skipped because the smoke step failed. No downloadable APK or successful screenshot is claimed.
+- No physical-device test or live emulator video stream is available.
 
 ## Constraints
 - No public AI-provider fallback.
