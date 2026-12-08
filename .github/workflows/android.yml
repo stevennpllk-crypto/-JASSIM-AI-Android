@@ -2,7 +2,7 @@ name: Build JASSIM AI APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "feature/supercomputer-chat-interface" ]
   pull_request:
     branches: [ "main", "feature/observability-request-ids" ]
   workflow_dispatch:
