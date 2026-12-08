@@ -27,7 +27,7 @@
     <div class="side-bottom"><span class="live-dot"></span><span id="sideStatus">بانتظار ربط الخادم</span><small>JASSIM AI · Private server</small></div>
   </aside>
   <main class="main">
-    <header class="topbar"><span id="pageTitle" class="sr-only" aria-live="polite">الدردشة الذكية</span><button class="icon-btn workspace-menu-toggle" id="workspaceMenuToggle" type="button" aria-label="فتح قائمة الأدوات" aria-expanded="false" aria-controls="workspaceMenu" title="القائمة">☰</button><div class="top-brand"><div class="brain-mark">♧</div><div><strong>JASSIM AI</strong><b>SUPERCOMPUTER</b></div><span class="top-divider"></span><div class="top-arabic"><strong>الحاسوب الخارق الشامل</strong><small>ذكاء ... معرفة ... إبداع بلا حدود</small></div></div><div class="top-actions"><span class="pill"><span class="live-dot"></span><span id="connectionLabel">الخادم غير متصل</span></span><button class="icon-btn" id="rocketBtn" title="بدء مهمة جديدة">🚀</button><button class="icon-btn" id="notificationsBtn" title="الإشعارات">♧</button><button class="profile-btn" id="settingsBtn" title="الحساب والإعدادات"><img class="profile-avatar" src="https://avatars.githubusercontent.com/u/266295582?v=4" alt="صورة حساب steve" referrerpolicy="no-referrer"><span>steve⌄</span></button></div></header>
+    <header class="topbar"><span id="pageTitle" class="sr-only" aria-live="polite">الدردشة الذكية</span><button class="icon-btn workspace-menu-toggle" id="workspaceMenuToggle" type="button" aria-label="فتح قائمة الأدوات" aria-expanded="false" aria-controls="workspaceMenu" title="القائمة">☰</button><button class="icon-btn chat-history-toggle" id="chatHistoryBtn" type="button" aria-label="فتح سجل المحادثات" aria-expanded="false" aria-controls="chatHistoryDrawer" title="سجل المحادثات">◷</button><div class="top-brand"><div class="brain-mark">♧</div><div><strong>JASSIM AI</strong><b>SUPERCOMPUTER</b></div><span class="top-divider"></span><div class="top-arabic"><strong>الحاسوب الخارق الشامل</strong><small>ذكاء ... معرفة ... إبداع بلا حدود</small></div></div><div class="top-actions"><span class="pill"><span class="live-dot"></span><span id="connectionLabel">الخادم غير متصل</span></span><button class="icon-btn" id="rocketBtn" title="بدء مهمة جديدة">🚀</button><button class="icon-btn" id="notificationsBtn" title="الإشعارات">♧</button><button class="profile-btn" id="settingsBtn" title="الحساب والإعدادات"><img class="profile-avatar" src="https://avatars.githubusercontent.com/u/266295582?v=4" alt="صورة حساب steve" referrerpolicy="no-referrer"><span>steve⌄</span></button></div></header>
     <nav class="workspace-menu" id="workspaceMenu" aria-label="أدوات ومساحات JASSIM" hidden>
       <div class="workspace-menu-head"><strong>مساحات العمل والأدوات</strong><small>افتح أي مساحة من JASSIM AI</small></div>
       <div class="workspace-menu-grid">
@@ -41,6 +41,13 @@
         <button type="button" data-view="overview">◈<span>نظرة عامة</span></button>
       </div>
     </nav>
+    <aside class="chat-history-drawer" id="chatHistoryDrawer" aria-label="سجل المحادثات" hidden>
+      <div class="chat-history-head"><strong>سجل المحادثات</strong><button id="chatHistoryClose" type="button" aria-label="إغلاق سجل المحادثات">×</button></div>
+      <button class="chat-history-new" id="chatHistoryNew" type="button">＋ محادثة جديدة</button>
+      <input id="chatHistorySearch" type="search" placeholder="ابحث في المحادثات…" aria-label="ابحث في المحادثات">
+      <div id="chatHistoryList" class="chat-history-list" aria-live="polite">سجّل الدخول لعرض محادثاتك.</div>
+      <small>تُحمّل المحادثات من خادم JASSIM الخاص.</small>
+    </aside>
     <section class="view" id="overview">
       <div class="hero"><div class="hero-copy"><span class="tag">YOUR PRIVATE AI WORKSPACE</span><h2>مرحباً بك في <em>JASSIM AI</em></h2><p>مركز واحد لإدارة العقل الاصطناعي والذاكرة والخادم. اربط خادمك لعرض البيانات الحقيقية والبدء بالمحادثة.</p><div class="hero-actions"><button class="primary" data-open="chat">ابدأ المحادثة <span>←</span></button><button class="secondary" id="heroConnect">ربط الخادم</button></div></div><div class="orb-wrap"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orb"><span>J</span></div><div class="orbit-node node-one"></div><div class="orbit-node node-two"></div></div></div>
       <div class="section-head"><div><h3>حالة المنظومة</h3><p>معلومات مباشرة عند الاتصال بالخادم</p></div><button class="text-btn" id="refreshBtn">↻ تحديث الحالة</button></div>
