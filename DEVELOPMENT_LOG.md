@@ -54,3 +54,12 @@ Pull request: #59
 - No paid deployment or service activation without explicit approval.
 - Do not expose API tokens in the dashboard or logs.
 - Do not treat a successful API health response as proof that Ollama or the selected model is ready.
+
+## 2026-12-09 — Account-backed conversation history
+
+- [x] Added a conversation-history drawer to the dashboard, with search, open, delete, and new-conversation actions.
+- [x] Connected the drawer to the authenticated `/api/conversations` and `/api/history` endpoints; deletion uses the account-scoped conversation DELETE route.
+- [x] Persisted the active conversation ID in the current browser tab so a reload does not silently switch to a new conversation.
+- [x] Added dashboard contract coverage for the history controls, endpoint wiring, and conversation ID persistence.
+- [x] Kept the existing profile avatar asset unchanged.
+- [ ] Await fresh CI for the latest history UI and contract-test changes. A previous run was cancelled while successive commits were being pushed; cancellation is not a passing test result.
