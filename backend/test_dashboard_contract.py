@@ -83,6 +83,10 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('name.endsWith(".csv")||name.endsWith(".json")', self.js)
         self.assertIn("file.size>30000", self.js)
 
+    def test_specialist_agent_cards_have_distinct_workflows(self):
+        for marker in ("وكيل البحث والمعرفة:","وكيل البرمجة والتطوير:","وكيل التحليل والبيانات:","وكيل الإبداع والإنتاج:"):
+            self.assertIn(marker, self.html)
+
 
 if __name__ == "__main__":
     unittest.main()
