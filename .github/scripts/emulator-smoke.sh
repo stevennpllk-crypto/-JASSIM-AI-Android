@@ -199,10 +199,20 @@ tap_visible_text "إدارة النظام"
 assert_ui_text "اتصال الخادم"
 # The task ledger is below the diagnostics grid; verify its visible account gate
 # without creating or changing any account data during the emulator smoke test.
-for attempt in 1 2 3; do
-  adb -s "$SERIAL" shell input swipe 520 1420 520 420 350 || true
-  sleep 0.4
+# Scroll the actual vertical workspace until the ledger's action buttons are
+# exposed in the live accessibility tree. A fixed number of swipes was flaky
+# because the diagnostics cards can wrap differently across emulator sizes.
+task_controls_visible=false
+for attempt in $(seq 1 12); do
+  dump_ui || true
+  if [[ -n "$(find_clickable_point "تحديث السجل")" ]] && [[ -n "$(find_clickable_point "إضافة مهمة")" ]]; then
+    task_controls_visible=true
+    break
+  fi
+  adb -s "$SERIAL" shell input swipe 540 1580 540 520 420 || true
+  sleep 0.45
 done
+[[ "$task_controls_visible" == "true" ]] || fail "Development task ledger controls did not enter the visible workspace viewport"
 assert_ui_text "سجل مهام التطوير"
 assert_ui_text "سجّل الدخول إلى حساب JASSIM"
 tap_visible_text "تحديث السجل"
