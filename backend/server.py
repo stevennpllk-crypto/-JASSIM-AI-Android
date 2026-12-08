@@ -120,6 +120,19 @@ def private_chat_ready(model_state, api_token_configured=True):
     return bool(api_token_configured and model_state.get("reachable") and model_state.get("model_ready"))
 
 
+def health_diagnostics(model_state, api_token_configured):
+    """Return safe operational states without exposing secrets or internal URLs."""
+    ready = private_chat_ready(model_state, api_token_configured)
+    return {
+        "api": "online",
+        "authentication": "configured" if api_token_configured else "missing",
+        "ollama": "reachable" if model_state.get("reachable") else "unreachable",
+        "model": "available" if model_state.get("model_ready") else "missing",
+        "model_loaded": bool(model_state.get("model_loaded")),
+        "inference": "ready" if ready else "not_ready",
+    }
+
+
 def connect_db():
     db = storage.connect(sqlite_path=DB_PATH)
     storage.ensure_schema(db, sqlite_path=DB_PATH)
@@ -854,6 +867,8 @@ class Handler(BaseHTTPRequestHandler):
                 "model_ready": model_state["model_ready"],
                 "model_loaded": model_state["model_loaded"],
                 "ollama_reachable": model_state["reachable"],
+                "inference_ready": ready,
+                "diagnostics": health_diagnostics(model_state, bool(API_TOKEN)),
                 "uptime_seconds": int(time.monotonic() - STARTED_AT),
                 "storage": storage.backend_name(),
                 "authentication": "account-sessions",
