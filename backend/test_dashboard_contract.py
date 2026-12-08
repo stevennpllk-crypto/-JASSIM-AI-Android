@@ -140,6 +140,14 @@ class DashboardContractTests(unittest.TestCase):
         for marker in ("وكيل البحث والمعرفة:","وكيل البرمجة والتطوير:","وكيل التحليل والبيانات:","وكيل الإبداع والإنتاج:"):
             self.assertIn(marker, self.html)
 
+    def test_specialist_agents_are_sent_as_validated_backend_modes(self):
+        for agent_id in ("research", "coding", "analysis", "creative"):
+            self.assertIn(f'data-agent="{agent_id}"', self.html)
+        self.assertIn('body:JSON.stringify({message,conversation_id:state.conversation,agent})', self.js)
+        server = (ROOT / "backend" / "server.py").read_text(encoding="utf-8")
+        self.assertIn('agents.normalize_agent(body.get("agent", "general"))', server)
+        self.assertIn('agents.system_prompt(SYSTEM_PROMPT, agent_id)', server)
+
     def test_emulator_smoke_uses_accessible_composer_label(self):
         smoke = (ROOT / ".github" / "scripts" / "emulator-smoke.sh").read_text(encoding="utf-8")
         self.assertIn('tap_visible_text "إضافة مرفق أو أداة"', smoke)

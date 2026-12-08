@@ -1,6 +1,6 @@
 (() => {
   const $ = (id) => document.getElementById(id);
-  const state = { endpoint: localStorage.getItem("jassim_endpoint") || "", token: sessionStorage.getItem("jassim_token") || "", conversation: sessionStorage.getItem("jassim_conversation") || ("web-" + Math.random().toString(36).slice(2,10)), connected: false, health: null, activeController: null };
+  const state = { endpoint: localStorage.getItem("jassim_endpoint") || "", token: sessionStorage.getItem("jassim_token") || "", conversation: sessionStorage.getItem("jassim_conversation") || ("web-" + Math.random().toString(36).slice(2,10)), connected: false, health: null, activeController: null, agent: "general" };
   $("conversationId").textContent = state.conversation;
   sessionStorage.setItem("jassim_conversation", state.conversation);
   function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600)}
@@ -184,7 +184,7 @@
     }
   });
   document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.open)));
-  document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>{showView("chat");const field=$("chatInput");field.value=b.dataset.prompt||"";field.focus();field.dispatchEvent(new Event("input",{bubbles:true}));}));
+  document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>{showView("chat");state.agent=b.dataset.agent||"general";if(state.agent!=="general")toast("تم تفعيل "+(b.dataset.agentLabel||"الوكيل المتخصص")+" لهذه الرسالة.");const field=$("chatInput");field.value=b.dataset.prompt||"";field.focus();field.dispatchEvent(new Event("input",{bubbles:true}));}));
   document.querySelectorAll("[data-focus]").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.focus;setTimeout(()=>{const target=$(id);if(target){target.scrollIntoView({behavior:"smooth",block:"center"});if(target.focus)target.focus();if(id==="historyOutput")$("loadHistory").click();}},80)}));
   $("rocketBtn").addEventListener("click",()=>{showView("chat");$("chatInput").value="أريد بدء مهمة جديدة. ساعدني في تحديد الهدف والخطوات ثم تنفيذ ما تسمح به قدرات خادم JASSIM."; $("chatInput").focus()});
   $("notificationsBtn").addEventListener("click",()=>toast("حالة الخادم: "+($("connectionLabel").textContent||"غير معروفة")+" · لا توجد إشعارات مستقلة مهيأة."));
@@ -329,10 +329,11 @@
         openSettings();
         return;
       }
+      const agent=state.agent;state.agent="general";
       const response=await fetch(state.endpoint.replace(/[/]+$/,"")+"/api/chat/stream",{
         method:"POST",signal:controller.signal,
         headers:{"Content-Type":"application/json","Accept":"text/event-stream","Authorization":"Bearer "+state.token},
-        body:JSON.stringify({message,conversation_id:state.conversation})
+        body:JSON.stringify({message,conversation_id:state.conversation,agent})
       });
       if(response.status===401){
         state.token="";

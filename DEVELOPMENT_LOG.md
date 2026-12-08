@@ -72,3 +72,13 @@ Pull request: #59
 - [x] The live Android accessibility hierarchy exposes the actual button label `إضافة مرفق أو أداة`, not the decorative plus glyph. Updated both composer-menu taps to use that stable accessible label.
 - [x] Added a regression test to prevent the emulator script from reverting to the decorative glyph selector.
 - [ ] Await CI rerun. The prior run's backend tests, private Ollama image/readiness checks, JavaScript/assets validation, APK build/package verification, and artifact upload passed; the emulator interaction test failed at this selector.
+
+
+## 2026-12-09 — Validated specialist modes on the private model
+
+- [x] Confirmed the four agent cards were prompt shortcuts only; they did not send a structured mode to the backend.
+- [x] Added a backend allow-list for general, research, coding, analysis, and creative modes. Unknown/non-string modes are rejected.
+- [x] Routed the selected mode into both streaming and non-streaming Ollama system prompts; the base JASSIM system/safety prompt is retained.
+- [x] Connected the four dashboard cards to their explicit mode IDs and included the selected ID in the authenticated chat request.
+- [x] Added unit and dashboard contract tests. These are specialist instruction profiles on one private model, not separate models or autonomous multi-agent execution.
+- [ ] Await the next CI run, including APK and emulator interaction checks.
