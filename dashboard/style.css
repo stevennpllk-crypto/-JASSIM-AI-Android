@@ -260,14 +260,4 @@ body{background:radial-gradient(ellipse at 50% 0%,#092d67 0,#030b1c 48%,#01040d 
 .connector-note{color:#8ea9c8;font-size:11px;line-height:1.8;margin:0}
 @media(max-width:600px){.connector-catalog{grid-template-columns:1fr 1fr}.connector-card{padding:10px}.connector-card strong{font-size:12px}}
 
-/* Mobile navigation: keep every workspace destination reachable on narrow screens. */
-@media(max-width:720px){
-  .sidebar{overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:thin;-webkit-overflow-scrolling:touch;padding:10px 12px 12px}
-  .sidebar .brand{display:flex;width:max-content;margin-bottom:8px}
-  .sidebar .nav{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;white-space:nowrap;width:auto;min-width:max-content;max-width:none;margin:8px 3px 2px;padding:10px 12px;line-height:1.4}
-  .sidebar .nav span{display:inline;margin-right:4px}
-  .sidebar .nav-label,.sidebar .side-bottom{display:none}
-  .main{min-width:0}
-  .top-actions{min-width:0;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-  .profile-btn{max-width:130px}
-}
+/* The primary responsive navigation rules above remain authoritative. */
