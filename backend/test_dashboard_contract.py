@@ -122,6 +122,19 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('method:"PATCH"', self.js)
         self.assertIn("development_tasks.list_tasks(db, identity[\"user_id\"])", (ROOT / "backend" / "server.py").read_text(encoding="utf-8"))
 
+    def test_conversation_history_is_account_backed_and_persistent(self):
+        for element_id in ("chatHistoryBtn", "chatHistoryDrawer", "chatHistoryClose",
+                           "chatHistoryNew", "chatHistorySearch", "chatHistoryList"):
+            self.assertIn(f'id="{element_id}"', self.html)
+        self.assertIn('sessionStorage.getItem("jassim_conversation")', self.js)
+        self.assertIn('sessionStorage.setItem("jassim_conversation"', self.js)
+        self.assertIn('request("/api/conversations?limit=50")', self.js)
+        self.assertIn('request("/api/history?conversation_id="+encodeURIComponent(conversationId))', self.js)
+        self.assertIn('method:"DELETE"', self.js)
+        server = (ROOT / "backend" / "server.py").read_text(encoding="utf-8")
+        self.assertIn('parsed.path == "/api/conversations"', server)
+        self.assertIn('parsed.path == "/api/history"', server)
+
     def test_specialist_agent_cards_have_distinct_workflows(self):
         for marker in ("وكيل البحث والمعرفة:","وكيل البرمجة والتطوير:","وكيل التحليل والبيانات:","وكيل الإبداع والإنتاج:"):
             self.assertIn(marker, self.html)
