@@ -92,7 +92,7 @@
       if(!profileAvatar.isConnected)return;
       const fallback=document.createElement("span");
       fallback.className="profile-avatar avatar-fallback";
-      fallback.textContent=(profileAvatar.alt||"S").trim().slice(-1).toUpperCase()||"S";
+      fallback.textContent="S";
       fallback.setAttribute("role","img");
       fallback.setAttribute("aria-label","صورة الحساب غير متاحة");
       profileAvatar.replaceWith(fallback);
@@ -295,7 +295,7 @@
         if(daily.time){const forecast=document.createElement("p");forecast.textContent="توقعات الأيام: "+daily.time.map((day,i)=>day+": "+(daily.temperature_2m_min||[])[i]+"° إلى "+(daily.temperature_2m_max||[])[i]+"°").join(" | ");results.appendChild(forecast)}
       }else{
         const items=result.results||[];
-        if(!items.length){results.textContent="لم يعثر المصدر على نتائج.";status.textContent="اكتمل البحث دون نتائج.";return}
+        if(!items.length){results.textContent="لم يعثر المصدر على نتائج.";status.textContent="نجح الاتصال بالمصدر، لكن لم توجد نتائج مطابقة.";const card=document.querySelector(`[data-connector-id="${connector}"]`);const badge=card&&card.querySelector("[data-connector-status]");if(badge)badge.textContent="اتصال ناجح · لا نتائج";return}
         for(const item of items){
           const card=document.createElement("article");card.className="connector-result";
           const title=document.createElement("strong");title.textContent=item.title||"نتيجة";
