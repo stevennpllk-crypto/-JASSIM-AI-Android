@@ -16,11 +16,14 @@ class DashboardMarkup(HTMLParser):
         self.views = []
         self.nav_views = []
         self.connector_options = []
+        self.buttons = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if attrs.get("id"):
             self.ids.append(attrs["id"])
+        if tag == "button":
+            self.buttons.append(attrs)
         classes = attrs.get("class", "").split()
         if tag == "section" and "view" in classes and attrs.get("id"):
             self.views.append(attrs["id"])
@@ -44,6 +47,25 @@ class DashboardContractTests(unittest.TestCase):
     def test_navigation_targets_exist(self):
         missing = sorted(set(self.parser.nav_views) - set(self.parser.views))
         self.assertEqual(missing, [])
+
+    def test_every_static_button_has_a_declared_interaction_path(self):
+        for button in self.parser.buttons:
+            button_id = button.get("id")
+            if button_id:
+                self.assertIn(f'$(" {button_id}").addEventListener'.replace('$(" ', '$("'), self.js)
+                continue
+            if button.get("data-view"):
+                self.assertIn('querySelectorAll("[data-view]")', self.js)
+            elif button.get("data-prompt") is not None:
+                self.assertIn('querySelectorAll("[data-prompt]")', self.js)
+            elif button.get("data-open"):
+                self.assertIn('querySelectorAll("[data-open]")', self.js)
+            elif button.get("type") == "submit":
+                self.assertIn('$("chatForm").addEventListener("submit"', self.js)
+            elif button.get("value") == "cancel":
+                continue  # Native <dialog> form cancellation.
+            else:
+                self.fail(f"Button has no declared interaction path: {button}")
 
     def test_html_ids_are_unique(self):
         duplicates = sorted({item for item in self.parser.ids if self.parser.ids.count(item) > 1})
