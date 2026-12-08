@@ -87,7 +87,19 @@
 
   $("settingsBtn").addEventListener("click",openSettings);$("heroConnect").addEventListener("click",openSettings);$("systemSettings").addEventListener("click",openSettings);$("refreshBtn").addEventListener("click",checkHealth);
   const profileAvatar=document.querySelector(".profile-avatar");
-  if(profileAvatar)profileAvatar.addEventListener("error",()=>{const fallback=document.createElement("span");fallback.className="profile-avatar avatar-fallback";fallback.textContent="S";fallback.setAttribute("role","img");fallback.setAttribute("aria-label","صورة الحساب غير متاحة");profileAvatar.replaceWith(fallback);},{once:true});
+  if(profileAvatar){
+    const replaceBrokenAvatar=()=>{
+      if(!profileAvatar.isConnected)return;
+      const fallback=document.createElement("span");
+      fallback.className="profile-avatar avatar-fallback";
+      fallback.textContent=(profileAvatar.alt||"S").trim().slice(-1).toUpperCase()||"S";
+      fallback.setAttribute("role","img");
+      fallback.setAttribute("aria-label","صورة الحساب غير متاحة");
+      profileAvatar.replaceWith(fallback);
+    };
+    profileAvatar.addEventListener("error",replaceBrokenAvatar,{once:true});
+    if(profileAvatar.complete&&profileAvatar.naturalWidth===0)replaceBrokenAvatar();
+  }
 
   async function authenticateAccount(mode){
     const email=$("accountEmail").value.trim(),password=$("accountPassword").value;
