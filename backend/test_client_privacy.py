@@ -60,7 +60,8 @@ class SinglePrivateEngineTest(unittest.TestCase):
         self.assertNotIn("JASSIM_ALLOW_EXTERNAL_CHAT", source)
         self.assertNotIn("JASSIM_ALLOW_EXTERNAL_NPC_CHAT", source)
         self.assertNotIn("api.groq.com", source)
-        self.assertIn('return ask_ollama(messages), "ollama"', source)
+        self.assertIn('return ask_ollama(messages, agent_id), "ollama"', source)
+        self.assertIn('agents.system_prompt(SYSTEM_PROMPT, agent_id)', source)
 
     def test_unavailable_private_model_never_routes_elsewhere(self):
         source = SERVER.read_text(encoding="utf-8")

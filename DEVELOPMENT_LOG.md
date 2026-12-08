@@ -82,3 +82,10 @@ Pull request: #59
 - [x] Connected the four dashboard cards to their explicit mode IDs and included the selected ID in the authenticated chat request.
 - [x] Added unit and dashboard contract tests. These are specialist instruction profiles on one private model, not separate models or autonomous multi-agent execution.
 - [ ] Await the next CI run, including APK and emulator interaction checks.
+
+
+## 2026-12-09 — Specialist-mode CI regression correction
+
+- [x] The first CI run for specialist modes executed 101 backend tests; 100 passed and one legacy privacy contract failed because it expected the old one-argument Ollama call.
+- [x] Updated the privacy contract to assert the validated agent-mode argument while preserving the private-Ollama-only requirement.
+- [ ] Await rerun of the full backend, APK, and Android emulator workflow.
