@@ -67,7 +67,7 @@
   $("chatAttachment").addEventListener("change",async event=>{
     const file=event.target.files&&event.target.files[0];if(!file)return;
     const name=file.name.toLowerCase();
-    if(!(name.endsWith(".txt")||name.endsWith(".md")||name.endsWith(".markdown"))){toast("المرفقات النصية المدعومة حالياً: TXT وMarkdown.");event.target.value="";return}
+    if(!(name.endsWith(".txt")||name.endsWith(".md")||name.endsWith(".markdown")||name.endsWith(".csv")||name.endsWith(".json"))){toast("المرفقات المدعومة حالياً: TXT وMarkdown وCSV وJSON.");event.target.value="";return}
     if(file.size>30000){toast("الملف أكبر من 30 كيلوبايت. أضفه إلى قاعدة المعرفة من مركز الملفات.");event.target.value="";return}
     try{
       const content=await file.text();
