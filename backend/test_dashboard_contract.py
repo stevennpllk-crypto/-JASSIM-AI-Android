@@ -140,6 +140,11 @@ class DashboardContractTests(unittest.TestCase):
         for marker in ("وكيل البحث والمعرفة:","وكيل البرمجة والتطوير:","وكيل التحليل والبيانات:","وكيل الإبداع والإنتاج:"):
             self.assertIn(marker, self.html)
 
+    def test_emulator_smoke_uses_accessible_composer_label(self):
+        smoke = (ROOT / ".github" / "scripts" / "emulator-smoke.sh").read_text(encoding="utf-8")
+        self.assertIn('tap_visible_text "إضافة مرفق أو أداة"', smoke)
+        self.assertNotIn('tap_visible_text "＋"', smoke)
+
 
 if __name__ == "__main__":
     unittest.main()
