@@ -3,6 +3,7 @@
 import json
 import os
 import storage
+import connectors
 import auth
 from knowledge import KnowledgeStore, SHARED_KNOWLEDGE_OWNER
 import threading
@@ -866,7 +867,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.send_json(200, {"user": {"id": identity["user_id"], "email": identity["email"], "role": identity["role"]}})
             return
-        if parsed.path in ("/api/models", "/api/history", "/api/conversations", "/api/admin/storage", "/api/knowledge/search", "/api/knowledge/stats", "/api/memory/account"):
+        if parsed.path in ("/api/models", "/api/history", "/api/conversations", "/api/admin/storage", "/api/knowledge/search", "/api/knowledge/stats", "/api/memory/account", "/api/connectors"):
             identity = self.current_identity()
             if not identity:
                 self.send_json(401, {"error": "unauthorized"})
@@ -896,6 +897,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if parsed.path == "/api/memory/account":
                 self.send_json(200, {"memory": get_account_memory(identity["user_id"])})
+                return
+            if parsed.path == "/api/connectors":
+                self.send_json(200, {"connectors": connectors.CATALOG, "inference_engine": "private-ollama-only"})
                 return
             if parsed.path == "/api/knowledge/stats":
                 self.send_json(200, {
@@ -1006,7 +1010,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         request_path = urlparse(self.path).path
         streaming = request_path == "/api/chat/stream"
-        if request_path not in ("/api/chat", "/api/chat/stream", "/api/knowledge/documents", "/api/memory/account", "/api/auth/register", "/api/auth/login", "/api/auth/logout"):
+        if request_path not in ("/api/chat", "/api/chat/stream", "/api/knowledge/documents", "/api/memory/account", "/api/connectors/run", "/api/auth/register", "/api/auth/login", "/api/auth/logout"):
             self.send_json(404, {"error": "not_found"})
             return
         if request_path in ("/api/auth/register", "/api/auth/login"):
@@ -1075,6 +1079,19 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length).decode("utf-8"))
             if not isinstance(body, dict):
                 self.send_json(400, {"error": "json_object_required"})
+                return
+            if request_path == "/api/connectors/run":
+                connector_id = str(body.get("connector", "")).strip()
+                query = str(body.get("query", "")).strip()
+                try:
+                    result = connectors.run_connector(connector_id, query)
+                except ValueError as exc:
+                    self.send_json(400, {"error": str(exc)})
+                    return
+                except RuntimeError as exc:
+                    self.send_json(502, {"error": str(exc)[:180]})
+                    return
+                self.send_json(200, {"result": result, "source": "public_connector", "inference_engine": "private-ollama-only"})
                 return
             if request_path == "/api/memory/account":
                 try:
