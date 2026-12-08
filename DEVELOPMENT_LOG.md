@@ -65,3 +65,10 @@ Pull request: #59
 - [x] First CI attempt exposed an incorrect static-test assumption: `/api/history` is handled by the authenticated history fallback after the explicit `/api/conversations` branch, not by a separate `parsed.path ==` branch.
 - [x] Corrected the contract test to verify the route allow-list and account-scoped `history(...)` call.
 - [ ] Await CI rerun for the corrected contract test and full Android build/emulator checks.
+
+## 2026-12-09 — Emulator composer accessibility regression
+
+- [x] Inspected failed Android emulator run 48186971632. APK installed and the dashboard rendered; failure was the smoke test searching for the visual glyph `＋` as a clickable text node.
+- [x] The live Android accessibility hierarchy exposes the actual button label `إضافة مرفق أو أداة`, not the decorative plus glyph. Updated both composer-menu taps to use that stable accessible label.
+- [x] Added a regression test to prevent the emulator script from reverting to the decorative glyph selector.
+- [ ] Await CI rerun. The prior run's backend tests, private Ollama image/readiness checks, JavaScript/assets validation, APK build/package verification, and artifact upload passed; the emulator interaction test failed at this selector.
