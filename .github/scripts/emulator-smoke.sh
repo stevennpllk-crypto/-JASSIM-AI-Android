@@ -197,9 +197,17 @@ tap_visible_text "الموصلات العالمية"
 assert_ui_text "مركز الموصلات العالمية"
 tap_visible_text "إدارة النظام"
 assert_ui_text "اتصال الخادم"
+# The task ledger is below the diagnostics grid; verify its visible account gate
+# without creating or changing any account data during the emulator smoke test.
+for attempt in 1 2 3; do
+  adb -s "$SERIAL" shell input swipe 520 1420 520 420 350 || true
+  sleep 0.4
+done
+assert_ui_text "سجل مهام التطوير"
+assert_ui_text "سجّل الدخول إلى حساب JASSIM"
 tap_visible_text "الدردشة الذكية"
 assert_ui_text "كيف يمكنني مساعدتك اليوم؟"
-echo "ANDROID_INTERACTION_SMOKE_OK: knowledge, chat, favorites, and settings controls responded to real emulator taps"
+echo "ANDROID_INTERACTION_SMOKE_OK: knowledge, chat, favorites, settings, image studio, agents, connectors, systems, and task-ledger account gate responded to real emulator interactions"
 
 # Capture visual evidence while the emulator-runner still owns a live ADB device.
 adb -s "$SERIAL" shell screencap -p /sdcard/jassim-screen.png || fail "Could not capture emulator screen"
