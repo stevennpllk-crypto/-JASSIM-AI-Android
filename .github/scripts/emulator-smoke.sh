@@ -85,4 +85,9 @@ if [[ "$dashboard_rendered" != "true" ]]; then
   fail "Android app launched but the reference Supercomputer dashboard was not detected in the rendered WebView"
 fi
 
-echo "ANDROID_EMULATOR_SMOKE_OK: APK installed, MainActivity foregrounded, and process alive ($process)"
+# Capture visual evidence while the emulator-runner still owns a live ADB device.
+adb -s "$SERIAL" shell screencap -p /sdcard/jassim-screen.png || fail "Could not capture emulator screen"
+adb -s "$SERIAL" pull /sdcard/jassim-screen.png "$RUNNER_TEMP/jassim-screenshots/jassim-launch.png" || fail "Could not retrieve emulator screenshot"
+[[ -s "$RUNNER_TEMP/jassim-screenshots/jassim-launch.png" ]] || fail "Screenshot artifact is empty"
+
+echo "ANDROID_EMULATOR_SMOKE_OK: APK installed, MainActivity foregrounded, dashboard rendered, and screenshot captured ($process)"
