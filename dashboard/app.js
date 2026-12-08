@@ -145,11 +145,11 @@
   const voiceButton=$("voiceInputBtn");
   const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SpeechRecognition){
-    voiceButton.addEventListener("click",()=>toast("الكتابة بالصوت غير مدعومة في هذا المتصفح. جرّب متصفحاً يدعم التعرف على الكلام."));
+    $("voiceInputBtn").addEventListener("click",()=>toast("الكتابة بالصوت غير مدعومة في هذا المتصفح. جرّب متصفحاً يدعم التعرف على الكلام."));
     voiceButton.title="التعرف على الكلام غير مدعوم في هذا المتصفح";
   }else{
     let recognition=null,listening=false;
-    voiceButton.addEventListener("click",()=>{
+    $("voiceInputBtn").addEventListener("click",()=>{
       if(listening){recognition.stop();return}
       recognition=new SpeechRecognition();
       recognition.lang="ar-TN";recognition.continuous=true;recognition.interimResults=true;
