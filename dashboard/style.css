@@ -374,3 +374,59 @@ body{background:radial-gradient(ellipse at 50% 0%,#092d67 0,#030b1c 48%,#01040d 
 /* Correct fixed placement for the header workspace launcher */
 .workspace-menu{position:fixed;top:120px;right:260px}
 @media(max-width:760px){.workspace-menu{top:74px;right:10px;left:10px}}
+
+
+/* Chat reference adaptation: neutral ChatGPT-style workspace */
+#chat.view.active{min-height:calc(100dvh - 110px)}
+.main:has(#chat.active) .right-rail{display:none}
+.main:has(#chat.active) .chat-layout{display:block;max-width:980px;margin:0 auto}
+#chat .chat-info{display:none}
+#chat .chat-panel{min-height:calc(100dvh - 170px);height:calc(100dvh - 170px);max-height:none;border:0;border-radius:0;box-shadow:none;background:#212121;overflow:visible}
+#chat .chat-heading{max-width:850px;width:100%;margin:0 auto;padding:12px 4px 14px;background:transparent;border-bottom:1px solid rgba(255,255,255,.08)}
+#chat .chat-identity{gap:10px}
+#chat .chat-avatar{width:36px;height:36px;border-radius:50%;background:#f5f5f5;color:#212121;box-shadow:none;border:0;font-size:22px}
+#chat .chat-identity h3{font-size:15px;color:#f5f5f5}
+#chat .chat-identity p{color:#a8a8a8}
+#chat .chat-hero{display:none}
+#chat .chat-messages{display:flex;flex-direction:column;flex:1;width:100%;max-width:850px;min-height:0;max-height:none;height:auto;margin:0 auto;padding:26px 10px 22px;background:transparent;scroll-behavior:smooth}
+#chat .welcome{margin:auto auto 24px;padding:20px 12px;max-width:560px}
+#chat .welcome-avatar{width:66px;height:66px;margin-bottom:18px;border-radius:22px;background:#3a3a3a;border:1px solid rgba(255,255,255,.12);box-shadow:none}
+#chat .welcome-avatar span{font-size:42px;text-shadow:none}
+#chat .welcome-avatar i{display:none}
+#chat .welcome-kicker{color:#d4d4d4}
+#chat .welcome>b{font-size:clamp(21px,4vw,28px);color:#f5f5f5}
+#chat .welcome>p{font-size:14px;color:#a8a8a8}
+#chat .suggestion-chips{gap:8px}
+#chat .suggestion-chips button{border:1px solid rgba(255,255,255,.12);background:#2f2f2f;color:#e5e5e5;border-radius:18px;padding:9px 13px;font-size:12px}
+#chat .suggestion-chips button:hover{background:#3a3a3a}
+#chat .bubble{max-width:min(82%,680px);font-size:14px;line-height:1.85;box-shadow:none;border-radius:20px;padding:11px 16px}
+#chat .bubble.user{background:#3a3a3a;border:0;color:#f5f5f5;border-bottom-right-radius:6px}
+#chat .bubble.ai{background:transparent;border:0;color:#f5f5f5;padding-right:4px;padding-left:4px}
+#chat .composer{position:relative;display:flex;align-items:center;gap:7px;width:100%;max-width:850px;margin:0 auto 12px;padding:7px 9px;border:1px solid rgba(255,255,255,.10);border-radius:28px;background:#2f2f2f;box-shadow:0 8px 30px rgba(0,0,0,.24)}
+#chat .composer textarea{min-height:42px;max-height:150px;resize:none;padding:10px 8px;color:#f5f5f5;font-size:15px;line-height:1.6}
+#chat .composer textarea::placeholder{color:#a8a8a8}
+#chat .composer-plus-wrap{position:relative;flex:0 0 auto}
+#chat .composer-plus-btn,#chat .voice-btn{display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;border:0;border-radius:50%;background:transparent;color:#e5e5e5;font-size:24px;cursor:pointer}
+#chat .composer-plus-btn:hover,#chat .voice-btn:hover{background:rgba(255,255,255,.10)}
+#chat .voice-btn{font-size:19px}
+#chat .voice-btn.voice-active{background:#49333a;color:#ff9aa9}
+#chat .send-btn{display:grid;place-items:center;width:42px;min-width:42px;height:42px;padding:0;border:0;border-radius:50%;background:#0d6efd;color:white;font-size:23px;font-weight:700;box-shadow:none}
+#chat .send-btn:hover{background:#287cff}
+#chat .send-btn:disabled{background:#555;color:#aaa}
+#chat .composer-plus-menu{position:absolute;bottom:52px;right:0;z-index:20;min-width:220px;padding:8px;border:1px solid rgba(255,255,255,.12);border-radius:16px;background:#2f2f2f;box-shadow:0 12px 35px #0008}
+#chat .composer-plus-menu button{display:flex;align-items:center;gap:10px;width:100%;padding:11px;border:0;border-radius:10px;background:transparent;color:#f5f5f5;text-align:right;font-size:13px}
+#chat .composer-plus-menu button:hover{background:#444}
+#chat .composer-plus-menu small{display:block;padding:8px 10px 3px;color:#aaa;font-size:10px}
+#chat .chat-panel .text-btn{color:#d4d4d4}
+#chat .chat-panel .text-btn:hover{color:#fff}
+@media(max-width:720px){
+  #chat.view.active{min-height:calc(100dvh - 95px)}
+  #chat .chat-panel{height:calc(100dvh - 145px);min-height:500px}
+  #chat .chat-heading{padding:8px 2px 12px}
+  #chat .chat-messages{padding:18px 4px 14px}
+  #chat .composer{margin-bottom:max(8px,env(safe-area-inset-bottom));gap:4px;padding:6px}
+  #chat .composer textarea{font-size:14px;padding:9px 5px}
+  #chat .composer-plus-btn,#chat .voice-btn{width:36px;height:36px;flex-basis:36px}
+  #chat .send-btn{width:39px;min-width:39px;height:39px}
+  #chat .bubble{max-width:94%;font-size:13px}
+}
