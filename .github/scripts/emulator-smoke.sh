@@ -205,6 +205,11 @@ for attempt in 1 2 3; do
 done
 assert_ui_text "سجل مهام التطوير"
 assert_ui_text "سجّل الدخول إلى حساب JASSIM"
+tap_visible_text "تحديث السجل"
+assert_ui_text "سجّل الدخول إلى حساب JASSIM"
+tap_visible_text "إضافة مهمة"
+assert_ui_text "إعداد اتصال الخادم"
+tap_visible_text "إغلاق"
 tap_visible_text "الدردشة الذكية"
 assert_ui_text "كيف يمكنني مساعدتك اليوم؟"
 echo "ANDROID_INTERACTION_SMOKE_OK: knowledge, chat, favorites, settings, image studio, agents, connectors, systems, and task-ledger account gate responded to real emulator interactions"
