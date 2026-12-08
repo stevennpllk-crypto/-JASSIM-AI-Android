@@ -183,7 +183,7 @@ assert_ui_text "ذاكرة الحساب وقاعدة المعرفة"
 tap_visible_text "الدردشة الذكية"
 assert_ui_text "كيف يمكنني مساعدتك اليوم؟"
 # Exercise the new ChatGPT-style top workspace launcher and bottom composer menu.
-tap_visible_text "☰"
+tap_visible_text "فتح قائمة الأدوات"
 assert_ui_text "مساحات العمل والأدوات"
 assert_ui_text "نظرة عامة"
 tap_visible_text "نظرة عامة"
