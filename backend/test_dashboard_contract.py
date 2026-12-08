@@ -78,6 +78,11 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn("window.setInterval", self.js)
         self.assertIn("checkHealth()},30000)", self.js)
 
+    def test_chat_attachment_accepts_only_supported_text_formats(self):
+        self.assertIn('.csv,.json,text/plain,text/markdown,text/csv,application/json', self.html)
+        self.assertIn('name.endsWith(".csv")||name.endsWith(".json")', self.js)
+        self.assertIn("file.size>30000", self.js)
+
 
 if __name__ == "__main__":
     unittest.main()
