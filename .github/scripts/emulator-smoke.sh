@@ -119,13 +119,18 @@ scroll_to_page_top() {
   done
 }
 scroll_sidebar_to_control() {
-  # The mobile navigation rail is horizontally scrollable. Move its content
-  # toward later destinations, then refresh the accessibility bounds.
-  for attempt in 1 2 3 4; do
-    adb -s "$SERIAL" shell input swipe 930 92 120 92 350 || true
-    sleep 0.4
-    dump_ui || true
-    [[ -n "$(find_clickable_point "$1")" ]] && return 0
+  # The navigation rail is RTL. Depending on WebView scroll-origin behavior,
+  # the next destination may be revealed by either physical swipe direction.
+  # Try each direction to its limit and inspect live accessibility bounds after
+  # every gesture; never assume that a swipe changed the scroll position.
+  for gesture in "120 92 930 92" "930 92 120 92"; do
+    for attempt in 1 2 3 4; do
+      read -r start_x start_y end_x end_y <<< "$gesture"
+      adb -s "$SERIAL" shell input swipe "$start_x" "$start_y" "$end_x" "$end_y" 350 || true
+      sleep 0.4
+      dump_ui || true
+      [[ -n "$(find_clickable_point "$1")" ]] && return 0
+    done
   done
   return 1
 }
