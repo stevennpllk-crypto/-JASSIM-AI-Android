@@ -213,3 +213,26 @@ body{background:radial-gradient(ellipse at 50% 0%,#092d67 0,#030b1c 48%,#01040d 
   .chat-hero-copy p{font-size:16px;margin-top:10px}
   .chat-hero-copy small{font-size:9px}
 }
+
+
+/* Mobile navigation: readable labels and safe-area spacing in Android WebView. */
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+@media(max-width:760px){
+  body{padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+  .sidebar{height:70px;min-height:70px;max-height:70px;gap:5px;padding:6px 9px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .sidebar::-webkit-scrollbar{display:none}
+  .brand{flex:0 0 126px;min-width:126px;gap:6px}
+  .brand-mark{width:30px;height:30px;font-size:21px}
+  .brand b{font-size:14px}
+  .brand small{font-size:7px;letter-spacing:1.2px}
+  .sidebar .nav{display:flex;flex:0 0 auto;width:auto;min-width:58px;max-width:none;min-height:50px;flex-direction:column;justify-content:center;align-items:center;gap:1px;padding:5px 8px;font-size:9px;line-height:1.25;white-space:nowrap;border-radius:10px}
+  .sidebar .nav i{width:auto;margin:0;font-size:17px;line-height:1.1}
+  .main{padding-left:9px;padding-right:9px}
+  .topbar{height:68px;min-height:68px}
+  .bottom-nav{height:calc(60px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px)}
+  .bottom-nav button{min-width:0}
+  .bottom-nav button small{font-size:8px;white-space:nowrap}
+  .chat-panel{min-height:0}
+  .chat-messages{min-height:230px;max-height:calc(100dvh - 430px);overflow-y:auto}
+  .composer{position:sticky;bottom:calc(60px + env(safe-area-inset-bottom,0px));z-index:4}
+}
