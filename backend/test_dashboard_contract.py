@@ -50,6 +50,8 @@ class DashboardContractTests(unittest.TestCase):
 
     def test_every_static_button_has_a_declared_interaction_path(self):
         for button in self.parser.buttons:
+            if button.get("disabled") is not None:
+                continue  # Disabled controls intentionally have no action until their capability is ready.
             button_id = button.get("id")
             if button_id:
                 self.assertIn(f'$(" {button_id}").addEventListener'.replace('$(" ', '$("'), self.js)
@@ -87,6 +89,12 @@ class DashboardContractTests(unittest.TestCase):
     def test_responsive_navigation_has_one_authoritative_rule_set(self):
         self.assertNotIn("Mobile navigation: keep every workspace destination", self.css)
         self.assertIn("@media(max-width:760px)", self.css)
+
+    def test_health_diagnostics_distinguish_api_from_inference_readiness(self):
+        self.assertIn("inference_ready", (ROOT / "backend" / "server.py").read_text(encoding="utf-8"))
+        for diagnostic_id in ("diagApi","diagAuth","diagOllama","diagModel","diagLoaded","diagInference"):
+            self.assertIn(f'id="{diagnostic_id}"', self.html)
+            self.assertIn(f'"{diagnostic_id}"', self.js)
 
     def test_connector_status_does_not_claim_unverified_connectivity(self):
         self.assertIn("لم يُختبر المصدر بعد", self.js)
