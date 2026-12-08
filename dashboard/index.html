@@ -27,7 +27,20 @@
     <div class="side-bottom"><span class="live-dot"></span><span id="sideStatus">بانتظار ربط الخادم</span><small>JASSIM AI · Private server</small></div>
   </aside>
   <main class="main">
-    <header class="topbar"><span id="pageTitle" class="sr-only" aria-live="polite">الدردشة الذكية</span><div class="top-brand"><div class="brain-mark">♧</div><div><strong>JASSIM AI</strong><b>SUPERCOMPUTER</b></div><span class="top-divider"></span><div class="top-arabic"><strong>الحاسوب الخارق الشامل</strong><small>ذكاء ... معرفة ... إبداع بلا حدود</small></div></div><div class="top-actions"><span class="pill"><span class="live-dot"></span><span id="connectionLabel">الخادم غير متصل</span></span><button class="icon-btn" id="rocketBtn" title="بدء مهمة جديدة">🚀</button><button class="icon-btn" id="notificationsBtn" title="الإشعارات">♧</button><button class="profile-btn" id="settingsBtn" title="الحساب والإعدادات"><img class="profile-avatar" src="https://avatars.githubusercontent.com/u/266295582?v=4" alt="صورة حساب steve" referrerpolicy="no-referrer"><span>steve⌄</span></button></div></header>
+    <header class="topbar"><span id="pageTitle" class="sr-only" aria-live="polite">الدردشة الذكية</span><button class="icon-btn workspace-menu-toggle" id="workspaceMenuToggle" type="button" aria-label="فتح قائمة الأدوات" aria-expanded="false" aria-controls="workspaceMenu" title="القائمة">☰</button><div class="top-brand"><div class="brain-mark">♧</div><div><strong>JASSIM AI</strong><b>SUPERCOMPUTER</b></div><span class="top-divider"></span><div class="top-arabic"><strong>الحاسوب الخارق الشامل</strong><small>ذكاء ... معرفة ... إبداع بلا حدود</small></div></div><div class="top-actions"><span class="pill"><span class="live-dot"></span><span id="connectionLabel">الخادم غير متصل</span></span><button class="icon-btn" id="rocketBtn" title="بدء مهمة جديدة">🚀</button><button class="icon-btn" id="notificationsBtn" title="الإشعارات">♧</button><button class="profile-btn" id="settingsBtn" title="الحساب والإعدادات"><img class="profile-avatar" src="https://avatars.githubusercontent.com/u/266295582?v=4" alt="صورة حساب steve" referrerpolicy="no-referrer"><span>steve⌄</span></button></div></header>
+    <nav class="workspace-menu" id="workspaceMenu" aria-label="أدوات ومساحات JASSIM" hidden>
+      <div class="workspace-menu-head"><strong>مساحات العمل والأدوات</strong><small>افتح أي مساحة من JASSIM AI</small></div>
+      <div class="workspace-menu-grid">
+        <button type="button" data-view="chat">◉<span>الدردشة الذكية</span></button>
+        <button type="button" data-view="memory">▤<span>الذاكرة والمعرفة</span></button>
+        <button type="button" data-view="images">▧<span>استوديو الصور</span></button>
+        <button type="button" data-view="agents">♙<span>الوكلاء الذكيون</span></button>
+        <button type="button" data-view="connectors">◎<span>الموصلات العالمية</span></button>
+        <button type="button" data-view="systems">⚙<span>إدارة النظام</span></button>
+        <button type="button" data-view="favorites">☆<span>المفضلة</span></button>
+        <button type="button" data-view="overview">◈<span>نظرة عامة</span></button>
+      </div>
+    </nav>
     <section class="view" id="overview">
       <div class="hero"><div class="hero-copy"><span class="tag">YOUR PRIVATE AI WORKSPACE</span><h2>مرحباً بك في <em>JASSIM AI</em></h2><p>مركز واحد لإدارة العقل الاصطناعي والذاكرة والخادم. اربط خادمك لعرض البيانات الحقيقية والبدء بالمحادثة.</p><div class="hero-actions"><button class="primary" data-open="chat">ابدأ المحادثة <span>←</span></button><button class="secondary" id="heroConnect">ربط الخادم</button></div></div><div class="orb-wrap"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orb"><span>J</span></div><div class="orbit-node node-one"></div><div class="orbit-node node-two"></div></div></div>
       <div class="section-head"><div><h3>حالة المنظومة</h3><p>معلومات مباشرة عند الاتصال بالخادم</p></div><button class="text-btn" id="refreshBtn">↻ تحديث الحالة</button></div>
@@ -38,7 +51,21 @@
   <div class="hero-grid-glow"></div><div class="hero-planet planet-earth"></div><div class="hero-planet planet-ai"></div>
   <div class="chat-hero-copy"><span class="hero-kicker">PRIVATE AI · ONE UNIFIED WORKSPACE</span><h2>JASSIM AI <em>SUPERCOMPUTER</em></h2><p>الحاسوب الخارق بين يديك</p><small>المعرفة · البرمجة · التحليل · الوكلاء</small></div>
   <div class="hero-core" aria-hidden="true"><span>∞</span></div>
-</section><div class="chat-messages" id="messages"><div class="welcome"><div class="welcome-avatar"><span>∞</span><i></i></div><span class="welcome-kicker">مرحباً بك في JASSIM AI</span><b>كيف يمكنني مساعدتك اليوم؟</b><p>اسألني، اطلب شرحاً، أو ابدأ بفكرة جديدة.</p><div class="suggestion-chips"><button type="button" data-prompt="اشرح لي فكرة معقدة بطريقة مبسطة ومنظمة.">✦ اشرح لي فكرة</button><button type="button" data-prompt="ساعدني في تصميم وكتابة كود لمشروعي، وابدأ بتحديد المتطلبات.">⌁ ساعدني في البرمجة</button><button type="button" data-prompt="لخّص هذا الموضوع إلى نقاط أساسية مع أمثلة.">◈ لخّص موضوعاً</button><button type="button" data-prompt="ضع خطة بحث موثوقة عن موضوع أختاره مع مصادره.">⌕ بحث ومعرفة</button></div></div></div><form id="chatForm" class="composer"><input id="chatAttachment" type="file" accept=".txt,.md,.markdown,.csv,.json,text/plain,text/markdown,text/csv,application/json" hidden><button type="button" class="attach-file-btn" id="attachFileBtn" title="إرفاق ملف نصي">📎</button><button type="button" class="image-studio-btn" id="openImageStudio" title="فتح استوديو الصور">▧</button><button type="button" class="save-prompt-btn" id="savePromptBtn" title="حفظ نص الرسالة في المفضلة">☆</button><textarea id="chatInput" rows="1" placeholder="اكتب رسالتك هنا..." maxlength="8000"></textarea><button class="send-btn" type="submit">إرسال ↑</button></form></div><aside class="panel chat-info"><h3>معلومات الجلسة</h3><p>المحادثة الحالية</p><code id="conversationId">default</code><hr><p>حالة الاتصال</p><strong id="chatConnection">غير متصل</strong><p class="hint">يتم حفظ السجل على الخادم إذا كانت واجهة API تدعم ذلك.</p></aside></div></section>
+</section><div class="chat-messages" id="messages"><div class="welcome"><div class="welcome-avatar"><span>∞</span><i></i></div><span class="welcome-kicker">مرحباً بك في JASSIM AI</span><b>كيف يمكنني مساعدتك اليوم؟</b><p>اسألني، اطلب شرحاً، أو ابدأ بفكرة جديدة.</p><div class="suggestion-chips"><button type="button" data-prompt="اشرح لي فكرة معقدة بطريقة مبسطة ومنظمة.">✦ اشرح لي فكرة</button><button type="button" data-prompt="ساعدني في تصميم وكتابة كود لمشروعي، وابدأ بتحديد المتطلبات.">⌁ ساعدني في البرمجة</button><button type="button" data-prompt="لخّص هذا الموضوع إلى نقاط أساسية مع أمثلة.">◈ لخّص موضوعاً</button><button type="button" data-prompt="ضع خطة بحث موثوقة عن موضوع أختاره مع مصادره.">⌕ بحث ومعرفة</button></div></div></div><form id="chatForm" class="composer">
+  <input id="chatAttachment" type="file" accept=".txt,.md,.markdown,.csv,.json,text/plain,text/markdown,text/csv,application/json" hidden>
+  <div class="composer-plus-wrap">
+    <button type="button" class="composer-plus-btn" id="plusMenuBtn" aria-label="إضافة مرفق أو أداة" aria-expanded="false" aria-controls="composerPlusMenu" title="إضافة">＋</button>
+    <div class="composer-plus-menu" id="composerPlusMenu" hidden>
+      <button type="button" id="attachFileBtn">📎 <span>إرفاق ملف نصي</span></button>
+      <button type="button" id="openImageStudio">▧ <span>فتح استوديو الصور</span></button>
+      <button type="button" id="savePromptBtn">☆ <span>حفظ الطلب في المفضلة</span></button>
+      <small>المرفقات النصية: TXT وMD وCSV وJSON</small>
+    </div>
+  </div>
+  <textarea id="chatInput" rows="1" placeholder="اسأل JASSIM أي شيء..." maxlength="8000" aria-label="اكتب رسالتك"></textarea>
+  <button type="button" class="voice-btn" id="voiceInputBtn" aria-label="الكتابة بالصوت" title="الكتابة بالصوت">🎙</button>
+  <button class="send-btn" type="submit" aria-label="إرسال الرسالة" title="إرسال">↑</button>
+</form></div><aside class="panel chat-info"><h3>معلومات الجلسة</h3><p>المحادثة الحالية</p><code id="conversationId">default</code><hr><p>حالة الاتصال</p><strong id="chatConnection">غير متصل</strong><p class="hint">يتم حفظ السجل على الخادم إذا كانت واجهة API تدعم ذلك.</p></aside></div></section>
     <section class="view" id="images">
       <div class="panel image-studio">
         <div class="panel-head"><div><h3>استوديو الصور الذكي</h3><p>مساحة مخصصة لتوليد الصور محلياً على خادم JASSIM الخاص عند إضافة نموذج صور.</p></div><span class="panel-symbol">✧</span></div>
