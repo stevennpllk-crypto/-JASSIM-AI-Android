@@ -370,3 +370,7 @@ body{background:radial-gradient(ellipse at 50% 0%,#092d67 0,#030b1c 48%,#01040d 
  .send-btn{width:40px;min-width:40px;height:40px;min-height:40px}
  .composer textarea{font-size:14px;padding:8px 4px}
 }
+
+/* Correct fixed placement for the header workspace launcher */
+.workspace-menu{position:fixed;top:120px;right:260px}
+@media(max-width:760px){.workspace-menu{top:74px;right:10px;left:10px}}
