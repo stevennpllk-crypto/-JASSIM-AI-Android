@@ -112,12 +112,22 @@ for node in root.iter("node"):
 PY
 }
 scroll_to_page_top() {
-  # On narrow Android screens the sidebar navigation is above the chat workspace.
-  # A dialog can be closed while the WebView remains scrolled below that navigation.
+  # Restore vertical WebView position first.
   for attempt in 1 2 3; do
     adb -s "$SERIAL" shell input swipe 500 180 500 1350 300 || true
     sleep 0.3
   done
+}
+scroll_sidebar_to_control() {
+  # The mobile navigation rail is horizontally scrollable. Move its content
+  # toward later destinations, then refresh the accessibility bounds.
+  for attempt in 1 2 3 4; do
+    adb -s "$SERIAL" shell input swipe 930 92 120 92 350 || true
+    sleep 0.4
+    dump_ui || true
+    [[ -n "$(find_clickable_point "$1")" ]] && return 0
+  done
+  return 1
 }
 tap_visible_text() {
   local needle="$1" point
@@ -132,6 +142,12 @@ tap_visible_text() {
       [[ -n "$point" ]] && break
       sleep 0.5
     done
+    if [[ -z "$point" ]]; then
+      echo "Control may be clipped by the horizontal navigation rail; scrolling the rail: $needle"
+      scroll_sidebar_to_control "$needle" || true
+      dump_ui || true
+      point="$(find_clickable_point "$needle")"
+    fi
   fi
   if [[ -z "$point" ]]; then
     echo "Current UI hierarchy (first 120 lines):"
