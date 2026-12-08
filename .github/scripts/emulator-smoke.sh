@@ -79,8 +79,6 @@ for attempt in $(seq 1 30); do
   fi
   sleep 2
 done
-adb -s "$SERIAL" shell screencap -p /sdcard/jassim-screen.png || fail "Could not capture emulator screen"
-adb -s "$SERIAL" pull /sdcard/jassim-screen.png "$RUNNER_TEMP/jassim-screenshots/jassim-launch.png" || fail "Could not retrieve emulator screenshot"
 if [[ "$dashboard_rendered" != "true" ]]; then
   fail "Android app launched but the reference Supercomputer dashboard was not detected in the rendered WebView"
 fi
