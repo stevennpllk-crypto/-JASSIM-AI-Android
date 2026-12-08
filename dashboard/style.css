@@ -334,3 +334,39 @@ body{background:radial-gradient(ellipse at 50% 0%,#092d67 0,#030b1c 48%,#01040d 
 .development-task-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#8198b6;font-size:10px}
 .development-task-item select{min-height:38px;padding:7px 10px;border:1px solid #285b94;border-radius:9px;background:#061124;color:#f1f7ff;font:inherit}
 @media(max-width:600px){.development-task-form{grid-template-columns:1fr}.development-task-form .primary{width:100%}}
+
+
+/* ChatGPT-like workspace navigation and composer */
+.topbar{position:relative}
+.workspace-menu-toggle{flex:0 0 42px;width:42px;height:42px;font-size:20px;border-color:#284d7c;background:#0a1a34;color:#dcecff}
+.workspace-menu{position:absolute;top:calc(100% + 8px);right:0;z-index:20;width:min(440px,calc(100vw - 28px));padding:16px;border:1px solid #27538d;border-radius:18px;background:#08162b;box-shadow:0 18px 55px #000b,0 0 24px #087dff25}
+.workspace-menu[hidden],.composer-plus-menu[hidden]{display:none!important}
+.workspace-menu-head{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.workspace-menu-head strong{font-size:14px;color:#f1f6ff}
+.workspace-menu-head small{font-size:10px;color:#92a8c7}
+.workspace-menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.workspace-menu-grid button{display:flex;align-items:center;gap:10px;min-height:48px;padding:9px 11px;border:1px solid #1d3b63;border-radius:12px;background:#0d203c;color:#8fdcff;text-align:right;cursor:pointer}
+.workspace-menu-grid button span{font-size:11px;color:#e1ebfa}
+.workspace-menu-grid button:hover{background:#12315a;border-color:#168fff}
+.composer{position:relative;align-items:center;gap:9px;border:1px solid #315078;border-radius:25px;background:#091426;padding:9px 10px;box-shadow:0 8px 28px #02081788}
+.composer textarea{min-width:0;min-height:42px;max-height:160px;resize:none;align-self:center;padding:10px 8px;line-height:1.7}
+.composer-plus-wrap{position:relative;flex:0 0 auto}
+.composer-plus-btn,.voice-btn{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border:0;border-radius:50%;background:#172a46;color:#d9eaff;font-size:25px;cursor:pointer}
+.composer-plus-btn:hover,.voice-btn:hover{background:#203c62}
+.composer-plus-menu{position:absolute;bottom:calc(100% + 12px);right:0;z-index:15;display:grid;gap:5px;width:230px;padding:9px;border:1px solid #315078;border-radius:15px;background:#0a172a;box-shadow:0 14px 40px #000b}
+.composer-plus-menu button{display:flex;align-items:center;gap:10px;padding:11px;border:0;border-radius:9px;background:transparent;color:#dceaff;text-align:right;cursor:pointer}
+.composer-plus-menu button:hover{background:#172d4b}
+.composer-plus-menu small{padding:5px 10px;color:#8399b8;font-size:9px}
+.voice-btn{font-size:18px;color:#a9c7eb}
+.voice-btn.voice-active{background:#8c2738;color:white;box-shadow:0 0 0 4px #d9475a26}
+.send-btn{display:grid;place-items:center;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:50%;background:#1687ff;color:white;font-size:25px;font-weight:700;box-shadow:0 4px 16px #087dff55}
+.send-btn:hover{background:#0875eb}
+.send-btn.stop-active{width:auto;min-width:70px;border-radius:18px;font-size:12px;padding:0 12px;background:#b52c43}
+@media(max-width:760px){
+ .topbar{position:relative}
+ .workspace-menu{position:fixed;top:74px;right:10px;left:10px;width:auto;max-height:70dvh;overflow:auto}
+ .composer{position:sticky;bottom:calc(60px + env(safe-area-inset-bottom,0px));z-index:8;gap:6px;padding:7px;border-radius:24px}
+ .composer-plus-btn,.voice-btn{width:38px;height:38px;flex-basis:38px}
+ .send-btn{width:40px;min-width:40px;height:40px;min-height:40px}
+ .composer textarea{font-size:14px;padding:8px 4px}
+}
