@@ -263,3 +263,12 @@ body{background:radial-gradient(ellipse at 50% 0%,#092d67 0,#030b1c 48%,#01040d 
 /* The primary responsive navigation rules above remain authoritative. */
 
 .avatar-fallback{display:grid!important;place-items:center;background:linear-gradient(135deg,#6846e8,#087dff);color:#fff;font-size:15px;font-weight:800;object-fit:initial}
+
+/* Structured live health diagnostics */
+.diagnostics-panel{grid-column:1/-1}
+.diagnostics-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.diagnostics-list div{padding:11px 12px;border:1px solid #24476e;border-radius:10px;background:#08182d;min-width:0}
+.diagnostics-list dt{font-size:11px;color:#91abc8}
+.diagnostics-list dd{margin:5px 0 0;color:#e9f5ff;font-size:13px;font-weight:700;overflow-wrap:anywhere}
+.diagnostics-panel>small,.diagnostic-detail{color:#91abc8;font-size:11px;line-height:1.7}
+@media(max-width:600px){.diagnostics-list{grid-template-columns:repeat(2,minmax(0,1fr))}.diagnostics-panel{grid-column:1/-1}}
