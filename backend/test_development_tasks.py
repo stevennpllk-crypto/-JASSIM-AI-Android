@@ -1,7 +1,10 @@
 import sqlite3
+import tempfile
 import unittest
+from pathlib import Path
 
 import development_tasks
+import storage
 
 
 class DevelopmentTaskLedgerTests(unittest.TestCase):
@@ -67,6 +70,27 @@ class DevelopmentTaskLedgerTests(unittest.TestCase):
         development_tasks.create_task(self.db, "user-a", {"title": "الأولى"}, max_tasks=1)
         with self.assertRaisesRegex(ValueError, "task_limit_reached"):
             development_tasks.create_task(self.db, "user-a", {"title": "الثانية"}, max_tasks=1)
+
+    def test_production_sqlite_schema_creates_task_ledger_table(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "jassim.db"
+            db = storage.connect(sqlite_path=path)
+            try:
+                storage.ensure_schema(db, sqlite_path=path)
+                row = db.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name='development_tasks'"
+                ).fetchone()
+                self.assertEqual(row[0], "development_tasks")
+                index = db.execute(
+                    "SELECT name FROM sqlite_master WHERE type='index' AND name='idx_development_tasks_user_updated'"
+                ).fetchone()
+                self.assertEqual(index[0], "idx_development_tasks_user_updated")
+            finally:
+                db.close()
+
+    def test_non_string_status_is_rejected_as_client_error(self):
+        with self.assertRaisesRegex(ValueError, "invalid_task_status"):
+            development_tasks.create_task(self.db, "user-a", {"title": "مهمة", "status": []})
 
 
 if __name__ == "__main__":
