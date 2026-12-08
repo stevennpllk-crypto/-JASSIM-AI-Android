@@ -270,12 +270,12 @@
       const data=await request("/api/connectors");
       area.replaceChildren();
       for(const item of (data.connectors||[])){
-        const card=document.createElement("article");card.className="connector-card";
+        const card=document.createElement("article");card.className="connector-card";card.dataset.connectorId=item.id||"";
         const name=document.createElement("strong");name.textContent=item.name||item.id;
         const category=document.createElement("span");category.className="connector-category";category.textContent=item.category||"مصدر";
         const description=document.createElement("p");description.textContent=item.description||"";
         const auth=document.createElement("small");auth.textContent=item.auth||"";
-        const status=document.createElement("small");status.className="connector-enabled";status.textContent=item.enabled?"متاح":"غير مفعّل";
+        const status=document.createElement("small");status.className="connector-enabled";status.dataset.connectorStatus="true";status.textContent=item.enabled?"نقطة الاتصال مهيأة · لم يُختبر المصدر بعد":"غير مفعّل";
         card.append(name,category,description,auth,status);area.appendChild(card);
       }
     }catch(error){area.textContent="تعذر تحميل الموصلات: "+error.message}
@@ -305,8 +305,9 @@
           results.appendChild(card);
         }
       }
+      const card=document.querySelector(`[data-connector-id="${connector}"]`);const badge=card&&card.querySelector("[data-connector-status]");if(badge)badge.textContent="نجح الاتصال · "+new Date().toLocaleTimeString("ar-TN");
       status.textContent="اكتمل الاتصال بالمصدر: "+connector;
-    }catch(error){status.textContent="تعذر تشغيل الموصل: "+error.message}
+    }catch(error){const card=document.querySelector(`[data-connector-id="${connector}"]`);const badge=card&&card.querySelector("[data-connector-status]");if(badge)badge.textContent="فشل آخر اختبار · "+new Date().toLocaleTimeString("ar-TN");status.textContent="تعذر تشغيل الموصل: "+error.message}
     finally{button.disabled=false}
   }
   $("runConnector").addEventListener("click",runConnector);
