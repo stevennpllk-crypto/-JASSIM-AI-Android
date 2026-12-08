@@ -133,7 +133,8 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('method:"DELETE"', self.js)
         server = (ROOT / "backend" / "server.py").read_text(encoding="utf-8")
         self.assertIn('parsed.path == "/api/conversations"', server)
-        self.assertIn('parsed.path == "/api/history"', server)
+        self.assertIn('"/api/history"', server)
+        self.assertIn('history(conversation_id, 100, identity["user_id"])', server)
 
     def test_specialist_agent_cards_have_distinct_workflows(self):
         for marker in ("وكيل البحث والمعرفة:","وكيل البرمجة والتطوير:","وكيل التحليل والبيانات:","وكيل الإبداع والإنتاج:"):
