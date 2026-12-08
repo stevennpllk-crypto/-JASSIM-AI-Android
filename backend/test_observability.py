@@ -1,9 +1,17 @@
+import importlib.util
 import json
+import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler
 
-import server
+BACKEND = Path(__file__).resolve().parent
+if str(BACKEND) not in sys.path:
+    sys.path.insert(0, str(BACKEND))
+SPEC = importlib.util.spec_from_file_location("jassim_observability_server", BACKEND / "server.py")
+server = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(server)
 
 
 class RequestObservabilityTests(unittest.TestCase):
