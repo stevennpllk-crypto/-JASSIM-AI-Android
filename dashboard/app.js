@@ -61,7 +61,47 @@
     try{await Promise.all([loadAccountMemory(),loadKnowledgeStats()])}
     catch(error){$("memoryStatus").textContent="تعذر التحميل: "+error.message}
   }
-  function showView(id){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.view===id));document.querySelectorAll(".bottom-nav [data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===id));const names={overview:"تحليل البيانات",chat:"الدردشة الذكية",memory:"قاعدة المعرفة ومركز الملفات",images:"استوديو الصور",systems:"إدارة النظام",agents:"الوكلاء الذكيون",favorites:"المفضلة"};const pageTitle=$("pageTitle");if(pageTitle)pageTitle.textContent=names[id]||"JASSIM AI";if(id==="memory")refreshMemoryDashboard();if(id==="overview")checkHealth();if(id==="agents"){}if(id==="connectors")loadConnectors();if(id==="favorites")renderFavorites()}
+  function renderDevelopmentTasks(tasks){
+    const list=$("developmentTaskList");list.replaceChildren();
+    if(!tasks.length){list.textContent="لا توجد مهام محفوظة بعد. أضف أول مهمة من النموذج أعلاه.";return}
+    const labels={todo:"قيد الانتظار",in_progress:"قيد التنفيذ",blocked:"متوقفة",done:"مكتملة"};
+    for(const task of tasks){
+      const card=document.createElement("article");card.className="development-task-item";
+      const title=document.createElement("strong");title.textContent=task.title||"مهمة دون عنوان";card.append(title);
+      if(task.description){const description=document.createElement("p");description.textContent=task.description;card.append(description)}
+      if(task.evidence){const evidence=document.createElement("p");evidence.textContent="الدليل: "+task.evidence;card.append(evidence)}
+      const meta=document.createElement("div");meta.className="development-task-meta";
+      const dates=document.createElement("span");const stamp=task.updated_at||task.created_at||"";const date=stamp?new Date(stamp):null;dates.textContent="آخر تحديث: "+(date&&!Number.isNaN(date.getTime())?date.toLocaleString("ar-TN"): "غير معروف");
+      const select=document.createElement("select");select.setAttribute("aria-label","حالة المهمة: "+task.title);
+      for(const value of ["todo","in_progress","blocked","done"]){const option=document.createElement("option");option.value=value;option.textContent=labels[value];select.append(option)}
+      select.value=task.status;select.dataset.previous=task.status;
+      select.addEventListener("change",async()=>{const next=select.value;select.disabled=true;try{await request("/api/development/tasks/"+encodeURIComponent(task.task_id),{method:"PATCH",body:JSON.stringify({status:next})});select.dataset.previous=next;$("developmentTaskStatus").textContent="تم تحديث حالة المهمة.";await loadDevelopmentTasks()}catch(error){select.value=select.dataset.previous;toast("تعذر تحديث المهمة: "+error.message)}finally{select.disabled=false}});
+      meta.append(dates,select);card.append(meta);list.append(card);
+    }
+  }
+  async function loadDevelopmentTasks(){
+    const status=$("developmentTaskStatus"),list=$("developmentTaskList");
+    if(!state.endpoint){status.textContent="الخادم الخاص غير مكتشف.";list.textContent="لا يمكن تحميل المهام دون اتصال بالخادم.";return}
+    if(!state.token){status.textContent="سجّل الدخول إلى حساب JASSIM لعرض سجل المهام المحفوظ.";list.textContent="المهام خاصة بحسابك ولا تُعرض قبل المصادقة.";return}
+    status.textContent="جارٍ تحميل سجل المهام من الخادم…";
+    try{const data=await request("/api/development/tasks");const tasks=Array.isArray(data.tasks)?data.tasks:[];renderDevelopmentTasks(tasks);status.textContent="عدد المهام المحفوظة: "+tasks.length+" · تُحفظ في قاعدة بيانات حسابك."}
+    catch(error){status.textContent="تعذر تحميل السجل: "+error.message;list.textContent="تحقق من جلسة الحساب واتصال الخادم."}
+  }
+  async function createDevelopmentTask(){
+    if(!state.token){$("developmentTaskStatus").textContent="سجّل الدخول أولاً لحفظ المهام في حسابك.";openSettings();return}
+    const title=$("developmentTaskTitle").value.trim();
+    if(!title){toast("اكتب عنوان المهمة أولاً.");$("developmentTaskTitle").focus();return}
+    const button=$("createDevelopmentTask");button.disabled=true;
+    try{
+      await request("/api/development/tasks",{method:"POST",body:JSON.stringify({title,description:$("developmentTaskDescription").value,evidence:$("developmentTaskEvidence").value})});
+      $("developmentTaskTitle").value="";$("developmentTaskDescription").value="";$("developmentTaskEvidence").value="";
+      $("developmentTaskStatus").textContent="أُضيفت المهمة وحُفظت في حسابك.";toast("تم حفظ مهمة التطوير.");await loadDevelopmentTasks();
+    }catch(error){$("developmentTaskStatus").textContent="تعذر حفظ المهمة: "+error.message}
+    finally{button.disabled=false}
+  }
+  function showView(id){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.view===id));document.querySelectorAll(".bottom-nav [data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===id));const names={overview:"تحليل البيانات",chat:"الدردشة الذكية",memory:"قاعدة المعرفة ومركز الملفات",images:"استوديو الصور",systems:"إدارة النظام",agents:"الوكلاء الذكيون",favorites:"المفضلة"};const pageTitle=$("pageTitle");if(pageTitle)pageTitle.textContent=names[id]||"JASSIM AI";if(id==="memory")refreshMemoryDashboard();if(id==="systems")loadDevelopmentTasks();if(id==="overview")checkHealth();if(id==="agents"){}if(id==="connectors")loadConnectors();if(id==="favorites")renderFavorites()}
+  $("refreshDevelopmentTasks").addEventListener("click",loadDevelopmentTasks);
+  $("createDevelopmentTask").addEventListener("click",createDevelopmentTask);
   document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
   document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.open)));
   document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>{showView("chat");const field=$("chatInput");field.value=b.dataset.prompt||"";field.focus();field.dispatchEvent(new Event("input",{bubbles:true}));}));
