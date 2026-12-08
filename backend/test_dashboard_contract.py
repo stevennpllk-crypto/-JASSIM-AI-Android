@@ -70,6 +70,14 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn("لم يُختبر المصدر بعد", self.js)
         self.assertIn("نجح الاتصال", self.js)
 
+    def test_dashboard_requests_have_a_bounded_timeout(self):
+        self.assertIn("setTimeout(()=>controller.abort(),15000)", self.js)
+        self.assertIn("انتهت مهلة الاتصال بخادم JASSIM", self.js)
+
+    def test_private_engine_health_is_periodically_refreshed(self):
+        self.assertIn("window.setInterval", self.js)
+        self.assertIn("checkHealth()},30000)", self.js)
+
 
 if __name__ == "__main__":
     unittest.main()
