@@ -113,6 +113,15 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('name.endsWith(".csv")||name.endsWith(".json")', self.js)
         self.assertIn("file.size>30000", self.js)
 
+    def test_development_task_ledger_is_account_scoped_and_interactive(self):
+        for element_id in ("developmentTaskTitle", "developmentTaskDescription", "developmentTaskEvidence",
+                           "createDevelopmentTask", "refreshDevelopmentTasks", "developmentTaskList"):
+            self.assertIn(f'id="{element_id}"', self.html)
+        self.assertIn('"/api/development/tasks"', (ROOT / "backend" / "server.py").read_text(encoding="utf-8"))
+        self.assertIn('"/api/development/tasks"', self.js)
+        self.assertIn('method:"PATCH"', self.js)
+        self.assertIn("development_tasks.list_tasks(db, identity[\"user_id\"])", (ROOT / "backend" / "server.py").read_text(encoding="utf-8"))
+
     def test_specialist_agent_cards_have_distinct_workflows(self):
         for marker in ("وكيل البحث والمعرفة:","وكيل البرمجة والتطوير:","وكيل التحليل والبيانات:","وكيل الإبداع والإنتاج:"):
             self.assertIn(marker, self.html)
