@@ -21,6 +21,7 @@
     <button class="nav" data-view="images"><i>▧</i> استوديو الصور</button>
     <button class="nav" data-prompt="ساعدني في تصميم لعبة أو تجربة تفاعلية. ابدأ بتحديد الفكرة والمنصة والميزات ثم ضع خطة تنفيذ."><i>♧</i> الألعاب والواقع</button>
     <button class="nav" data-view="agents"><i>♙</i> الوكلاء الذكيون</button>
+    <button class="nav" data-view="connectors"><i>◎</i> الموصلات العالمية</button>
     <button class="nav" data-view="systems"><i>⚙</i> إدارة النظام</button>
     <div class="resource-panel"><b>موارد النظام</b><small>CPU <span id="cpuUsage">—</span></small><div class="meter"><i id="cpuMeter"></i></div><small>RAM <span id="ramUsage">—</span></small><div class="meter"><i id="ramMeter"></i></div><small>Storage <span id="diskUsage">—</span></small><div class="meter"><i id="diskMeter"></i></div><p>تعرض القيم عند توفر قياسات فعلية من الخادم.</p></div>
     <div class="side-bottom"><span class="live-dot"></span><span id="sideStatus">بانتظار ربط الخادم</span><small>JASSIM AI · Private server</small></div>
@@ -90,6 +91,28 @@
       <button data-prompt="حلل البيانات التالية واستخرج ملخصاً ومؤشرات واضحة: "><b>وكيل التحليل والبيانات</b><span>تحليل المحتوى والبيانات المرفقة نصياً</span></button>
       <button data-prompt="ساعدني في تطوير فكرة إبداعية إلى خطة إنتاج ومراحل تنفيذ: "><b>وكيل الإبداع والإنتاج</b><span>تطوير الأفكار والمحتوى</span></button>
     </div><p class="hint">هذه ملفات مهام جاهزة داخل المحادثة وليست أربعة نماذج مستقلة. تنفيذها يعتمد على اتصال نموذج JASSIM الخاص.</p></div></section>
+    <section class="view" id="connectors">
+      <div class="panel connector-hub">
+        <div class="panel-head"><div><h3>مركز الموصلات العالمية</h3><p>مصادر عامة موثوقة توسّع معرفة JASSIM دون استبدال محركه الخاص.</p></div><span class="panel-symbol">◎</span></div>
+        <div id="connectorCatalog" class="connector-catalog"><p class="hint">جارٍ تحميل قائمة الموصلات…</p></div>
+        <div class="connector-runner">
+          <label for="connectorSelect">الموصل</label>
+          <select id="connectorSelect">
+            <option value="wikipedia">Wikipedia — معرفة عامة</option>
+            <option value="arxiv">arXiv — أبحاث علمية</option>
+            <option value="crossref">Crossref — مراجع أكاديمية</option>
+            <option value="github">GitHub — مشاريع برمجية</option>
+            <option value="open_meteo">Open-Meteo — الطقس العالمي</option>
+          </select>
+          <label for="connectorQuery">موضوع البحث أو اسم المدينة</label>
+          <input id="connectorQuery" maxlength="300" placeholder="مثال: quantum computing أو Mahdia">
+          <button class="primary" id="runConnector" type="button">تشغيل الموصل والبحث</button>
+          <p id="connectorStatus" class="hint" aria-live="polite">تحتاج الموصلات إلى تسجيل الدخول واتصال خادم JASSIM.</p>
+          <div id="connectorResults" class="connector-results" aria-live="polite"></div>
+        </div>
+        <p class="connector-note">الموصلات الحالية تستخدم واجهات عامة لا تتطلب مفاتيح. لا تمنحها صلاحية الوصول إلى حساباتك أو ملفاتك الخاصة. ستُضاف خدمات OAuth مثل Google Drive وDropbox وNotion بعد إعداد مصادقة آمنة لكل خدمة.</p>
+      </div>
+    </section>
     <footer>JASSIM AI CLOUD <span>واجهة أولية قابلة للتطوير · لا تمثل حالة تشغيل فعلية دون اتصال</span></footer>
     <aside class="right-rail">
       <article class="rail-panel"><h3>أدوات سريعة <span>ϟ</span></h3><div class="quick-grid">
