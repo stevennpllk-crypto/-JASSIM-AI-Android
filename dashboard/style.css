@@ -261,3 +261,5 @@ body{background:radial-gradient(ellipse at 50% 0%,#092d67 0,#030b1c 48%,#01040d 
 @media(max-width:600px){.connector-catalog{grid-template-columns:1fr 1fr}.connector-card{padding:10px}.connector-card strong{font-size:12px}}
 
 /* The primary responsive navigation rules above remain authoritative. */
+
+.avatar-fallback{display:grid!important;place-items:center;background:linear-gradient(135deg,#6846e8,#087dff);color:#fff;font-size:15px;font-weight:800;object-fit:initial}
