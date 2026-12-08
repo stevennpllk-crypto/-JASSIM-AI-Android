@@ -1,7 +1,8 @@
 (() => {
   const $ = (id) => document.getElementById(id);
-  const state = { endpoint: localStorage.getItem("jassim_endpoint") || "", token: sessionStorage.getItem("jassim_token") || "", conversation: "web-" + Math.random().toString(36).slice(2,10), connected: false, health: null, activeController: null };
+  const state = { endpoint: localStorage.getItem("jassim_endpoint") || "", token: sessionStorage.getItem("jassim_token") || "", conversation: sessionStorage.getItem("jassim_conversation") || ("web-" + Math.random().toString(36).slice(2,10)), connected: false, health: null, activeController: null };
   $("conversationId").textContent = state.conversation;
+  sessionStorage.setItem("jassim_conversation", state.conversation);
   function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600)}
   function setStatus(ok,label){state.connected=ok;$("connectionLabel").textContent=label;$("sideStatus").textContent=label;$("chatConnection").textContent=label;document.querySelectorAll(".live-dot").forEach(x=>x.classList.toggle("online",ok));$("apiStat").textContent=ok?"متصل":"غير متصل";$("apiDetail").textContent=ok?"تم فحص /health بنجاح":"تحقق من عنوان الخادم";$("step1").textContent=ok?"✓":"●"}
   function openSettings(){$("endpoint").value=state.endpoint||"جارٍ اكتشاف الخادم الخاص…";$("accountEmail").value="";$("accountPassword").value="";$("accountStatus").textContent=state.token?"هناك جلسة حساب محفوظة في علامة التبويب هذه.":"سجّل الدخول أو أنشئ حساباً. لا تحتاج إلى رمز الخادم.";$("logoutAccount").disabled=!state.token;$("settingsDialog").showModal()}
@@ -20,6 +21,74 @@
   }
   async function checkHealth(){if(!state.endpoint){setStatus(false,"لم يتم إعداد الخادم");$("engineStat").textContent="غير معروف";$("storageStat").textContent="—";updateDiagnostic("diagApi","لم يتم إعداد الخادم");updateDiagnostic("diagInference","لم يتم الفحص");return}try{const h=await request("/health");state.health=h;setStatus(!!h.ok,h.ok?"الخادم متصل":"الخادم غير جاهز");renderDiagnostics(h);const imageReady=!!h.image_generation_ready;const imageButton=$("generateImage");if(imageButton)imageButton.disabled=!imageReady;if($("imageStatus"))$("imageStatus").textContent=imageReady?"توليد الصور جاهز · "+(h.image_model||"FLUX"):"توليد الصور غير متاح حالياً ضمن وضع الخادم الخاص الوحيد. لن نستخدم مزوّداً خارجياً للصور.";$("engineStat").textContent=h.model||h.engine||"غير معروف";const engineDetail=h.inference_ready?"المحرك الخاص جاهز للاستدلال":(h.ollama_reachable?(h.model_ready?"النموذج متوفر لكن يلزم التحقق من المصادقة أو الجاهزية":"Ollama متصل لكن النموذج المطلوب غير موجود"):"محرك Ollama غير متاح");$("engineDetail").textContent=engineDetail;updateDiagnostic("systemEngineDetail",engineDetail);$("storageStat").textContent=h.storage||"غير معروف";$("checkedStat").textContent=new Date().toLocaleTimeString("ar-TN");$("systemEngine").textContent=h.engine||"غير معروف";$("systemStorage").textContent=h.storage||"غير معروف";$("serverUrlText").textContent=state.endpoint}catch(e){setStatus(false,"تعذر الاتصال");$("apiDetail").textContent=e.message;updateDiagnostic("diagApi","فشل الاتصال");updateDiagnostic("diagOllama","غير معلوم بسبب فشل API");updateDiagnostic("diagInference","غير جاهز");updateDiagnostic("diagCheckedAt","آخر فحص: "+new Date().toLocaleTimeString("ar-TN"));toast("فشل فحص الخادم: "+e.message)}}
   function addBubble(text,who){const box=document.createElement("div");box.className="bubble "+who;box.textContent=text; $("messages").appendChild(box); $("messages").scrollTop=$("messages").scrollHeight;return box}
+  function startNewConversation(){
+    state.conversation="web-"+Math.random().toString(36).slice(2,10);
+    sessionStorage.setItem("jassim_conversation",state.conversation);
+    $("conversationId").textContent=state.conversation;
+    $("messages").replaceChildren();
+    const welcome=document.createElement("div");welcome.className="welcome";
+    const heading=document.createElement("b");heading.textContent="بدأت محادثة جديدة";
+    const hint=document.createElement("p");hint.textContent="اكتب رسالتك للمتابعة.";
+    welcome.append(heading,hint);$("messages").appendChild(welcome);
+    $("chatInput").focus();
+    if(!$("chatHistoryDrawer").hidden)loadConversationList();
+  }
+  function renderConversationList(items){
+    const area=$("chatHistoryList");area.replaceChildren();
+    if(!items.length){const empty=document.createElement("p");empty.className="chat-history-empty";empty.textContent="لا توجد محادثات محفوظة لهذا الحساب بعد.";area.appendChild(empty);return}
+    for(const item of items){
+      const row=document.createElement("div");row.className="chat-history-item";
+      const open=document.createElement("button");open.type="button";open.className="chat-history-open";
+      open.textContent=item.title||"محادثة جديدة";open.title=open.textContent;
+      open.addEventListener("click",()=>openSavedConversation(item.conversation_id));
+      const remove=document.createElement("button");remove.type="button";remove.className="chat-history-delete";
+      remove.textContent="حذف";remove.setAttribute("aria-label","حذف محادثة "+(item.title||"دون عنوان"));
+      remove.addEventListener("click",()=>deleteSavedConversation(item.conversation_id));
+      row.append(open,remove);area.appendChild(row);
+    }
+  }
+  async function loadConversationList(){
+    const area=$("chatHistoryList");
+    if(!state.token){area.textContent="سجّل الدخول لعرض المحادثات المحفوظة في حسابك.";return}
+    area.textContent="جارٍ تحميل المحادثات من خادم JASSIM…";
+    try{
+      const data=await request("/api/conversations?limit=50");
+      const items=Array.isArray(data.conversations)?data.conversations:[];
+      const query=$("chatHistorySearch").value.trim().toLocaleLowerCase();
+      renderConversationList(items.filter(item=>(item.title||"").toLocaleLowerCase().includes(query)));
+    }catch(error){area.textContent="تعذر تحميل المحادثات: "+error.message}
+  }
+  async function openSavedConversation(conversationId){
+    if(!conversationId)return;
+    const area=$("chatHistoryList");area.setAttribute("aria-busy","true");
+    try{
+      const data=await request("/api/history?conversation_id="+encodeURIComponent(conversationId));
+      if(!Array.isArray(data.messages))throw new Error("استجابة سجل المحادثة غير صالحة");
+      state.conversation=conversationId;sessionStorage.setItem("jassim_conversation",conversationId);
+      $("conversationId").textContent=conversationId;$("messages").replaceChildren();
+      for(const message of data.messages)addBubble(String(message.content??""),message.role==="user"?"user":"ai");
+      if(!data.messages.length){const empty=document.createElement("p");empty.className="chat-history-empty";empty.textContent="هذه المحادثة لا تحتوي على رسائل.";$("messages").appendChild(empty)}
+      $("chatHistoryDrawer").hidden=true;$("chatHistoryBtn").setAttribute("aria-expanded","false");
+      showView("chat");$("chatInput").focus();
+    }catch(error){toast("تعذر فتح المحادثة: "+error.message)}
+    finally{area.removeAttribute("aria-busy")}
+  }
+  async function deleteSavedConversation(conversationId){
+    if(!window.confirm("هل تريد حذف هذه المحادثة نهائياً من حسابك؟"))return;
+    try{
+      await request("/api/conversations?conversation_id="+encodeURIComponent(conversationId),{method:"DELETE"});
+      if(state.conversation===conversationId)startNewConversation();
+      await loadConversationList();toast("تم حذف المحادثة.");
+    }catch(error){toast("تعذر حذف المحادثة: "+error.message)}
+  }
+  $("chatHistoryBtn").addEventListener("click",()=>{
+    const drawer=$("chatHistoryDrawer"),opening=drawer.hidden;
+    drawer.hidden=!opening;$("chatHistoryBtn").setAttribute("aria-expanded",String(opening));
+    if(opening)loadConversationList();
+  });
+  $("chatHistoryClose").addEventListener("click",()=>{$("chatHistoryDrawer").hidden=true;$("chatHistoryBtn").setAttribute("aria-expanded","false")});
+  $("chatHistoryNew").addEventListener("click",()=>{$("chatHistoryDrawer").hidden=true;$("chatHistoryBtn").setAttribute("aria-expanded","false");startNewConversation()});
+  $("chatHistorySearch").addEventListener("input",()=>loadConversationList());
   async function loadAccountMemory(){
     const data=await request("/api/memory/account");
     $("accountMemoryView").value=data.memory||"";
@@ -295,9 +364,9 @@
     }catch(err){
       if(err.name==="AbortError")answerBubble.textContent=received?answerBubble.textContent+"\n\n[تم إيقاف التوليد]":"تم إيقاف التوليد.";
       else answerBubble.textContent=(received?answerBubble.textContent+"\n\n":"")+"تعذر إكمال الرد: "+err.message;
-    }finally{state.activeController=null;btn.textContent="إرسال ↑";btn.classList.remove("stop-active");btn.disabled=false}
+    }finally{state.activeController=null;btn.textContent="إرسال ↑";btn.classList.remove("stop-active");btn.disabled=false;if(!$("chatHistoryDrawer").hidden)loadConversationList()}
   });
-  $("clearChat").addEventListener("click",()=>{state.conversation="web-"+Math.random().toString(36).slice(2,10);$("conversationId").textContent=state.conversation;$("messages").innerHTML="";const w=document.createElement("div");w.className="welcome";w.innerHTML="<div class='welcome-icon'>✳</div><b>بدأت محادثة جديدة</b><p>اكتب رسالتك للمتابعة.</p>";$("messages").appendChild(w)});
+  $("clearChat").addEventListener("click",startNewConversation);
   $("generateImage").addEventListener("click",async()=>{
     const prompt=$("imagePrompt").value.trim();if(!prompt){toast("اكتب وصف الصورة أولاً");return}
     if(!state.endpoint||!state.token){toast("اربط الخادم وأدخل رمز الوصول أولاً");return}
