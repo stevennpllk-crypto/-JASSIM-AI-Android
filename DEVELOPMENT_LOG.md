@@ -62,4 +62,6 @@ Pull request: #59
 - [x] Persisted the active conversation ID in the current browser tab so a reload does not silently switch to a new conversation.
 - [x] Added dashboard contract coverage for the history controls, endpoint wiring, and conversation ID persistence.
 - [x] Kept the existing profile avatar asset unchanged.
-- [ ] Await fresh CI for the latest history UI and contract-test changes. A previous run was cancelled while successive commits were being pushed; cancellation is not a passing test result.
+- [x] First CI attempt exposed an incorrect static-test assumption: `/api/history` is handled by the authenticated history fallback after the explicit `/api/conversations` branch, not by a separate `parsed.path ==` branch.
+- [x] Corrected the contract test to verify the route allow-list and account-scoped `history(...)` call.
+- [ ] Await CI rerun for the corrected contract test and full Android build/emulator checks.
