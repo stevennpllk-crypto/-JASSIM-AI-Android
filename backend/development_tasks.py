@@ -29,7 +29,7 @@ def normalize_create(payload):
     description = _clean_text(payload.get("description", ""), "description", 2000)
     evidence = _clean_text(payload.get("evidence", ""), "evidence", 3000)
     status = payload.get("status", "todo")
-    if status not in STATUSES:
+    if not isinstance(status, str) or status not in STATUSES:
         raise ValueError("invalid_task_status")
     return {"title": title, "description": description, "evidence": evidence, "status": status}
 
@@ -49,7 +49,7 @@ def normalize_update(payload):
         normalized["evidence"] = _clean_text(payload["evidence"], "evidence", 3000)
     if "status" in payload:
         status = payload["status"]
-        if status not in STATUSES:
+        if not isinstance(status, str) or status not in STATUSES:
             raise ValueError("invalid_task_status")
         normalized["status"] = status
     if not normalized:
