@@ -83,6 +83,59 @@ if [[ "$dashboard_rendered" != "true" ]]; then
   fail "Android app launched but the reference Supercomputer dashboard was not detected in the rendered WebView"
 fi
 
+# Exercise the visible navigation and account-settings entry point on the live emulator.
+# This is a real tap test, not only a DOM/ID or process-start check.
+UI_XML="$RUNNER_TEMP/jassim-screenshots/jassim-ui.xml"
+dump_ui() {
+  adb -s "$SERIAL" shell uiautomator dump /sdcard/jassim-ui.xml >/dev/null 2>&1 || return 1
+  adb -s "$SERIAL" pull /sdcard/jassim-ui.xml "$UI_XML" >/dev/null 2>&1 || return 1
+  [[ -s "$UI_XML" ]]
+}
+tap_visible_text() {
+  local needle="$1" point
+  dump_ui || fail "Could not refresh Android UI hierarchy before tapping: $needle"
+  point="$(python - "$UI_XML" "$needle" <<'PY'
+import sys, xml.etree.ElementTree as ET
+root=ET.parse(sys.argv[1]).getroot()
+needle=sys.argv[2]
+for node in root.iter("node"):
+    if node.get("clickable") != "true" or node.get("enabled") != "true":
+        continue
+    if needle not in (node.get("text") or ""):
+        continue
+    bounds=node.get("bounds", "")
+    try:
+        left,top,right,bottom=map(int,bounds.replace("][",",").strip("[]").split(","))
+    except Exception:
+        continue
+    if right>left and bottom>top:
+        print((left+right)//2, (top+bottom)//2)
+        break
+PY
+)"
+  [[ -n "$point" ]] || fail "Visible clickable control not found: $needle"
+  adb -s "$SERIAL" shell input tap $point || fail "Tap failed: $needle"
+  sleep 1
+  dump_ui || fail "Could not read Android UI after tapping: $needle"
+}
+assert_ui_text() {
+  local needle="$1"
+  grep -Fq "$needle" "$UI_XML" || fail "Expected UI text did not appear after interaction: $needle"
+}
+
+tap_visible_text "قاعدة المعرفة"
+assert_ui_text "ذاكرة الحساب وقاعدة المعرفة"
+tap_visible_text "الدردشة الذكية"
+assert_ui_text "كيف يمكنني مساعدتك اليوم؟"
+tap_visible_text "المفضلة"
+assert_ui_text "لا توجد طلبات محفوظة بعد"
+tap_visible_text "الإعدادات"
+assert_ui_text "إعداد اتصال الخادم"
+tap_visible_text "إغلاق"
+tap_visible_text "الدردشة الذكية"
+assert_ui_text "كيف يمكنني مساعدتك اليوم؟"
+echo "ANDROID_INTERACTION_SMOKE_OK: knowledge, chat, favorites, and settings controls responded to real emulator taps"
+
 # Capture visual evidence while the emulator-runner still owns a live ADB device.
 adb -s "$SERIAL" shell screencap -p /sdcard/jassim-screen.png || fail "Could not capture emulator screen"
 adb -s "$SERIAL" pull /sdcard/jassim-screen.png "$RUNNER_TEMP/jassim-screenshots/jassim-launch.png" || fail "Could not retrieve emulator screenshot"
