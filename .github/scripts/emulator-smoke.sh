@@ -120,7 +120,17 @@ PY
 }
 assert_ui_text() {
   local needle="$1"
-  grep -Fq "$needle" "$UI_XML" || fail "Expected UI text did not appear after interaction: $needle"
+  # WebView accessibility updates can lag behind a successful tap on a cold emulator.
+  # Poll the live hierarchy instead of treating a one-second stale dump as a UI failure.
+  for attempt in $(seq 1 10); do
+    dump_ui || true
+    if [[ -s "$UI_XML" ]] && grep -Fq "$needle" "$UI_XML"; then
+      echo "Verified UI state after interaction: $needle"
+      return 0
+    fi
+    sleep 1
+  done
+  fail "Expected UI text did not appear after interaction (after 10 refresh attempts): $needle"
 }
 
 tap_visible_text "قاعدة المعرفة"
