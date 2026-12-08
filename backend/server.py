@@ -4,6 +4,7 @@ import json
 import os
 import storage
 import connectors
+import development_tasks
 import auth
 from knowledge import KnowledgeStore, SHARED_KNOWLEDGE_OWNER
 import threading
@@ -713,7 +714,7 @@ class Handler(BaseHTTPRequestHandler):
         # Use an explicit 405 response and advertise the supported methods.
         if code == 501:
             self.send_response(405)
-            self.send_header("Allow", "GET, HEAD, POST, DELETE, OPTIONS")
+            self.send_header("Allow", "GET, HEAD, POST, PATCH, DELETE, OPTIONS")
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
@@ -750,7 +751,7 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if origin and origin.rstrip("/") in CORS_ORIGINS:
             self.send_header("Access-Control-Allow-Origin", origin)
-        self.send_header("Access-Control-Allow-Methods", "GET, HEAD, POST, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, HEAD, POST, PATCH, DELETE, OPTIONS")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
@@ -821,7 +822,37 @@ class Handler(BaseHTTPRequestHandler):
         self._method_not_allowed()
 
     def do_PATCH(self):
-        self._method_not_allowed()
+        parsed = urlparse(self.path)
+        match = re.fullmatch(r"/api/development/tasks/([a-f0-9]{16})", parsed.path)
+        if not match:
+            self.send_json(404, {"error": "not_found"})
+            return
+        identity = self.current_identity()
+        if not identity:
+            self.send_json(401, {"error": "unauthorized"})
+            return
+        if self.rate_limited(identity):
+            self.send_json(429, {"error": "rate_limit_exceeded", "retry_after_seconds": 60})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length < 2 or length > 8192:
+                self.send_json(413, {"error": "invalid_body_size"})
+                return
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+            db = connect_db()
+            try:
+                task = development_tasks.update_task(db, identity["user_id"], match.group(1), body)
+            finally:
+                db.close()
+            if task is None:
+                self.send_json(404, {"error": "development_task_not_found"})
+                return
+            self.send_json(200, {"task": task})
+        except ValueError as exc:
+            self.send_json(400, {"error": str(exc)})
+        except (UnicodeDecodeError, json.JSONDecodeError, TypeError, AttributeError):
+            self.send_json(400, {"error": "bad_request"})
 
     def do_TRACE(self):
         self._method_not_allowed()
@@ -882,7 +913,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.send_json(200, {"user": {"id": identity["user_id"], "email": identity["email"], "role": identity["role"]}})
             return
-        if parsed.path in ("/api/models", "/api/history", "/api/conversations", "/api/admin/storage", "/api/knowledge/search", "/api/knowledge/stats", "/api/memory/account", "/api/connectors"):
+        if parsed.path in ("/api/models", "/api/history", "/api/conversations", "/api/admin/storage", "/api/knowledge/search", "/api/knowledge/stats", "/api/memory/account", "/api/connectors", "/api/development/tasks"):
             identity = self.current_identity()
             if not identity:
                 self.send_json(401, {"error": "unauthorized"})
@@ -915,6 +946,14 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if parsed.path == "/api/connectors":
                 self.send_json(200, {"connectors": connectors.CATALOG, "inference_engine": "private-ollama-only"})
+                return
+            if parsed.path == "/api/development/tasks":
+                db = connect_db()
+                try:
+                    tasks = development_tasks.list_tasks(db, identity["user_id"])
+                finally:
+                    db.close()
+                self.send_json(200, {"tasks": tasks, "count": len(tasks)})
                 return
             if parsed.path == "/api/knowledge/stats":
                 self.send_json(200, {
@@ -1025,7 +1064,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         request_path = urlparse(self.path).path
         streaming = request_path == "/api/chat/stream"
-        if request_path not in ("/api/chat", "/api/chat/stream", "/api/knowledge/documents", "/api/memory/account", "/api/connectors/run", "/api/auth/register", "/api/auth/login", "/api/auth/logout"):
+        if request_path not in ("/api/chat", "/api/chat/stream", "/api/knowledge/documents", "/api/memory/account", "/api/connectors/run", "/api/development/tasks", "/api/auth/register", "/api/auth/login", "/api/auth/logout"):
             self.send_json(404, {"error": "not_found"})
             return
         if request_path in ("/api/auth/register", "/api/auth/login"):
@@ -1094,6 +1133,14 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length).decode("utf-8"))
             if not isinstance(body, dict):
                 self.send_json(400, {"error": "json_object_required"})
+                return
+            if request_path == "/api/development/tasks":
+                db = connect_db()
+                try:
+                    task = development_tasks.create_task(db, identity["user_id"], body)
+                finally:
+                    db.close()
+                self.send_json(201, {"task": task})
                 return
             if request_path == "/api/connectors/run":
                 connector_id = str(body.get("connector", "")).strip()
