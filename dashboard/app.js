@@ -81,6 +81,16 @@
       await loadConversationList();toast("تم حذف المحادثة.");
     }catch(error){toast("تعذر حذف المحادثة: "+error.message)}
   }
+  $("chatHistoryMenuBtn").addEventListener("click",()=>{
+    $("workspaceMenu").hidden=true;
+    $("workspaceMenuToggle").setAttribute("aria-expanded","false");
+    $("chatHistoryBtn").click();
+  });
+  $("settingsMenuBtn").addEventListener("click",()=>{
+    $("workspaceMenu").hidden=true;
+    $("workspaceMenuToggle").setAttribute("aria-expanded","false");
+    $("settingsBtn").click();
+  });
   $("chatHistoryBtn").addEventListener("click",()=>{
     const drawer=$("chatHistoryDrawer"),opening=drawer.hidden;
     drawer.hidden=!opening;$("chatHistoryBtn").setAttribute("aria-expanded",String(opening));
