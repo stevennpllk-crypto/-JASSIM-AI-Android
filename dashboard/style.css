@@ -555,3 +555,6 @@ body{padding:0!important;overflow:hidden!important;background:radial-gradient(el
  .workspace-menu{top:62px!important;right:8px!important;width:calc(100vw - 16px)}
  .chat-history-drawer{top:62px!important;right:8px!important;width:calc(100vw - 16px)}
 }
+
+/* The conversation page has only one persistent bottom control: the composer. */
+.bottom-nav{display:none!important}
