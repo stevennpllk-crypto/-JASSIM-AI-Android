@@ -17,7 +17,52 @@ dump_diagnostics() {
   echo "::endgroup::"
 }
 
+SMOKE_RESULT="diagnostics-reports/emulator-smoke.json"
+SMOKE_TESTS=()
+SMOKE_STATUS="running"
+mkdir -p "$(dirname "$SMOKE_RESULT")"
+
+write_smoke_result() {
+  local code=$?
+  if [[ "$code" -eq 0 && "$SMOKE_STATUS" == "running" ]]; then
+    SMOKE_STATUS="passed"
+  elif [[ "$SMOKE_STATUS" == "running" ]]; then
+    SMOKE_STATUS="failed"
+  fi
+  export SMOKE_EXIT_CODE="$code" SMOKE_STATUS
+  export SMOKE_TESTS_JSON
+  SMOKE_TESTS_JSON="$(printf '%s\\n' "${SMOKE_TESTS[@]}" | python -c 'import json,sys; print(json.dumps([x.strip() for x in sys.stdin if x.strip()]))')"
+  export SMOKE_SCREENSHOT="$RUNNER_TEMP/jassim-screenshots/jassim-launch.png"
+  export SMOKE_UI="$RUNNER_TEMP/jassim-screenshots/jassim-ui.xml"
+  python - "$SMOKE_RESULT" <<'PY'
+import json, os, sys, time
+from pathlib import Path
+p=Path(sys.argv[1]); p.parent.mkdir(parents=True, exist_ok=True)
+def present(name):
+    return Path(os.environ[name]).is_file() if os.environ.get(name) else False
+data={
+  "schema_version": 1,
+  "status": os.environ.get("SMOKE_STATUS","failed"),
+  "passed": os.environ.get("SMOKE_STATUS") == "passed",
+  "exit_code": int(os.environ.get("SMOKE_EXIT_CODE","1")),
+  "created_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+  "tests": json.loads(os.environ.get("SMOKE_TESTS_JSON","[]")),
+  "evidence": {"screenshot_present": present("SMOKE_SCREENSHOT"),
+               "ui_hierarchy_present": present("SMOKE_UI")}
+}
+p.write_text(json.dumps(data, ensure_ascii=False, indent=2)+"\\n", encoding="utf-8")
+print(f"Structured emulator result written: {p} ({data['status']})")
+PY
+}
+trap write_smoke_result EXIT
+
+record_test() {
+  SMOKE_TESTS+=("$1")
+  echo "SMOKE_TEST_PASSED: $1"
+}
+
 fail() {
+  SMOKE_STATUS="failed"
   echo "::error::$1"
   dump_diagnostics
   exit 1
@@ -226,7 +271,7 @@ assert_ui_text() {
 if grep -Fq "إعداد اتصال الخادم" "$UI_XML"; then
   echo "Fresh install onboarding dialog detected; dismissing it for dashboard UI checks."
   tap_visible_text "×"
-  for attempt in $(seq 1 10); do
+  for attempt in $(seq 1 5); do
     dump_ui || true
     if ! grep -Fq "إعداد اتصال الخادم" "$UI_XML"; then
       echo "Verified onboarding dialog closed; dashboard is accessible."
@@ -234,7 +279,19 @@ if grep -Fq "إعداد اتصال الخادم" "$UI_XML"; then
     fi
     sleep 1
   done
+  # Some WebView builds expose the header X but only the explicit footer
+  # action reliably closes the setup dialog. Use that visible action as fallback.
+  if grep -Fq "إعداد اتصال الخادم" "$UI_XML"; then
+    echo "Header close did not dismiss setup; trying the explicit إغلاق action."
+    tap_visible_text "إغلاق"
+    for attempt in $(seq 1 10); do
+      dump_ui || true
+      ! grep -Fq "إعداد اتصال الخادم" "$UI_XML" && break
+      sleep 1
+    done
+  fi
   grep -Fq "إعداد اتصال الخادم" "$UI_XML" && fail "Account/server onboarding dialog could not be dismissed"
+  record_test "first-run account/server dialog dismissal"
 fi
 
 # Exercise the approved full-screen chat UI using its current accessible labels.
@@ -343,4 +400,9 @@ adb -s "$SERIAL" shell screencap -p /sdcard/jassim-screen.png || fail "Could not
 adb -s "$SERIAL" pull /sdcard/jassim-screen.png "$RUNNER_TEMP/jassim-screenshots/jassim-launch.png" || fail "Could not retrieve emulator screenshot"
 [[ -s "$RUNNER_TEMP/jassim-screenshots/jassim-launch.png" ]] || fail "Screenshot artifact is empty"
 
+record_test "APK install and MainActivity foreground"
+record_test "dashboard WebView rendered"
+record_test "navigation, workspace, and return-to-chat controls"
+record_test "voice control tap without UI regression"
+record_test "chat composer input and unauthenticated account gate"
 echo "ANDROID_EMULATOR_SMOKE_OK: APK installed, MainActivity foregrounded, dashboard rendered, and screenshot captured ($process)"
