@@ -213,10 +213,58 @@ def check_runtime_tools() -> None:
             f"{tool}: {path}" if path else f"{tool} is not installed on this runner",
             recommendation=f"Install or configure {tool} if required by this stage.")
 
+def analyze_log_file(path: Path) -> None:
+    """Extract actionable build/runtime failures from a captured text log."""
+    if not path.exists():
+        add("ERROR", "LOG_FILE_MISSING", "diagnostics", "Requested log file does not exist",
+            str(path), "Pass an existing Gradle, logcat, server, or emulator log.")
+        return
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError as exc:
+        add("ERROR", "LOG_READ_FAILED", "diagnostics", "Could not read diagnostic log", str(exc))
+        return
+    rules = [
+        ("FATAL", re.compile(r"FATAL EXCEPTION|Fatal signal|SIGSEGV|ANR in ", re.I), "Runtime crash or ANR"),
+        ("ERROR", re.compile(r"\b(FAILURE: Build failed|BUILD FAILED|Execution failed for task|Could not resolve|Could not find|AAPT: error|Manifest merger failed)\b", re.I), "Build or dependency failure"),
+        ("ERROR", re.compile(r"\b(Traceback \(most recent call last\)|Unhandled exception|uncaught exception|SyntaxError|ModuleNotFoundError)\b", re.I), "Unhandled application exception"),
+        ("ERROR", re.compile(r"\b(HTTP 5\d\d|connection refused|ECONNREFUSED|timed out|UnknownHostException|SSLHandshakeException)\b", re.I), "Service/network failure"),
+        ("WARN", re.compile(r"\b(Warning:|DeprecationWarning|W/ActivityManager|StrictMode)\b", re.I), "Runtime or toolchain warning"),
+    ]
+    matches = []
+    for idx, line in enumerate(lines):
+        for severity, pattern, label in rules:
+            if pattern.search(line):
+                # Keep a short context window, never dump entire logs into reports.
+                context = " | ".join(x.strip() for x in lines[max(0, idx-1):min(len(lines), idx+3)])
+                context = re.sub(r"(?i)(authorization: bearer|api[_-]?key|password|secret)(\s*[:=]\s*)\S+", r"\1\2[REDACTED]", context)
+                matches.append((severity, label, idx + 1, context[:1200]))
+                break
+    if not matches:
+        add("OK", "LOG_SCAN_CLEAN", "diagnostics",
+            f"No recognized fatal/build/network patterns in {len(lines)} log lines",
+            str(path))
+        return
+    # Deduplicate adjacent repeated Android system warnings and cap report volume.
+    compact = []
+    seen = set()
+    for item in matches:
+        key = (item[0], item[1], item[3][:180])
+        if key not in seen:
+            seen.add(key)
+            compact.append(item)
+    for severity, label, line_no, context in compact[:60]:
+        add(severity, "LOG_PATTERN_" + re.sub(r"[^A-Z0-9]+", "_", label.upper()).strip("_"),
+            "log-analysis", f"{label} at line {line_no}", context,
+            "Inspect the first causal error and its stack trace; later errors may be cascading symptoms.")
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--phase", choices=("prebuild", "postbuild", "postrun"), required=True)
+    parser.add_argument("--log-file", help="Optional captured build, server, or emulator log to analyze")
     args = parser.parse_args()
+    if args.log_file:
+        analyze_log_file(Path(args.log_file))
     started = time.time()
     exists("backend/server.py")
     exists("dashboard/index.html")
