@@ -326,7 +326,6 @@ assert_ui_text "كيف يمكنني مساعدتك؟"
 # Submit a harmless ASCII test prompt. Resolve the textarea from the live
 # accessibility hierarchy instead of assuming a fixed screen coordinate: AVD
 # density, navigation insets, and WebView layout can move the composer.
-dismiss_account_dialog_if_present
 dismiss_account_dialog_if_present() {
   dump_ui || fail "Could not inspect UI before checking account dialog"
   if grep -Fq "إعداد اتصال الخادم" "$UI_XML"; then
@@ -364,6 +363,9 @@ for node in root.iter("node"):
         break
 PY
 }
+
+dismiss_account_dialog_if_present
+
 dump_ui || fail "Could not inspect chat composer before typing"
 composer_point="$(find_composer_point)"
 [[ -n "$composer_point" ]] || fail "Chat composer input was not exposed in the Android accessibility hierarchy"
