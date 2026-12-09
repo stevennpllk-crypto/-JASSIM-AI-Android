@@ -19,6 +19,7 @@ import androidx.webkit.WebViewAssetLoader;
 
 /** Hosts the responsive JASSIM Supercomputer dashboard inside the Android APK.
  * Private-only contract: when the private server is unavailable, messages are not sent to an external provider.
+ * لن تُرسل رسائلك إلى أي مزوّد خارجي عند تعذّر الوصول إلى الخادم الخاص.
  */
 public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 4107;
