@@ -69,11 +69,46 @@ printf '%s' "$resumed" | grep -Fq "$ACTIVITY" || fail "MainActivity is not the r
 
 # Wait for the actual Supercomputer web dashboard to render inside the Android WebView.
 mkdir -p "$RUNNER_TEMP/jassim-screenshots"
+UI_XML="$RUNNER_TEMP/jassim-screenshots/jassim-ui.xml"
+
+# A cold Pixel 2 AVD can temporarily show a system-level Pixel Launcher ANR
+# dialog over the app. Recover only that launcher dialog; never dismiss JASSIM
+# errors or silently accept a failed dashboard render.
+recover_launcher_anr() {
+  adb -s "$SERIAL" shell uiautomator dump /sdcard/jassim-ui.xml >/dev/null 2>&1 || return 0
+  adb -s "$SERIAL" pull /sdcard/jassim-ui.xml "$UI_XML" >/dev/null 2>&1 || return 0
+  [[ -s "$UI_XML" ]] || return 0
+  if ! grep -Fq "Pixel Launcher isn't responding" "$UI_XML"; then
+    return 0
+  fi
+  local point
+  point="$(python - "$UI_XML" <<'PY'
+import sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+for node in root.iter("node"):
+    if node.get("text") == "Wait" and node.get("clickable") == "true":
+        try:
+            left, top, right, bottom = map(int, node.get("bounds", "").replace("][", ",").strip("[]").split(","))
+        except Exception:
+            continue
+        if right > left and bottom > top:
+            print((left + right) // 2, (top + bottom) // 2)
+            break
+PY
+)"
+  if [[ -n "$point" ]]; then
+    echo "Recovering transient Pixel Launcher ANR dialog by selecting Wait."
+    adb -s "$SERIAL" shell input tap $point || true
+    sleep 4
+  fi
+}
+
 dashboard_rendered=false
-for attempt in $(seq 1 30); do
+for attempt in $(seq 1 45); do
+  recover_launcher_anr
   adb -s "$SERIAL" shell uiautomator dump /sdcard/jassim-ui.xml >/dev/null 2>&1 || true
-  adb -s "$SERIAL" pull /sdcard/jassim-ui.xml "$RUNNER_TEMP/jassim-screenshots/jassim-ui.xml" >/dev/null 2>&1 || true
-  if [[ -s "$RUNNER_TEMP/jassim-screenshots/jassim-ui.xml" ]] && grep -Eqi 'SUPERCOMPUTER|أدوات سريعة|الدردشة الذكية' "$RUNNER_TEMP/jassim-screenshots/jassim-ui.xml"; then
+  adb -s "$SERIAL" pull /sdcard/jassim-ui.xml "$UI_XML" >/dev/null 2>&1 || true
+  if [[ -s "$UI_XML" ]] && grep -Eqi 'SUPERCOMPUTER|أدوات سريعة|الدردشة الذكية' "$UI_XML"; then
     dashboard_rendered=true
     break
   fi

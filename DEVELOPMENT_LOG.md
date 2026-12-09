@@ -98,3 +98,13 @@ Pull request: #59
 - [x] Removed an unused test-module import and corrected newline framing in the optional streaming fixture.
 - [ ] Await the CI result for this new end-to-end research-chat test and the full APK/emulator workflow.
 - [ ] The disposable inference server validates request routing and prompt composition; it is not a substitute for a real user chat against the private production Ollama model. The workflow's private readiness probe remains a separate check.
+
+
+## 2026-12-09 — Recoverable emulator launcher ANR
+
+- [x] Inspected CI run 48253179721: backend tests (103), live public research connectors, research-chat HTTP integration, private Ollama runtime/readiness, APK build/package verification/upload, and app process launch all passed.
+- [x] Identified the emulator smoke failure from its captured accessibility hierarchy: a system dialog stated "Pixel Launcher isn't responding" and obscured the JASSIM WebView. This was an emulator launcher ANR, not a JASSIM process crash.
+- [x] Updated the smoke test to detect only that specific Pixel Launcher dialog and choose its "Wait" action before retrying dashboard detection. JASSIM errors remain fatal.
+- [x] Increased the test AVD's guest memory and CPU allocation to reduce cold-start pressure.
+- [ ] Await CI rerun to verify dashboard rendering and the full interaction suite after this recovery change.
+- [ ] The Redmi A3x physical device remains untested; emulator evidence does not substitute for a device test.
