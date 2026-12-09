@@ -36,6 +36,9 @@ booted="$(adb -s "$SERIAL" shell getprop sys.boot_completed | tr -d '\r')"
 [[ "$booted" == "1" ]] || fail "Emulator has not completed boot (sys.boot_completed=$booted)"
 
 adb -s "$SERIAL" install -r "$APK" || fail "APK installation failed"
+# Pre-grant microphone permission only in this disposable CI emulator.
+# On real devices Android still presents its normal runtime permission dialog.
+adb -s "$SERIAL" shell pm grant "$PACKAGE" android.permission.RECORD_AUDIO || fail "Could not grant test microphone permission"
 adb -s "$SERIAL" shell am force-stop "$PACKAGE"
 adb -s "$SERIAL" logcat -c
 
@@ -277,8 +280,41 @@ adb -s "$SERIAL" shell input text "CI_smoke_test" || fail "Could not type smoke-
 sleep 1
 dump_ui || fail "Could not inspect chat composer after typing"
 grep -Fq "CI_smoke_test" "$UI_XML" || fail "Smoke-test prompt was not entered into the chat composer"
+# Dismiss the software keyboard so the send button is inside the visible viewport.
+adb -s "$SERIAL" shell input keyevent 4 || true
+sleep 1
+dump_ui || fail "Could not inspect the composer after dismissing the keyboard"
 tap_visible_text "إرسال الرسالة"
-assert_ui_text "CI_smoke_test"
+
+assert_message_submitted() {
+  python - "$UI_XML" <<'PY'
+import sys, xml.etree.ElementTree as ET
+root=ET.parse(sys.argv[1]).getroot()
+message_visible=False
+composer_still_contains_message=False
+for node in root.iter("node"):
+    if node.get("text") != "CI_smoke_test":
+        continue
+    if node.get("class") == "android.widget.EditText":
+        composer_still_contains_message=True
+    else:
+        message_visible=True
+if message_visible and not composer_still_contains_message:
+    print("Verified submitted message in the chat transcript, outside the composer.")
+    raise SystemExit(0)
+raise SystemExit(1)
+PY
+}
+message_submitted=false
+for attempt in $(seq 1 15); do
+  dump_ui || true
+  if assert_message_submitted; then
+    message_submitted=true
+    break
+  fi
+  sleep 1
+done
+[[ "$message_submitted" == "true" ]] || fail "Send action did not move CI_smoke_test from the composer into the chat transcript"
 
 # Capture visual evidence while the emulator-runner still owns a live ADB device.
 adb -s "$SERIAL" shell screencap -p /sdcard/jassim-screen.png || fail "Could not capture emulator screen"

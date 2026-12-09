@@ -153,6 +153,25 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('tap_visible_text "إضافة مرفق أو أداة"', smoke)
         self.assertNotIn('tap_visible_text "＋"', smoke)
 
+    def test_android_webview_microphone_permission_is_declared_and_origin_scoped(self):
+        manifest = (ROOT / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
+        activity = (ROOT / "app" / "src" / "main" / "java" / "com" / "jassim" / "ai" / "MainActivity.java").read_text(encoding="utf-8")
+        self.assertIn('android.permission.RECORD_AUDIO', manifest)
+        self.assertIn('android.hardware.microphone', manifest)
+        self.assertIn('onPermissionRequest(PermissionRequest request)', activity)
+        self.assertIn('PermissionRequest.RESOURCE_AUDIO_CAPTURE', activity)
+        self.assertIn('ASSET_HOST.equalsIgnoreCase(origin.getHost())', activity)
+        self.assertIn('requestPermissions(', activity)
+        self.assertIn('onRequestPermissionsResult(', activity)
+        self.assertIn('request.deny()', activity)
+
+    def test_emulator_smoke_verifies_message_was_submitted_not_left_in_composer(self):
+        smoke = (ROOT / ".github" / "scripts" / "emulator-smoke.sh").read_text(encoding="utf-8")
+        self.assertIn('input keyevent 4', smoke)
+        self.assertIn('assert_message_submitted()', smoke)
+        self.assertIn('node.get("class") == "android.widget.EditText"', smoke)
+        self.assertIn('Send action did not move CI_smoke_test', smoke)
+
 
 if __name__ == "__main__":
     unittest.main()
