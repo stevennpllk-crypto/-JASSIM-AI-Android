@@ -47,6 +47,9 @@ jobs:
       - name: Live public research connector integration test
         run: python backend/smoke_connectors.py
 
+      - name: Research chat end-to-end integration test
+        run: python backend/smoke_research_chat.py
+
       - name: Build private Ollama runtime image
         run: docker build --pull -t jassim-ai:ci .
 

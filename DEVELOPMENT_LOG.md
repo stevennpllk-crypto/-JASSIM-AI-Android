@@ -89,3 +89,11 @@ Pull request: #59
 - [x] The first CI run for specialist modes executed 101 backend tests; 100 passed and one legacy privacy contract failed because it expected the old one-argument Ollama call.
 - [x] Updated the privacy contract to assert the validated agent-mode argument while preserving the private-Ollama-only requirement.
 - [ ] Await rerun of the full backend, APK, and Android emulator workflow.
+
+
+## 2026-12-09 — Research chat end-to-end verification
+
+- [x] Confirmed the completed CI run tested the live public connector, private Ollama readiness, APK build, and real Android emulator interactions.
+- [x] Added a separate end-to-end integration smoke test that starts the authenticated JASSIM backend against a disposable Ollama-compatible test server, sends a research-mode chat request through the real HTTP API, and verifies that live Wikipedia/Crossref references and the validated research-mode prompt reach the inference request.
+- [ ] Await the CI result for this new end-to-end research-chat test and the full APK/emulator workflow.
+- [ ] The disposable inference server validates request routing and prompt composition; it is not a substitute for a real user chat against the private production Ollama model. The workflow's private readiness probe remains a separate check.
