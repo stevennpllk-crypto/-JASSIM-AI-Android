@@ -326,27 +326,42 @@ assert_ui_text "كيف يمكنني مساعدتك؟"
 # Submit a harmless ASCII test prompt. Resolve the textarea from the live
 # accessibility hierarchy instead of assuming a fixed screen coordinate: AVD
 # density, navigation insets, and WebView layout can move the composer.
+dismiss_account_dialog_if_present
+dismiss_account_dialog_if_present() {
+  dump_ui || fail "Could not inspect UI before checking account dialog"
+  if grep -Fq "إعداد اتصال الخادم" "$UI_XML"; then
+    echo "Account/server dialog is covering the dashboard; closing it before composer testing."
+    tap_visible_text "إغلاق"
+    for attempt in $(seq 1 10); do
+      dump_ui || true
+      if ! grep -Fq "إعداد اتصال الخادم" "$UI_XML"; then
+        record_test "account/server dialog closed before chat input"
+        return 0
+      fi
+      sleep 1
+    done
+    fail "Account/server dialog remained open and blocked chat composer"
+  fi
+}
 find_composer_point() {
+  # Only accept the actual chat textarea's accessible label/placeholder.
+  # Never fall back to an arbitrary EditText: that can type into login fields.
   python - "$UI_XML" <<'PY'
 import sys, xml.etree.ElementTree as ET
 root=ET.parse(sys.argv[1]).getroot()
-candidates=[]
 for node in root.iter("node"):
     if node.get("enabled") != "true" or node.get("focusable") != "true":
         continue
-    cls=node.get("class", "")
     hint=(node.get("text", "")+" "+node.get("content-desc", "")).strip()
-    if not (cls.endswith("EditText") or "اكتب رسالتك" in hint):
+    if "اكتب رسالتك" not in hint:
         continue
     try:
         left,top,right,bottom=map(int,node.get("bounds","").replace("][",",").strip("[]").split(","))
     except Exception:
         continue
     if right>left and bottom>top:
-        candidates.append(((right-left)*(bottom-top),(left+right)//2,(top+bottom)//2))
-if candidates:
-    _,x,y=max(candidates)
-    print(x,y)
+        print((left+right)//2,(top+bottom)//2)
+        break
 PY
 }
 dump_ui || fail "Could not inspect chat composer before typing"
