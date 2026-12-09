@@ -36,6 +36,12 @@ booted="$(adb -s "$SERIAL" shell getprop sys.boot_completed | tr -d '\r')"
 [[ "$booted" == "1" ]] || fail "Emulator has not completed boot (sys.boot_completed=$booted)"
 
 adb -s "$SERIAL" install -r "$APK" || fail "APK installation failed"
+# Grant Android runtime microphone permission before WebView requests audio capture.
+adb -s "$SERIAL" shell pm grant "$PACKAGE" android.permission.RECORD_AUDIO || fail "Could not grant Android RECORD_AUDIO permission"
+adb -s "$SERIAL" shell appops set "$PACKAGE" RECORD_AUDIO allow || fail "Could not allow microphone AppOp"
+permission_state="$(adb -s "$SERIAL" shell dumpsys package "$PACKAGE" | grep -F 'android.permission.RECORD_AUDIO' | head -n 1 || true)"
+printf 'Microphone permission state: %s\n' "$permission_state"
+printf '%s' "$permission_state" | grep -Fq 'granted=true' || fail "Android RECORD_AUDIO permission is not granted"
 adb -s "$SERIAL" shell am force-stop "$PACKAGE"
 adb -s "$SERIAL" logcat -c
 
@@ -277,8 +283,41 @@ adb -s "$SERIAL" shell input text "CI_smoke_test" || fail "Could not type smoke-
 sleep 1
 dump_ui || fail "Could not inspect chat composer after typing"
 grep -Fq "CI_smoke_test" "$UI_XML" || fail "Smoke-test prompt was not entered into the chat composer"
+# Hide the soft keyboard so the send button's real bounds are tappable.
+adb -s "$SERIAL" shell input keyevent 4 || true
+sleep 1
+dump_ui || fail "Could not inspect chat after dismissing the keyboard"
+grep -Fq "CI_smoke_test" "$UI_XML" || fail "Prompt disappeared before the send action"
 tap_visible_text "إرسال الرسالة"
-assert_ui_text "CI_smoke_test"
+# A real submit clears the composer and creates a separate user-message node.
+assert_sent_message() {
+  for attempt in $(seq 1 15); do
+    dump_ui || true
+    if [[ -s "$UI_XML" ]] && python - "$UI_XML" <<'PY'
+import sys, xml.etree.ElementTree as ET
+root=ET.parse(sys.argv[1]).getroot()
+message=False
+composer_has_text=False
+for node in root.iter("node"):
+    value=node.get("text","")
+    if "CI_smoke_test" in value:
+        if node.get("class","").endswith("EditText"):
+            composer_has_text=True
+        else:
+            message=True
+if message and not composer_has_text:
+    raise SystemExit(0)
+raise SystemExit(1)
+PY
+    then
+      echo "Verified submitted user message outside the composer: CI_smoke_test"
+      return 0
+    fi
+    sleep 1
+  done
+  fail "Send action did not move CI_smoke_test from the composer into the conversation transcript"
+}
+assert_sent_message
 
 # Capture visual evidence while the emulator-runner still owns a live ADB device.
 adb -s "$SERIAL" shell screencap -p /sdcard/jassim-screen.png || fail "Could not capture emulator screen"
