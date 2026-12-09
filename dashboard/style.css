@@ -524,3 +524,34 @@ body{padding:0!important;overflow:hidden!important;background:radial-gradient(el
  .workspace-menu{top:96px!important;right:10px!important;width:calc(100vw - 20px)}
  .chat-history-drawer{top:96px!important;right:10px!important;width:calc(100vw - 20px)}
 }
+
+/* Mobile scale tuned to the approved portrait reference */
+@media(max-width:720px){
+ .topbar.jassim-chat-topbar{flex-basis:54px;height:54px;min-height:54px;padding:5px 10px!important;grid-template-columns:40px 1fr 40px;gap:8px}
+ .jassim-chat-topbar .icon-btn{width:40px;height:40px;border-radius:11px}
+ .jassim-chat-topbar svg{width:23px;height:23px}
+ .jassim-wordmark strong{font-size:23px}
+ #chat.view.active{height:calc(100dvh - 54px)}
+ #chat .jassim-composer{min-height:62px;width:calc(100% - 18px);margin-bottom:max(10px,env(safe-area-inset-bottom))!important;padding:5px!important;border-radius:34px!important;gap:4px}
+ #chat .composer-plus-wrap{flex-basis:39px;padding-left:3px}
+ #chat .composer-plus-btn{width:31px;height:31px;flex-basis:31px;font-size:25px;border-width:1.5px}
+ #chat .composer textarea{font-size:14px;min-height:42px;padding:7px 5px}
+ #chat .voice-btn{flex-basis:34px;width:34px;height:42px}
+ #chat .voice-btn:before{width:11px;height:19px;border-width:2px}
+ #chat .voice-btn:after{width:18px;height:10px;border-width:2px;transform:translateY(8px)}
+ #chat .send-btn{flex-basis:49px;width:49px;min-width:49px;height:49px}
+ #chat .send-btn svg{width:25px;height:25px}
+ .jassim-orbit-art{width:165px;height:140px;min-height:140px}
+ .jassim-orb{width:86px;height:86px}
+ .jassim-orb:before,.jassim-orb:after{width:115px;height:38px;left:-15px;border-width:8px}
+ .jassim-orb:before{top:13px}
+ .jassim-orb:after{top:35px;border-width:5px}
+ .jassim-orbit{width:145px;height:54px;border-width:1px}
+ .jassim-orbit-b{width:155px;height:58px}
+ .jassim-node{width:5px;height:5px}
+ .jassim-node-a{top:27px;right:20px}.jassim-node-b{bottom:20px;left:15px}.jassim-node-c{top:42px;left:17px}
+ #chat .jassim-welcome>b{font-size:22px;margin-top:10px}
+ #chat .jassim-welcome>p{font-size:15px;margin-top:5px}
+ .workspace-menu{top:62px!important;right:8px!important;width:calc(100vw - 16px)}
+ .chat-history-drawer{top:62px!important;right:8px!important;width:calc(100vw - 16px)}
+}
