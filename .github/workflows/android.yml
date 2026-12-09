@@ -5,8 +5,10 @@ on:
   # duplicate push run that used to cancel the emulator job for the same commit.
   push:
     branches: [ "main" ]
+  # Validate pull requests regardless of their target branch. The active
+  # Supercomputer PR targets a feature integration branch, not main.
   pull_request:
-    branches: [ "main" ]
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 permissions:
