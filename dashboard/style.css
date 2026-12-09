@@ -445,3 +445,82 @@ body{background:radial-gradient(ellipse at 50% 0%,#092d67 0,#030b1c 48%,#01040d 
 .chat-history-empty,.chat-history-drawer>small{color:#a7bad4;font-size:11px;line-height:1.8}
 .chat-history-toggle[aria-expanded="true"]{border-color:#39baff;background:#0a3b73}
 @media(max-width:640px){.chat-history-drawer{top:68px;right:10px;width:calc(100vw - 20px);max-height:75vh}}
+
+
+/* Approved JASSIM reference: full-screen conversation */
+:root{--jassim-blue:#087dff}
+html,body{min-height:100%;background:#070a10!important}
+body{padding:0!important;overflow:hidden!important;background:radial-gradient(ellipse at 50% 43%,#07152b 0,#070a10 58%,#05070c 100%)!important}
+.sidebar,footer,.ambient{display:none!important}
+.main{margin:0!important;padding:0!important;width:100%!important;max-width:none!important;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.topbar.jassim-chat-topbar{position:relative;z-index:30;flex:0 0 106px;height:106px;min-height:82px;margin:0!important;padding:10px 20px!important;display:grid!important;grid-template-columns:82px 1fr 82px;align-items:center;gap:12px;border-bottom:1px solid #087dff;background:rgba(7,10,16,.96)}
+.jassim-chat-topbar .icon-btn{width:80px;height:80px;border:1px solid #17283f;border-radius:20px;background:#080d17;color:#f5f8ff;display:grid;place-items:center}
+.jassim-chat-topbar .jassim-new-chat{border-color:#0757a7}
+.jassim-chat-topbar svg{width:39px;height:39px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.jassim-wordmark{display:flex;justify-content:center;align-items:center}
+.jassim-wordmark strong{font:800 clamp(25px,4.2vw,42px) Inter,sans-serif;letter-spacing:.5px;color:#f6f8ff}
+.jassim-wordmark strong span{color:#078cff}
+.workspace-menu{position:fixed!important;z-index:90;top:116px!important;right:18px!important;left:auto!important;width:min(360px,calc(100vw - 36px));max-height:75dvh;overflow:auto;padding:16px;border:1px solid #174d8e;border-radius:18px;background:#091425;box-shadow:0 18px 60px #000c}
+.workspace-menu[hidden]{display:none!important}
+.workspace-menu-head{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;color:#f3f7ff}
+.workspace-menu-head small{color:#90a5c2;font-size:11px}
+.workspace-menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.workspace-menu-grid button{min-height:64px;border:1px solid #1b3558;border-radius:12px;background:#0c1b31;color:#7fc7ff;text-align:right;padding:10px;display:flex;align-items:center;gap:9px}
+.workspace-menu-grid button span{color:#e7f1ff;font-size:12px}
+.chat-history-drawer{top:116px!important;right:18px!important;z-index:95}
+#chat.view.active{display:flex!important;flex:1;min-height:0!important;height:calc(100dvh - 106px);overflow:hidden}
+#chat .chat-layout{display:flex!important;flex:1;min-height:0;width:100%;max-width:none;margin:0!important}
+#chat .chat-panel{display:flex!important;flex:1;min-height:0!important;height:100%!important;max-height:none!important;position:relative;overflow:hidden!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;padding:0!important}
+#chat .jassim-hidden-heading{display:none!important}
+#chat .chat-messages{display:flex;flex-direction:column;flex:1;min-height:0!important;height:auto!important;max-height:none!important;width:100%;max-width:900px;margin:0 auto;padding:24px 22px 20px!important;overflow-y:auto;background:transparent!important}
+#chat .jassim-welcome{display:flex;flex-direction:column;align-items:center;justify-content:center;margin:auto!important;padding:12px!important;max-width:680px}
+#chat .jassim-welcome>b{font-size:clamp(25px,4.2vw,42px);font-weight:500;color:#f5f7fc;margin-top:20px}
+#chat .jassim-welcome>p{font-size:clamp(16px,2.5vw,25px);color:#91a2bd;margin-top:8px}
+.jassim-orbit-art{position:relative;width:min(330px,65vw);height:min(270px,48vw);min-height:190px;display:grid;place-items:center;filter:drop-shadow(0 0 22px #006dff55)}
+.jassim-orb{position:relative;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle at 32% 25%,#9af5ff 0,#168bff 19%,#064cae 45%,#061d52 72%,#020b20 100%);box-shadow:inset -22px -18px 32px #01071e, inset 9px 8px 18px #61eaffaa,0 0 28px #007bffbb,0 0 70px #006bff66;overflow:hidden}
+.jassim-orb:before,.jassim-orb:after{content:"";position:absolute;width:225px;height:74px;left:-28px;border:15px solid #12bfff;border-left-color:#0755e8;border-bottom-color:#006bff;border-radius:50%;transform:rotate(48deg);filter:drop-shadow(0 0 9px #08baff)}
+.jassim-orb:before{top:26px}
+.jassim-orb:after{top:69px;transform:rotate(-42deg);border-width:10px;border-color:#168cff transparent #13dfff #087cff}
+.jassim-orbit{position:absolute;width:280px;height:105px;border:2px solid #087dff;border-radius:50%;transform:rotate(-19deg);opacity:.9}
+.jassim-orbit-b{width:300px;height:115px;transform:rotate(24deg);border-color:#0064df}
+.jassim-node{position:absolute;width:10px;height:10px;border-radius:50%;background:#10cfff;box-shadow:0 0 15px #08aaff}
+.jassim-node-a{top:54px;right:42px}.jassim-node-b{bottom:40px;left:30px}.jassim-node-c{top:83px;left:35px}
+#chat .jassim-composer{position:relative;z-index:20;flex:0 0 auto;display:flex;align-items:center;gap:10px;width:calc(100% - 40px);max-width:1040px;min-height:104px;margin:0 auto max(22px,env(safe-area-inset-bottom))!important;padding:10px 12px!important;border:1.5px solid #087dff!important;border-radius:58px!important;background:linear-gradient(110deg,#111e32,#0b1424)!important;box-shadow:0 0 20px #006bff18!important;direction:rtl}
+#chat .composer-plus-wrap{order:1;flex:0 0 72px;display:grid;place-items:center;border-left:1px solid #53647b;padding-left:8px}
+#chat .composer-plus-btn{width:54px;height:54px;flex:0 0 54px;border:2px solid #eaf4ff;border-radius:50%;font-size:38px;font-weight:300;color:#f5f8ff;line-height:1}
+#chat .composer textarea{order:2;min-width:0;min-height:58px;max-height:150px;resize:none;background:transparent;color:#f5f8ff;font-size:clamp(15px,2.4vw,22px);padding:13px 15px;text-align:right}
+#chat .composer textarea::placeholder{color:#91a2bd}
+#chat .voice-btn{order:3;flex:0 0 62px;width:62px;height:62px;border-right:1px solid #53647b;border-radius:0;color:#f4f8ff;font-size:0}
+#chat .voice-btn:before{content:"";width:18px;height:31px;border:3px solid currentColor;border-radius:12px;display:block;position:relative}
+#chat .voice-btn:after{content:"";position:absolute;width:28px;height:17px;border:3px solid currentColor;border-top:0;border-radius:0 0 18px 18px;transform:translateY(12px)}
+#chat .send-btn{order:4;display:grid;place-items:center;flex:0 0 100px;width:100px;min-width:100px;height:100px;min-height:0;margin-left:0;border-radius:50%;background:linear-gradient(145deg,#087dff,#0062e7)!important;box-shadow:0 0 24px #087dff55!important}
+#chat .send-btn svg{width:42px;height:42px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#chat .send-btn.stop-active{flex-basis:70px;width:70px;min-width:70px;height:70px;border-radius:50%}
+#chat .composer-plus-menu{bottom:70px;right:0;background:#0d1c31;border-color:#1c5794}
+#chat .composer-plus-menu button{color:#f4f8ff}
+#chat .bubble{max-width:min(82%,720px);font-size:15px;line-height:1.9}
+#chat .bubble.user{background:#0b5dc9;border:1px solid #168cff}
+#chat .bubble.ai{background:transparent;color:#f3f7ff}
+#chat .chat-info{display:none!important}
+@media(max-width:720px){
+ .topbar.jassim-chat-topbar{flex-basis:106px;height:106px;padding:10px 18px!important;grid-template-columns:64px 1fr 64px}
+ .jassim-chat-topbar .icon-btn{width:64px;height:64px;border-radius:17px}
+ .jassim-chat-topbar svg{width:32px;height:32px}
+ #chat.view.active{height:calc(100dvh - 106px)}
+ #chat .chat-messages{padding:12px 12px 16px!important}
+ .jassim-orbit-art{width:280px;height:235px;min-height:180px}
+ .jassim-orb{width:150px;height:150px}
+ .jassim-orbit{width:245px;height:90px}
+ .jassim-orbit-b{width:260px;height:100px}
+ #chat .jassim-composer{width:calc(100% - 28px);min-height:82px;margin-bottom:max(12px,env(safe-area-inset-bottom))!important;padding:7px!important;gap:5px}
+ #chat .composer-plus-wrap{flex-basis:49px;padding-left:4px}
+ #chat .composer-plus-btn{width:42px;height:42px;flex-basis:42px;font-size:30px}
+ #chat .composer textarea{font-size:15px;min-height:48px;padding:8px 7px}
+ #chat .voice-btn{flex-basis:46px;width:46px;height:50px}
+ #chat .voice-btn:before{width:14px;height:25px;border-width:2px}
+ #chat .voice-btn:after{width:23px;height:14px;border-width:2px;transform:translateY(10px)}
+ #chat .send-btn{flex-basis:62px;width:62px;min-width:62px;height:62px}
+ #chat .send-btn svg{width:29px;height:29px}
+ .workspace-menu{top:96px!important;right:10px!important;width:calc(100vw - 20px)}
+ .chat-history-drawer{top:96px!important;right:10px!important;width:calc(100vw - 20px)}
+}

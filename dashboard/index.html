@@ -27,18 +27,28 @@
     <div class="side-bottom"><span class="live-dot"></span><span id="sideStatus">بانتظار ربط الخادم</span><small>JASSIM AI · Private server</small></div>
   </aside>
   <main class="main">
-    <header class="topbar"><span id="pageTitle" class="sr-only" aria-live="polite">الدردشة الذكية</span><button class="icon-btn workspace-menu-toggle" id="workspaceMenuToggle" type="button" aria-label="فتح قائمة الأدوات" aria-expanded="false" aria-controls="workspaceMenu" title="القائمة">☰</button><button class="icon-btn chat-history-toggle" id="chatHistoryBtn" type="button" aria-label="فتح سجل المحادثات" aria-expanded="false" aria-controls="chatHistoryDrawer" title="سجل المحادثات">◷</button><div class="top-brand"><div class="brain-mark">♧</div><div><strong>JASSIM AI</strong><b>SUPERCOMPUTER</b></div><span class="top-divider"></span><div class="top-arabic"><strong>الحاسوب الخارق الشامل</strong><small>ذكاء ... معرفة ... إبداع بلا حدود</small></div></div><div class="top-actions"><span class="pill"><span class="live-dot"></span><span id="connectionLabel">الخادم غير متصل</span></span><button class="icon-btn" id="rocketBtn" title="بدء مهمة جديدة">🚀</button><button class="icon-btn" id="notificationsBtn" title="الإشعارات">♧</button><button class="profile-btn" id="settingsBtn" title="الحساب والإعدادات"><img class="profile-avatar" src="https://avatars.githubusercontent.com/u/266295582?v=4" alt="صورة حساب steve" referrerpolicy="no-referrer"><span>steve⌄</span></button></div></header>
+    <header class="topbar jassim-chat-topbar">
+      <button class="icon-btn jassim-new-chat" id="rocketBtn" type="button" aria-label="محادثة جديدة" title="محادثة جديدة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l11-11a2.1 2.1 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg></button>
+      <div class="top-brand jassim-wordmark"><strong>JASSIM <span>AI</span></strong></div>
+      <button class="icon-btn workspace-menu-toggle jassim-menu-toggle" id="workspaceMenuToggle" type="button" aria-label="فتح القائمة" aria-expanded="false" aria-controls="workspaceMenu" title="القائمة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+      <span id="pageTitle" class="sr-only" aria-live="polite">الدردشة الذكية</span>
+      <span id="connectionLabel" hidden>الخادم غير متصل</span><span id="sideStatus" hidden></span><span id="chatConnection" hidden></span>
+      <button id="chatHistoryBtn" hidden type="button" aria-expanded="false" aria-controls="chatHistoryDrawer">سجل المحادثات</button>
+      <button id="notificationsBtn" hidden type="button">الإشعارات</button><button id="settingsBtn" hidden type="button">الإعدادات</button>
+    </header>
     <nav class="workspace-menu" id="workspaceMenu" aria-label="أدوات ومساحات JASSIM" hidden>
-      <div class="workspace-menu-head"><strong>مساحات العمل والأدوات</strong><small>افتح أي مساحة من JASSIM AI</small></div>
+      <div class="workspace-menu-head"><strong>مساحات JASSIM AI</strong><small>اختر الأداة أو مساحة العمل</small></div>
       <div class="workspace-menu-grid">
-        <button type="button" data-view="chat">◉<span>الدردشة الذكية</span></button>
-        <button type="button" data-view="memory">▤<span>الذاكرة والمعرفة</span></button>
+        <button type="button" data-view="chat">◉<span>الدردشة</span></button>
+        <button type="button" data-view="memory">▤<span>قاعدة المعرفة والملفات</span></button>
         <button type="button" data-view="images">▧<span>استوديو الصور</span></button>
         <button type="button" data-view="agents">♙<span>الوكلاء الذكيون</span></button>
         <button type="button" data-view="connectors">◎<span>الموصلات العالمية</span></button>
         <button type="button" data-view="systems">⚙<span>إدارة النظام</span></button>
         <button type="button" data-view="favorites">☆<span>المفضلة</span></button>
         <button type="button" data-view="overview">◈<span>نظرة عامة</span></button>
+        <button type="button" id="chatHistoryMenuBtn">◷<span>سجل المحادثات</span></button>
+        <button type="button" id="settingsMenuBtn">⚙<span>الحساب والإعدادات</span></button>
       </div>
     </nav>
     <aside class="chat-history-drawer" id="chatHistoryDrawer" aria-label="سجل المحادثات" hidden>
@@ -54,25 +64,34 @@
       <div class="stats"><article class="stat"><span class="stat-icon purple">◈</span><span class="stat-name">حالة API</span><strong id="apiStat">غير متصل</strong><small id="apiDetail">لم يتم إعداد الرابط</small></article><article class="stat"><span class="stat-icon blue">✳</span><span class="stat-name">محرك الذكاء</span><strong id="engineStat">غير معروف</strong><small id="engineDetail">بانتظار الخادم</small></article><article class="stat"><span class="stat-icon green">▤</span><span class="stat-name">التخزين</span><strong id="storageStat">—</strong><small>حالة قاعدة البيانات</small></article><article class="stat"><span class="stat-icon orange">⌁</span><span class="stat-name">آخر فحص</span><strong id="checkedStat">—</strong><small>توقيت محلي</small></article></div>
       <div class="bottom-grid"><article class="panel"><div class="panel-head"><div><h3>ابدأ من هنا</h3><p>خطوات إعداد المنصة</p></div><span class="panel-symbol">✦</span></div><div class="steps"><div><b>01</b><span><strong>اربط خادم API</strong><small>أدخل عنوان الخادم الذي تملكه.</small></span><span class="step-state" id="step1">●</span></div><div><b>02</b><span><strong>تحقق من محرك الذكاء</strong><small>تأكد أن نموذج اللغة يعمل فعلياً.</small></span><span class="step-state">○</span></div><div><b>03</b><span><strong>اربط تطبيق Android</strong><small>استخدم نفس عنوان API في التطبيق.</small></span><span class="step-state">○</span></div></div></article><article class="panel notice"><div class="panel-head"><div><h3>ملاحظة تشغيل</h3><p>شفافية حالة النظام</p></div><span class="panel-symbol">ⓘ</span></div><p>هذه الواجهة لا تدّعي أن الخادم أو النموذج يعملان قبل التحقق منهما. حالة المحرك تُقرأ من ردود API، أما موارد CPU وRAM فتحتاج نقطة مراقبة مخصصة.</p><div class="notice-foot">خصوصيتك أولاً · لا تضع مفاتيح سرية في رابط عام.</div></article></div>
     </section>
-    <section class="view active" id="chat"><div class="chat-layout"><div class="panel chat-panel"><div class="chat-heading"><div class="chat-identity"><div class="chat-avatar">∞</div><div><h3>JASSIM AI</h3><p><span class="live-dot"></span> مساعدك الذكي الخاص</p></div></div><button class="text-btn" id="clearChat">＋ محادثة جديدة</button></div><section class="chat-hero" aria-label="واجهة JASSIM AI الرئيسية">
-  <div class="hero-grid-glow"></div><div class="hero-planet planet-earth"></div><div class="hero-planet planet-ai"></div>
-  <div class="chat-hero-copy"><span class="hero-kicker">PRIVATE AI · ONE UNIFIED WORKSPACE</span><h2>JASSIM AI <em>SUPERCOMPUTER</em></h2><p>الحاسوب الخارق بين يديك</p><small>المعرفة · البرمجة · التحليل · الوكلاء</small></div>
-  <div class="hero-core" aria-hidden="true"><span>∞</span></div>
-</section><div class="chat-messages" id="messages"><div class="welcome"><div class="welcome-avatar"><span>∞</span><i></i></div><span class="welcome-kicker">مرحباً بك في JASSIM AI</span><b>كيف يمكنني مساعدتك اليوم؟</b><p>اسألني، اطلب شرحاً، أو ابدأ بفكرة جديدة.</p><div class="suggestion-chips"><button type="button" data-prompt="اشرح لي فكرة معقدة بطريقة مبسطة ومنظمة.">✦ اشرح لي فكرة</button><button type="button" data-prompt="ساعدني في تصميم وكتابة كود لمشروعي، وابدأ بتحديد المتطلبات.">⌁ ساعدني في البرمجة</button><button type="button" data-prompt="لخّص هذا الموضوع إلى نقاط أساسية مع أمثلة.">◈ لخّص موضوعاً</button><button type="button" data-prompt="ضع خطة بحث موثوقة عن موضوع أختاره مع مصادره.">⌕ بحث ومعرفة</button></div></div></div><form id="chatForm" class="composer">
-  <input id="chatAttachment" type="file" accept=".txt,.md,.markdown,.csv,.json,text/plain,text/markdown,text/csv,application/json" hidden>
-  <div class="composer-plus-wrap">
-    <button type="button" class="composer-plus-btn" id="plusMenuBtn" aria-label="إضافة مرفق أو أداة" aria-expanded="false" aria-controls="composerPlusMenu" title="إضافة">＋</button>
-    <div class="composer-plus-menu" id="composerPlusMenu" hidden>
-      <button type="button" id="attachFileBtn">📎 <span>إرفاق ملف نصي</span></button>
-      <button type="button" id="openImageStudio">▧ <span>فتح استوديو الصور</span></button>
-      <button type="button" id="savePromptBtn">☆ <span>حفظ الطلب في المفضلة</span></button>
-      <small>المرفقات النصية: TXT وMD وCSV وJSON</small>
-    </div>
-  </div>
-  <textarea id="chatInput" rows="1" placeholder="اسأل JASSIM أي شيء..." maxlength="8000" aria-label="اكتب رسالتك"></textarea>
-  <button type="button" class="voice-btn" id="voiceInputBtn" aria-label="الكتابة بالصوت" title="الكتابة بالصوت">🎙</button>
-  <button class="send-btn" type="submit" aria-label="إرسال الرسالة" title="إرسال">↑</button>
-</form></div><aside class="panel chat-info"><h3>معلومات الجلسة</h3><p>المحادثة الحالية</p><code id="conversationId">default</code><hr><p>حالة الاتصال</p><strong id="chatConnection">غير متصل</strong><p class="hint">يتم حفظ السجل على الخادم إذا كانت واجهة API تدعم ذلك.</p></aside></div></section>
+    <section class="view active jassim-full-chat" id="chat">
+      <div class="chat-layout"><div class="panel chat-panel">
+        <div class="chat-heading jassim-hidden-heading"><button class="text-btn" id="clearChat" type="button">محادثة جديدة</button></div>
+        <div class="chat-messages" id="messages">
+          <div class="welcome jassim-welcome">
+            <div class="jassim-orbit-art" aria-hidden="true"><div class="jassim-orbit jassim-orbit-a"></div><div class="jassim-orbit jassim-orbit-b"></div><div class="jassim-orb"><span></span></div><i class="jassim-node jassim-node-a"></i><i class="jassim-node jassim-node-b"></i><i class="jassim-node jassim-node-c"></i></div>
+            <b>كيف يمكنني مساعدتك؟</b>
+            <p>اكتب سؤالك وابدأ المحادثة</p>
+          </div>
+        </div>
+        <form id="chatForm" class="composer jassim-composer">
+          <input id="chatAttachment" type="file" accept=".txt,.md,.markdown,.csv,.json,text/plain,text/markdown,text/csv,application/json" hidden>
+          <div class="composer-plus-wrap">
+            <button type="button" class="composer-plus-btn" id="plusMenuBtn" aria-label="إضافة مرفق أو أداة" aria-expanded="false" aria-controls="composerPlusMenu" title="إضافة">＋</button>
+            <div class="composer-plus-menu" id="composerPlusMenu" hidden>
+              <button type="button" id="attachFileBtn">📎 <span>إرفاق ملف</span></button>
+              <button type="button" id="openImageStudio">▧ <span>استوديو الصور</span></button>
+              <button type="button" id="savePromptBtn">☆ <span>حفظ الطلب في المفضلة</span></button>
+              <small>TXT وMD وCSV وJSON</small>
+            </div>
+          </div>
+          <textarea id="chatInput" rows="1" placeholder="اكتب رسالتك..." maxlength="8000" aria-label="اكتب رسالتك"></textarea>
+          <button type="button" class="voice-btn" id="voiceInputBtn" aria-label="الكتابة بالصوت" title="الكتابة بالصوت">♩</button>
+          <button class="send-btn" type="submit" aria-label="إرسال الرسالة" title="إرسال"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 21 3l-6.5 18-3.2-7.3L3 11.5Z"/><path d="m11.3 13.7 4.2-4.2"/></svg></button>
+        </form>
+        <aside class="panel chat-info" hidden><code id="conversationId">default</code><strong id="chatConnectionLegacy">غير متصل</strong></aside>
+      </div></div>
+    </section>
     <section class="view" id="images">
       <div class="panel image-studio">
         <div class="panel-head"><div><h3>استوديو الصور الذكي</h3><p>مساحة مخصصة لتوليد الصور محلياً على خادم JASSIM الخاص عند إضافة نموذج صور.</p></div><span class="panel-symbol">✧</span></div>
@@ -178,4 +197,5 @@
   <dialog id="settingsDialog"><form method="dialog" id="settingsForm"><div class="dialog-head"><div><span class="tag">SERVER CONNECTION</span><h2>إعداد اتصال الخادم</h2></div><button class="icon-btn" value="cancel">×</button></div><label for="endpoint">الخادم الخاص</label><input id="endpoint" type="url" readonly aria-readonly="true" placeholder="جارٍ اكتشاف الخادم تلقائياً"><small>يكتشف JASSIM عنوان خادمه الخاص تلقائياً. لا حاجة لإدخال رابط أو مفتاح API.</small><label for="accountEmail">البريد الإلكتروني</label><input id="accountEmail" type="email" placeholder="name@example.com" autocomplete="email"><label for="accountPassword">كلمة المرور</label><input id="accountPassword" type="password" placeholder="10 أحرف على الأقل" autocomplete="current-password"><small id="accountStatus">سجّل الدخول أو أنشئ حساباً. لا تحتاج إلى رمز الخادم.</small><div class="dialog-actions"><button class="secondary" type="button" id="loginAccount">دخول</button><button class="secondary" type="button" id="registerAccount">إنشاء حساب</button><button class="secondary" type="button" id="logoutAccount">خروج</button><button class="secondary" value="cancel">إغلاق</button></div></form></dialog>
   <nav class="bottom-nav" aria-label="التنقل السفلي"><button data-view="chat" class="active">⌂<small>الرئيسية</small></button><button data-view="favorites">★<small>المفضلة</small></button><button data-view="memory" data-focus="historyOutput">◷<small>السجل</small></button><button data-view="agents">▦<small>التطبيقات</small></button><button data-view="systems">☁<small>السحابة</small></button><button data-view="systems" data-focus="securityPanel">⬡<small>الأمان</small></button><button id="bottomSettings">⚙<small>الإعدادات</small></button></nav>\n  <div class="toast" id="toast" role="status"></div>
   <script src="./app.js"></script>
+<script>document.getElementById("chatHistoryMenuBtn")?.addEventListener("click",()=>document.getElementById("chatHistoryBtn")?.click());document.getElementById("settingsMenuBtn")?.addEventListener("click",()=>document.getElementById("settingsBtn")?.click());</script>
 </body></html>
