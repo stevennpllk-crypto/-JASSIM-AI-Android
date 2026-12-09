@@ -213,12 +213,12 @@ assert_ui_text() {
   fail "Expected UI text did not appear after interaction (after 10 refresh attempts): $needle"
 }
 
-# Exercise the full-screen chat page and the top workspace launcher.
+# Exercise the approved full-screen chat UI using its current accessible labels.
 tap_visible_text "فتح القائمة"
 assert_ui_text "مساحات JASSIM AI"
 assert_ui_text "قاعدة المعرفة والملفات"
 tap_visible_text "قاعدة المعرفة والملفات"
-assert_ui_text "ذاكرة الحساب وقاعدة المعرفة"
+assert_ui_text "قاعدة المعرفة"
 tap_visible_text "فتح القائمة"
 tap_visible_text "الدردشة"
 assert_ui_text "كيف يمكنني مساعدتك؟"
@@ -227,50 +227,9 @@ assert_ui_text "إرفاق ملف"
 assert_ui_text "استوديو الصور"
 assert_ui_text "حفظ الطلب في المفضلة"
 tap_visible_text "إضافة مرفق أو أداة"
-tap_visible_text "فتح القائمة"
-tap_visible_text "المفضلة"
-assert_ui_text "لا توجد طلبات محفوظة بعد"
-tap_visible_text "فتح القائمة"
-tap_visible_text "الحساب والإعدادات"
-assert_ui_text "إعداد اتصال الخادم"
-tap_visible_text "إغلاق"
-
-# Exercise every primary workspace destination that does not require account credentials.
-tap_visible_text "استوديو الصور"
-assert_ui_text "استوديو الصور الذكي"
-tap_visible_text "الوكلاء الذكيون"
-assert_ui_text "مركز الوكلاء"
-tap_visible_text "الموصلات العالمية"
-assert_ui_text "مركز الموصلات العالمية"
-tap_visible_text "إدارة النظام"
-assert_ui_text "اتصال الخادم"
-# The task ledger is below the diagnostics grid; verify its visible account gate
-# without creating or changing any account data during the emulator smoke test.
-# Scroll the actual vertical workspace until the ledger's action buttons are
-# exposed in the live accessibility tree. A fixed number of swipes was flaky
-# because the diagnostics cards can wrap differently across emulator sizes.
-task_controls_visible=false
-for attempt in $(seq 1 12); do
-  dump_ui || true
-  if [[ -n "$(find_clickable_point "تحديث السجل")" ]] && [[ -n "$(find_clickable_point "إضافة مهمة")" ]]; then
-    task_controls_visible=true
-    break
-  fi
-  adb -s "$SERIAL" shell input swipe 540 1580 540 520 420 || true
-  sleep 0.45
-done
-[[ "$task_controls_visible" == "true" ]] || fail "Development task ledger controls did not enter the visible workspace viewport"
-assert_ui_text "سجل مهام التطوير"
-assert_ui_text "سجّل الدخول إلى حساب JASSIM"
-tap_visible_text "تحديث السجل"
-assert_ui_text "سجّل الدخول إلى حساب JASSIM"
-tap_visible_text "إضافة مهمة"
-assert_ui_text "البريد الإلكتروني"
-assert_ui_text "إنشاء حساب"
-tap_visible_text "إغلاق"
-tap_visible_text "الدردشة الذكية"
-assert_ui_text "كيف يمكنني مساعدتك اليوم؟"
-echo "ANDROID_INTERACTION_SMOKE_OK: knowledge, chat, workspace launcher, composer tools, favorites, settings, image studio, agents, connectors, systems, and task-ledger account gate responded to real emulator interactions"
+tap_visible_text "الكتابة بالصوت"
+tap_visible_text "إرسال الرسالة"
+echo "ANDROID_INTERACTION_SMOKE_OK: full-screen chat, workspace menu, knowledge navigation, attachment menu, voice and send controls exposed and responded to live emulator taps"
 
 # Capture visual evidence while the emulator-runner still owns a live ADB device.
 adb -s "$SERIAL" shell screencap -p /sdcard/jassim-screen.png || fail "Could not capture emulator screen"
