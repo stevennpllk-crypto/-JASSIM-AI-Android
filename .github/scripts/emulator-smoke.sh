@@ -262,7 +262,7 @@ for node in root.iter("node"):
     except Exception:
         continue
     if right>left and bottom>top:
-        candidates.append((right-left)*(bottom-top,(left+right)//2,(top+bottom)//2))
+        candidates.append(((right-left)*(bottom-top),(left+right)//2,(top+bottom)//2))
 if candidates:
     _,x,y=max(candidates)
     print(x,y)
