@@ -242,11 +242,41 @@ assert_ui_text "كيف يمكنني مساعدتك؟"
 tap_visible_text "الكتابة بالصوت"
 assert_ui_text "كيف يمكنني مساعدتك؟"
 
-# Submit a harmless ASCII test prompt. With no configured endpoint the UI must
-# show its explicit private-server setup response rather than call an external AI.
-adb -s "$SERIAL" shell input tap 520 1790 || fail "Could not focus chat composer"
-adb -s "$SERIAL" shell input text "CI_smoke_test"
+# Submit a harmless ASCII test prompt. Resolve the textarea from the live
+# accessibility hierarchy instead of assuming a fixed screen coordinate: AVD
+# density, navigation insets, and WebView layout can move the composer.
+find_composer_point() {
+  python - "$UI_XML" <<'PY'
+import sys, xml.etree.ElementTree as ET
+root=ET.parse(sys.argv[1]).getroot()
+candidates=[]
+for node in root.iter("node"):
+    if node.get("enabled") != "true" or node.get("focusable") != "true":
+        continue
+    cls=node.get("class", "")
+    hint=(node.get("text", "")+" "+node.get("content-desc", "")).strip()
+    if not (cls.endswith("EditText") or "اكتب رسالتك" in hint):
+        continue
+    try:
+        left,top,right,bottom=map(int,node.get("bounds","").replace("][",",").strip("[]").split(","))
+    except Exception:
+        continue
+    if right>left and bottom>top:
+        candidates.append((right-left)*(bottom-top,(left+right)//2,(top+bottom)//2))
+if candidates:
+    _,x,y=max(candidates)
+    print(x,y)
+PY
+}
+dump_ui || fail "Could not inspect chat composer before typing"
+composer_point="$(find_composer_point)"
+[[ -n "$composer_point" ]] || fail "Chat composer input was not exposed in the Android accessibility hierarchy"
+echo "Chat composer center: $composer_point"
+adb -s "$SERIAL" shell input tap $composer_point || fail "Could not focus chat composer"
+adb -s "$SERIAL" shell input text "CI_smoke_test" || fail "Could not type smoke-test prompt"
 sleep 1
+dump_ui || fail "Could not inspect chat composer after typing"
+grep -Fq "CI_smoke_test" "$UI_XML" || fail "Smoke-test prompt was not entered into the chat composer"
 tap_visible_text "إرسال الرسالة"
 assert_ui_text "CI_smoke_test"
 
