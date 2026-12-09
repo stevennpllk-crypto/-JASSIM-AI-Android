@@ -16,7 +16,6 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-import test_server
 
 
 class SmokeOllamaHandler(BaseHTTPRequestHandler):
