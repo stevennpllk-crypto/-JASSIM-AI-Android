@@ -1,17 +1,20 @@
 name: Build JASSIM AI APK
 
 on:
+  # Feature branches are validated by their pull_request event, avoiding a
+  # duplicate push run that used to cancel the emulator job for the same commit.
   push:
-    branches: [ "main", "feature/supercomputer-chat-interface" ]
+    branches: [ "main" ]
   pull_request:
-    branches: [ "main", "feature/observability-request-ids" ]
+    branches: [ "main" ]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: jassim-android-${{ github.head_ref || github.ref_name }}
+  # Keep push, pull_request, and manual runs in separate groups.
+  group: jassim-android-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
