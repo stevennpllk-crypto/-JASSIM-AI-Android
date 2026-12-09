@@ -31,6 +31,9 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Run JASSIM deep pre-build diagnostics
+        run: python scripts/deep_diagnostics.py --phase prebuild
+
       - name: Validate Colab notebook JSON and Python cells
         run: |
           python - <<'PY'
@@ -156,6 +159,10 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug
 
+      - name: Run JASSIM deep post-build diagnostics
+        if: always()
+        run: python scripts/deep_diagnostics.py --phase postbuild
+
       - name: Verify APK package
         run: |
           python - <<'PY'
@@ -211,6 +218,10 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 4
           script: bash "$GITHUB_WORKSPACE/.github/scripts/emulator-smoke.sh"
+
+      - name: Run JASSIM deep post-run diagnostics
+        if: always()
+        run: python scripts/deep_diagnostics.py --phase postrun
 
       - name: Collect emulator diagnostics
         if: always()
