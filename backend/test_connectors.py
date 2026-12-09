@@ -28,7 +28,6 @@ class ConnectorTests(unittest.TestCase):
         self.assertEqual(result["results"][0]["title"], "openai/example")
         self.assertEqual(result["results"][0]["url"], "https://github.com/openai/example")
 
-    @patch("connectors._get_json")
     @patch("connectors.run_connector")
     def test_research_context_contains_only_real_returned_https_sources(self, run):
         run.side_effect = [
@@ -55,6 +54,7 @@ class ConnectorTests(unittest.TestCase):
         self.assertIn("لم تتوفر أي نتيجة موثقة", context)
         self.assertNotIn("https://", context)
 
+    @patch("connectors._get_json")
     def test_weather_uses_geocoding_then_forecast(self, get_json):
         get_json.side_effect = [
             {"results": [{"name": "Mahdia", "country": "Tunisia", "latitude": 35.5, "longitude": 11.0}]},
