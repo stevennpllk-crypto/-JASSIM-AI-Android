@@ -227,6 +227,17 @@ jobs:
         if: always()
         run: bash .github/scripts/emulator-diagnostics.sh
 
+      - name: Upload structured deep diagnostics report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: JASSIM-Deep-Diagnostics-Report
+          path: |
+            diagnostics-reports/
+            diagnostics-reports/emulator-smoke.json
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Upload emulator diagnostics
         if: always()
         uses: actions/upload-artifact@v4
