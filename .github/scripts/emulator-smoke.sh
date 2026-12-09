@@ -39,8 +39,8 @@ adb -s "$SERIAL" install -r "$APK" || fail "APK installation failed"
 # Grant Android runtime microphone permission before WebView requests audio capture.
 adb -s "$SERIAL" shell pm grant "$PACKAGE" android.permission.RECORD_AUDIO || fail "Could not grant Android RECORD_AUDIO permission"
 adb -s "$SERIAL" shell appops set "$PACKAGE" RECORD_AUDIO allow || fail "Could not allow microphone AppOp"
-permission_state="$(adb -s "$SERIAL" shell dumpsys package "$PACKAGE" | grep -F 'android.permission.RECORD_AUDIO' | head -n 1 || true)"
-printf 'Microphone permission state: %s\n' "$permission_state"
+permission_state="$(adb -s "$SERIAL" shell dumpsys package "$PACKAGE" | grep -F -A 2 'android.permission.RECORD_AUDIO' | tr -d '\r' || true)"
+printf 'Microphone permission state:\n%s\n' "$permission_state"
 printf '%s' "$permission_state" | grep -Fq 'granted=true' || fail "Android RECORD_AUDIO permission is not granted"
 adb -s "$SERIAL" shell am force-stop "$PACKAGE"
 adb -s "$SERIAL" logcat -c
