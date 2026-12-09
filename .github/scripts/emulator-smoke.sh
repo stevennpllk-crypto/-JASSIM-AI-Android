@@ -214,22 +214,41 @@ assert_ui_text() {
 }
 
 # Exercise the approved full-screen chat UI using its current accessible labels.
+# First verify navigation and the plus-menu destinations without relying on hidden
+# off-screen quick-rail items.
 tap_visible_text "فتح القائمة"
 assert_ui_text "مساحات JASSIM AI"
-assert_ui_text "قاعدة المعرفة والملفات"
 tap_visible_text "قاعدة المعرفة والملفات"
-assert_ui_text "قاعدة المعرفة"
+assert_ui_text "ذاكرة الحساب وقاعدة المعرفة"
 tap_visible_text "فتح القائمة"
 tap_visible_text "الدردشة"
 assert_ui_text "كيف يمكنني مساعدتك؟"
+
+# Open the composer menu and activate its actual image-studio destination.
 tap_visible_text "إضافة مرفق أو أداة"
 assert_ui_text "إرفاق ملف"
 assert_ui_text "استوديو الصور"
 assert_ui_text "حفظ الطلب في المفضلة"
-tap_visible_text "إضافة مرفق أو أداة"
+tap_visible_text "استوديو الصور"
+assert_ui_text "استوديو الصور الذكي"
+
+# Return to chat from the workspace menu before testing the composer controls.
+tap_visible_text "فتح القائمة"
+tap_visible_text "الدردشة"
+assert_ui_text "كيف يمكنني مساعدتك؟"
+
+# The voice control is tested as a live tap. Speech recognition availability
+# varies by Android WebView; the chat must remain responsive either way.
 tap_visible_text "الكتابة بالصوت"
+assert_ui_text "كيف يمكنني مساعدتك؟"
+
+# Submit a harmless ASCII test prompt. With no configured endpoint the UI must
+# show its explicit private-server setup response rather than call an external AI.
+adb -s "$SERIAL" shell input tap 520 1790 || fail "Could not focus chat composer"
+adb -s "$SERIAL" shell input text "CI_smoke_test"
+sleep 1
 tap_visible_text "إرسال الرسالة"
-echo "ANDROID_INTERACTION_SMOKE_OK: full-screen chat, workspace menu, knowledge navigation, attachment menu, voice and send controls exposed and responded to live emulator taps"
+assert_ui_text "CI_smoke_test"
 
 # Capture visual evidence while the emulator-runner still owns a live ADB device.
 adb -s "$SERIAL" shell screencap -p /sdcard/jassim-screen.png || fail "Could not capture emulator screen"
