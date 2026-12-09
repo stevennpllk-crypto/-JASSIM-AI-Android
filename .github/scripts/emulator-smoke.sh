@@ -219,6 +219,24 @@ assert_ui_text() {
   fail "Expected UI text did not appear after interaction (after 10 refresh attempts): $needle"
 }
 
+# A fresh install may show the account/server setup dialog before chat.
+# Dismiss that explicit onboarding gate for the UI smoke test, then verify the
+# underlying dashboard is accessible. This does not bypass authentication or
+# submit credentials; the later send test must still observe the account gate.
+if grep -Fq "إعداد اتصال الخادم" "$UI_XML"; then
+  echo "Fresh install onboarding dialog detected; dismissing it for dashboard UI checks."
+  tap_visible_text "×"
+  for attempt in $(seq 1 10); do
+    dump_ui || true
+    if ! grep -Fq "إعداد اتصال الخادم" "$UI_XML"; then
+      echo "Verified onboarding dialog closed; dashboard is accessible."
+      break
+    fi
+    sleep 1
+  done
+  grep -Fq "إعداد اتصال الخادم" "$UI_XML" && fail "Account/server onboarding dialog could not be dismissed"
+fi
+
 # Exercise the approved full-screen chat UI using its current accessible labels.
 # First verify navigation and the plus-menu destinations without relying on hidden
 # off-screen quick-rail items.
