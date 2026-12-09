@@ -44,6 +44,9 @@ jobs:
       - name: Test self-hosted backend
         run: python -m unittest discover -s backend -p 'test_*.py' -v
 
+      - name: Live public research connector integration test
+        run: python backend/smoke_connectors.py
+
       - name: Build private Ollama runtime image
         run: docker build --pull -t jassim-ai:ci .
 
