@@ -352,19 +352,42 @@ find_composer_point() {
   python - "$UI_XML" <<'PY'
 import sys, xml.etree.ElementTree as ET
 root=ET.parse(sys.argv[1]).getroot()
-for node in root.iter("node"):
-    if node.get("enabled") != "true" or node.get("focusable") != "true":
-        continue
-    hint=(node.get("text", "")+" "+node.get("content-desc", "")).strip()
-    if "اكتب رسالتك" not in hint:
-        continue
+nodes=list(root.iter("node"))
+def center(node):
     try:
         left,top,right,bottom=map(int,node.get("bounds","").replace("][",",").strip("[]").split(","))
     except Exception:
+        return None
+    return ((left+right)//2,(top+bottom)//2) if right>left and bottom>top else None
+# Prefer an explicit accessible label whenever WebView provides one.
+for node in nodes:
+    if node.get("class") != "android.widget.EditText":
         continue
-    if right>left and bottom>top:
-        print((left+right)//2,(top+bottom)//2)
-        break
+    if node.get("enabled") != "true" or node.get("focusable") != "true":
+        continue
+    hint=(node.get("text", "")+" "+node.get("content-desc", "")).strip()
+    if "اكتب رسالتك" in hint:
+        point=center(node)
+        if point:
+            print(*point)
+            raise SystemExit(0)
+# Some Android WebView versions expose an empty textarea as NAF=true with
+# no text/description. Accept only a UNIQUE EditText inside the observed
+# bottom composer band; never select email/password or other form fields.
+candidates=[]
+for node in nodes:
+    if node.get("class") != "android.widget.EditText":
+        continue
+    if node.get("enabled") != "true" or node.get("focusable") != "true":
+        continue
+    point=center(node)
+    if not point:
+        continue
+    x,y=point
+    if 1450 <= y <= 1800 and 180 <= x <= 960:
+        candidates.append(point)
+if len(candidates)==1:
+    print(*candidates[0])
 PY
 }
 
