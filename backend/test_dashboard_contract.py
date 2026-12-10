@@ -113,6 +113,15 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('name.endsWith(".csv")||name.endsWith(".json")', self.js)
         self.assertIn("file.size>30000", self.js)
 
+    def test_chat_attachment_reads_content_and_inserts_it_into_the_message(self):
+        self.assertIn("const content=await file.text()", self.js)
+        self.assertIn('"[مرفق: "+file.name+"]\\n"+content.slice(0,6000)', self.js)
+        self.assertIn("اقرأ المرفق النصي التالي واستخدم محتواه في الإجابة", self.js)
+        self.assertIn('field.dispatchEvent(new Event("input",{bubbles:true}))', self.js)
+        self.assertIn("event.target.value=\"\"", self.js)
+        self.assertIn("if(next.length>8000)", self.js)
+        self.assertIn('body:JSON.stringify({message,conversation_id:state.conversation,agent})', self.js)
+
     def test_development_task_ledger_is_account_scoped_and_interactive(self):
         for element_id in ("developmentTaskTitle", "developmentTaskDescription", "developmentTaskEvidence",
                            "createDevelopmentTask", "refreshDevelopmentTasks", "developmentTaskList"):
