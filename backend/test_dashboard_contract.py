@@ -163,5 +163,20 @@ class DashboardContractTests(unittest.TestCase):
         self.assertNotIn('tap_visible_text "＋"', smoke)
 
 
+
+    def test_modern_account_dialog_has_accessible_login_and_password_controls(self):
+        self.assertIn('class="auth-dialog"', self.html)
+        self.assertIn('id="authTitle"', self.html)
+        self.assertIn('id="accountEmail"', self.html)
+        self.assertIn('autocomplete="email"', self.html)
+        self.assertIn('id="accountPassword"', self.html)
+        self.assertIn('id="toggleAccountPassword"', self.html)
+        self.assertIn('id="loginAccount"', self.html)
+        self.assertIn('id="registerAccount"', self.html)
+        self.assertIn("auth-field:focus-within", self.css)
+        self.assertIn("auth-actions", self.css)
+        self.assertIn('field.type=show?"text":"password"', self.js)
+        self.assertIn('passwordToggle.setAttribute("aria-label"', self.js)
+
 if __name__ == "__main__":
     unittest.main()
