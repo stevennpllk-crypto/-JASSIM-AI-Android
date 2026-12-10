@@ -178,5 +178,21 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('field.type=show?"text":"password"', self.js)
         self.assertIn('passwordToggle.setAttribute("aria-label"', self.js)
 
+
+    def test_google_sign_in_uses_google_identity_services_and_private_session_exchange(self):
+        self.assertIn('https://accounts.google.com/gsi/client', self.html)
+        self.assertIn('id="googleSignInButton"', self.html)
+        self.assertIn('id="googleSignInHint"', self.html)
+        self.assertIn('window.google.accounts.id.initialize', self.js)
+        self.assertIn('window.google.accounts.id.renderButton', self.js)
+        self.assertIn('"/api/auth/config"', self.js)
+        self.assertIn('"/api/auth/google"', self.js)
+        self.assertIn('JSON.stringify({credential:response.credential})', self.js)
+        self.assertIn('GOOGLE_OAUTH_CLIENT_ID', (ROOT / ".env.example").read_text(encoding="utf-8"))
+        server = (ROOT / "backend" / "server.py").read_text(encoding="utf-8")
+        self.assertIn('claims.get("aud") != client_id', server)
+        self.assertIn('claims.get("email_verified") not in (True, "true")', server)
+        self.assertIn('google_identities', (ROOT / "backend" / "storage.py").read_text(encoding="utf-8"))
+
 if __name__ == "__main__":
     unittest.main()
