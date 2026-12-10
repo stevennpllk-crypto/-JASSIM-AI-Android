@@ -430,12 +430,21 @@ assert_unauthenticated_send_is_gated() {
     if [[ -s "$UI_XML" ]] && python - "$UI_XML" <<'PY'
 import sys, xml.etree.ElementTree as ET
 root=ET.parse(sys.argv[1]).getroot()
-texts=[(node.get("text","")+" "+node.get("content-desc","")).strip() for node in root.iter("node")]
+nodes=list(root.iter("node"))
+texts=[(node.get("text","")+" "+node.get("content-desc","")).strip() for node in nodes]
 joined=" ".join(texts)
 has_auth_gate=any(token in joined for token in ("يلزم تسجيل الدخول","سجّل الدخول","تسجيل الدخول","إنشاء حساب"))
-has_test_prompt=any("CI_smoke_test" in value for value in texts)
-has_login_controls=any("loginAccount" in (node.get("resource-id","")) for node in root.iter("node"))
-if has_auth_gate and (has_test_prompt or has_login_controls):
+# Android WebView exposes dialog buttons by visible text, not HTML IDs.
+# The open account dialog is the expected unauthenticated submit gate; the
+# user bubble may be hidden behind the native dialog in the accessibility tree.
+has_login_controls=any(
+    node.get("class") == "android.widget.Button"
+    and node.get("clickable") == "true"
+    and node.get("enabled") == "true"
+    and (node.get("text","").strip() in ("دخول","إنشاء حساب"))
+    for node in nodes
+)
+if has_auth_gate and has_login_controls:
     raise SystemExit(0)
 raise SystemExit(1)
 PY
