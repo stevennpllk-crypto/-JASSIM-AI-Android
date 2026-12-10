@@ -145,6 +145,12 @@ def ensure_schema(db, sqlite_path=None):
                     expires_at TEXT NOT NULL,
                     revoked_at TEXT
                 )""",
+                """CREATE TABLE IF NOT EXISTS google_identities (
+                    google_sub TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL UNIQUE,
+                    email_normalized TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )""",
                 "CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)",
                 """CREATE TABLE IF NOT EXISTS user_memories (
                     user_id TEXT PRIMARY KEY,
