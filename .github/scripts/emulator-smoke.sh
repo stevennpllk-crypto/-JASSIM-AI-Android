@@ -314,6 +314,27 @@ tap_visible_text "إضافة مرفق أو أداة"
 assert_ui_text "إرفاق ملف"
 assert_ui_text "استوديو الصور"
 assert_ui_text "حفظ الطلب في المفضلة"
+
+# Exercise the real hidden file input through its visible attachment action.
+# The Android system picker must appear; this test deliberately does not
+# select a user file or upload anything from the emulator.
+tap_visible_text "إرفاق ملف"
+sleep 2
+dump_ui || fail "Could not inspect Android file picker after tapping attachment"
+if grep -Eiq "Recent|Browse|Downloads|Files|الحديثة|التنزيلات|الملفات" "$UI_XML"; then
+  record_test "attachment button opens Android system file picker"
+else
+  echo "Android file picker hierarchy:"
+  sed -n '1,200p' "$UI_XML" || true
+  fail "Attachment button did not expose the Android system file picker"
+fi
+adb -s "$SERIAL" shell input keyevent 4 || fail "Could not close Android file picker"
+sleep 1
+dump_ui || fail "Could not inspect dashboard after closing file picker"
+assert_ui_text "كيف يمكنني مساعدتك؟"
+
+# Reopen the plus menu and verify the image-studio destination.
+tap_visible_text "إضافة مرفق أو أداة"
 tap_visible_text "استوديو الصور"
 assert_ui_text "استوديو الصور الذكي"
 
