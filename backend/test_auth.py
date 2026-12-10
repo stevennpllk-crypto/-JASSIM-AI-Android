@@ -320,6 +320,31 @@ class MultiUserAuthTest(unittest.TestCase):
             httpd.server_close()
             thread.join(timeout=3)
 
+    def test_google_exchange_is_rejected_when_sign_in_is_not_configured(self):
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), self.server.Handler)
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        base = "http://127.0.0.1:" + str(httpd.server_port)
+        previous = os.environ.pop("GOOGLE_OAUTH_CLIENT_ID", None)
+        try:
+            req = Request(
+                base + "/api/auth/google",
+                data=json.dumps({"credential": "placeholder-not-a-real-token"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST"
+            )
+            with self.assertRaises(HTTPError) as rejected:
+                urlopen(req, timeout=5)
+            self.assertEqual(rejected.exception.code, 503)
+            payload = json.loads(rejected.exception.read().decode("utf-8"))
+            self.assertEqual(payload["error"], "google_sign_in_not_configured")
+        finally:
+            if previous is not None:
+                os.environ["GOOGLE_OAUTH_CLIENT_ID"] = previous
+            httpd.shutdown()
+            httpd.server_close()
+            thread.join(timeout=3)
+
     def test_google_identity_schema_exists_and_enforces_unique_links(self):
         user = auth.create_user(self.db, "google-schema@example.com", "google-schema-password")
         self.db.execute(
