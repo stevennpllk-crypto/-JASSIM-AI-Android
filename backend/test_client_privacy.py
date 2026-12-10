@@ -36,7 +36,8 @@ class SinglePrivateEngineTest(unittest.TestCase):
         self.assertIn('candidate.startsWith("https://")', dashboard)
         self.assertNotIn("endpointDialog", android)
         self.assertNotIn("your-server.trycloudflare.com", android)
-        self.assertIn('id="endpoint" type="url" readonly', dashboard_html)
+        self.assertNotIn('id="endpoint"', dashboard_html)
+        self.assertIn('id="googleSignInButton"', dashboard_html)
         self.assertNotIn('id="saveEndpoint"', dashboard_html)
 
     def test_clients_have_no_provider_evaluation_controls(self):
