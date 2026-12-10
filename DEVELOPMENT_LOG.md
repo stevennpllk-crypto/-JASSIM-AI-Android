@@ -121,3 +121,13 @@ Pull request: #59
 - Release signing remains opt-in and skipped until the owner configures the repository signing secrets and enables `ENABLE_SIGNED_RELEASE`.
 - Pull request #59 remains a draft targeting `feature/observability-request-ids`; it has not been merged into `main`.
 
+
+
+## 2026-12-10 — CI run 48645920807: Google OAuth disabled-path regression
+
+- Commit: `4ed0e8ad68029bb2ead38c1810977149e12516e3`.
+- GitHub Actions build job: **success**; no failed steps. The opt-in signed-release job was **skipped**, because release signing is not configured/enabled.
+- Added an HTTP-level regression test proving that `POST /api/auth/google` returns HTTP 503 with `google_sign_in_not_configured` when `GOOGLE_OAUTH_CLIENT_ID` is absent. The test uses a placeholder credential only; it does not validate a real Google token or enable Google sign-in.
+- CI artifacts were produced: `JASSIM-AI-debug-APK`, `JASSIM-Android-emulator-visual-evidence`, `JASSIM-Deep-Diagnostics-Report`, and `JASSIM-Android-emulator-diagnostics` (all reported unexpired at inspection time).
+- PR #59 remains open and draft, targeting `feature/observability-request-ids`; no merge to `main` was performed.
+- Remaining validation: real Google OAuth configuration and sign-in, end-to-end attachment upload, actual speech transcription, and signed Release packaging.
