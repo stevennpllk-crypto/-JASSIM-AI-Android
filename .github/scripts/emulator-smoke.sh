@@ -272,12 +272,12 @@ assert_ui_text() {
 # Dismiss that explicit onboarding gate for the UI smoke test, then verify the
 # underlying dashboard is accessible. This does not bypass authentication or
 # submit credentials; the later send test must still observe the account gate.
-if grep -Fq "تسجيل الدخول إلى JASSIM AI" "$UI_XML"; then
+if grep -Fq "مرحباً بعودتك" "$UI_XML"; then
   echo "Fresh install onboarding dialog detected; dismissing it for dashboard UI checks."
   tap_visible_text "×"
   for attempt in $(seq 1 5); do
     dump_ui || true
-    if ! grep -Fq "تسجيل الدخول إلى JASSIM AI" "$UI_XML"; then
+    if ! grep -Fq "مرحباً بعودتك" "$UI_XML"; then
       echo "Verified onboarding dialog closed; dashboard is accessible."
       break
     fi
@@ -285,16 +285,16 @@ if grep -Fq "تسجيل الدخول إلى JASSIM AI" "$UI_XML"; then
   done
   # Some WebView builds expose the header X but only the explicit footer
   # action reliably closes the setup dialog. Use that visible action as fallback.
-  if grep -Fq "تسجيل الدخول إلى JASSIM AI" "$UI_XML"; then
+  if grep -Fq "مرحباً بعودتك" "$UI_XML"; then
     echo "Header close did not dismiss setup; trying the explicit إغلاق action."
     tap_visible_text "إغلاق"
     for attempt in $(seq 1 10); do
       dump_ui || true
-      ! grep -Fq "تسجيل الدخول إلى JASSIM AI" "$UI_XML" && break
+      ! grep -Fq "مرحباً بعودتك" "$UI_XML" && break
       sleep 1
     done
   fi
-  grep -Fq "تسجيل الدخول إلى JASSIM AI" "$UI_XML" && fail "Account/server onboarding dialog could not be dismissed"
+  grep -Fq "مرحباً بعودتك" "$UI_XML" && fail "Account/server onboarding dialog could not be dismissed"
   record_test "first-run account/server dialog dismissal"
 fi
 
@@ -353,12 +353,12 @@ assert_ui_text "كيف يمكنني مساعدتك؟"
 # density, navigation insets, and WebView layout can move the composer.
 dismiss_account_dialog_if_present() {
   dump_ui || fail "Could not inspect UI before checking account dialog"
-  if grep -Fq "تسجيل الدخول إلى JASSIM AI" "$UI_XML"; then
+  if grep -Fq "مرحباً بعودتك" "$UI_XML"; then
     echo "Account/server dialog is covering the dashboard; closing it before composer testing."
     tap_visible_text "إغلاق"
     for attempt in $(seq 1 10); do
       dump_ui || true
-      if ! grep -Fq "تسجيل الدخول إلى JASSIM AI" "$UI_XML"; then
+      if ! grep -Fq "مرحباً بعودتك" "$UI_XML"; then
         record_test "account/server dialog closed before chat input"
         return 0
       fi
@@ -462,7 +462,7 @@ has_login_controls=any(
     node.get("class") == "android.widget.Button"
     and node.get("clickable") == "true"
     and node.get("enabled") == "true"
-    and (node.get("text","").strip() in ("دخول","إنشاء حساب"))
+    and (node.get("text","").strip() in ("تسجيل الدخول","إنشاء حساب جديد"))
     for node in nodes
 )
 if has_auth_gate and has_login_controls:
