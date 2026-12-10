@@ -224,8 +224,24 @@
   const voiceButton=$("voiceInputBtn");
   const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SpeechRecognition){
-    $("voiceInputBtn").addEventListener("click",()=>toast("الكتابة بالصوت غير مدعومة في هذا المتصفح. جرّب متصفحاً يدعم التعرف على الكلام."));
-    voiceButton.title="التعرف على الكلام غير مدعوم في هذا المتصفح";
+    window.jassimNativeVoiceResult=text=>{
+      const value=String(text||"").trim();if(!value)return;
+      const field=$("chatInput"),separator=field.value.trim()?" ":"";
+      field.value+=separator+value;field.dispatchEvent(new Event("input",{bubbles:true}));field.focus();
+      voiceButton.classList.remove("voice-active");toast("أُضيف النص المُملَى إلى رسالتك.");
+    };
+    window.jassimNativeVoiceError=message=>{
+      voiceButton.classList.remove("voice-active");toast(String(message||"تعذر التعرف على الكلام."));
+    };
+    if(window.JASSIMNative&&typeof window.JASSIMNative.startVoiceRecognition==="function"){
+      $("voiceInputBtn").addEventListener("click",()=>{
+        voiceButton.classList.add("voice-active");
+        try{window.JASSIMNative.startVoiceRecognition()}catch(error){voiceButton.classList.remove("voice-active");toast("تعذر تشغيل الكتابة بالصوت: "+error.message)}
+      });
+    }else{
+      $("voiceInputBtn").addEventListener("click",()=>toast("الكتابة بالصوت غير مدعومة في هذا المتصفح."));
+      voiceButton.title="التعرف على الكلام غير مدعوم في هذا المتصفح";
+    }
   }else{
     let recognition=null,listening=false;
     $("voiceInputBtn").addEventListener("click",()=>{
