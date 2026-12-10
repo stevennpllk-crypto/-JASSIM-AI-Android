@@ -5,7 +5,7 @@
   sessionStorage.setItem("jassim_conversation", state.conversation);
   function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600)}
   function setStatus(ok,label){state.connected=ok;$("connectionLabel").textContent=label;$("sideStatus").textContent=label;$("chatConnection").textContent=label;document.querySelectorAll(".live-dot").forEach(x=>x.classList.toggle("online",ok));$("apiStat").textContent=ok?"متصل":"غير متصل";$("apiDetail").textContent=ok?"تم فحص /health بنجاح":"تحقق من عنوان الخادم";$("step1").textContent=ok?"✓":"●"}
-  function openSettings(){$("accountEmail").value="";$("accountPassword").value="";$("accountStatus").textContent=state.token?"هناك جلسة حساب محفوظة في علامة التبويب هذه.":"سجّل الدخول أو أنشئ حساباً. لا تحتاج إلى رمز الخادم.";$("logoutAccount").disabled=!state.token;$("settingsDialog").showModal()}
+  function openSettings(){setupGoogleSignIn();$("accountEmail").value="";$("accountPassword").value="";$("accountStatus").textContent=state.token?"هناك جلسة حساب محفوظة في علامة التبويب هذه.":"سجّل الدخول أو أنشئ حساباً. لا تحتاج إلى رمز الخادم.";$("logoutAccount").disabled=!state.token;$("settingsDialog").showModal()}
   async function request(path,options={}){if(!state.endpoint)throw new Error("الخادم الخاص غير مكتشف بعد");const url=state.endpoint.replace(/\/$/,"")+path;const headers={...(options.body!==undefined?{"Content-Type":"application/json"}:{}),...(state.token?{"Authorization":"Bearer "+state.token}:{}),...(options.headers||{})};const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),15000);let response;try{response=await fetch(url,{...options,signal:options.signal||controller.signal,headers})}catch(error){if(error&&error.name==="AbortError")throw new Error("انتهت مهلة الاتصال بخادم JASSIM بعد 15 ثانية");const detail=error&&error.message?": "+error.message:"";throw new Error("تعذر الوصول إلى خادم JASSIM. تحقق من اتصال الإنترنت وسياسة CORS في الخادم"+detail)}finally{clearTimeout(timeout)}const data=await response.json().catch(()=>({}));if(!response.ok){const detail=data.message||data.error||data.detail;throw new Error("HTTP "+response.status+(detail?": "+detail:""))}return data}
   function updateDiagnostic(id,value){const node=$(id);if(node)node.textContent=value}
   function renderDiagnostics(h){
@@ -287,6 +287,37 @@
     if(profileAvatar.complete&&profileAvatar.naturalWidth===0)replaceBrokenAvatar();
   }
 
+  let googleClientId="",googleButtonReady=false;
+  async function setupGoogleSignIn(){
+    const host=$("googleSignInButton"),hint=$("googleSignInHint");
+    if(!host||googleButtonReady)return;
+    try{
+      const cfg=await fetch(state.endpoint.replace(/\/$/,"")+"/api/auth/config",{cache:"no-store"}).then(r=>r.json());
+      googleClientId=cfg.google_client_id||"";
+      if(!googleClientId){hint.textContent="تسجيل Google يحتاج إعداداً مرة واحدة على الخادم.";return}
+      const render=()=>{
+        if(!window.google?.accounts?.id){setTimeout(render,250);return}
+        window.google.accounts.id.initialize({client_id:googleClientId,callback:handleGoogleCredential,auto_select:false,cancel_on_tap_outside:true});
+        window.google.accounts.id.renderButton(host,{type:"standard",theme:"filled_blue",size:"large",shape:"pill",text:"continue_with",locale:"ar",width:320});
+        googleButtonReady=true;hint.textContent="اختر حساب Google للمتابعة تلقائياً.";
+      };
+      render();
+    }catch(error){hint.textContent="تعذر تحميل تسجيل Google حالياً."}
+  }
+  async function handleGoogleCredential(response){
+    const hint=$("googleSignInHint"),button=$("loginAccount");
+    if(!response?.credential){hint.textContent="لم يصل إثبات حساب Google.";return}
+    button.disabled=true;hint.textContent="جارٍ التحقق من حساب Google…";
+    try{
+      const result=await fetch(state.endpoint.replace(/\/$/,"")+"/api/auth/google",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({credential:response.credential})});
+      const data=await result.json();
+      if(!result.ok)throw new Error(data.error||("HTTP "+result.status));
+      if(!data.token||!data.token.startsWith("jss_"))throw new Error("لم يُرجع الخادم جلسة صالحة");
+      state.token=data.token;sessionStorage.setItem("jassim_token",state.token);
+      $("settingsDialog").close();toast("تم تسجيل الدخول باستخدام Google");await checkHealth();
+    }catch(error){hint.textContent="تعذر تسجيل الدخول: "+error.message}
+    finally{button.disabled=false}
+  }
   async function authenticateAccount(mode){
     const email=$("accountEmail").value.trim(),password=$("accountPassword").value;
     if(!email||password.length<10){toast("أدخل بريداً صحيحاً وكلمة مرور من 10 أحرف على الأقل");return}
