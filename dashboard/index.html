@@ -194,7 +194,20 @@
       <article class="rail-panel mini-promo"><strong>عالمك الذكي بين يديك</strong><p>مع JASSIM AI ... استكشف وابتكر معنا</p></article>
     </aside>
   </main>
-  <dialog id="settingsDialog"><form method="dialog" id="settingsForm"><div class="dialog-head"><div><span class="tag">JASSIM ACCOUNT</span><h2>تسجيل الدخول إلى JASSIM AI</h2></div><button class="icon-btn" value="cancel">×</button></div><label for="accountEmail">البريد الإلكتروني</label><input id="accountEmail" type="email" placeholder="name@example.com" autocomplete="email"><label for="accountPassword">كلمة المرور</label><input id="accountPassword" type="password" placeholder="10 أحرف على الأقل" autocomplete="current-password"><small id="accountStatus">سجّل الدخول أو أنشئ حساباً. لا تحتاج إلى رمز الخادم.</small><div class="dialog-actions"><button class="secondary" type="button" id="loginAccount">دخول</button><button class="secondary" type="button" id="registerAccount">إنشاء حساب</button><button class="secondary" type="button" id="logoutAccount">خروج</button><button class="secondary" value="cancel">إغلاق</button></div></form></dialog>
+  <dialog id="settingsDialog" class="auth-dialog" aria-labelledby="authTitle">
+    <form method="dialog" id="settingsForm" class="auth-card">
+      <div class="auth-topline"><span class="auth-brand"><span class="auth-brand-mark">J</span><span>JASSIM <b>AI</b></span></span><button class="auth-close" value="cancel" aria-label="إغلاق">×</button></div>
+      <div class="auth-intro"><span class="auth-kicker"><i></i> PRIVATE AI WORKSPACE</span><h2 id="authTitle">مرحباً بعودتك</h2><p>سجّل الدخول لمتابعة عالمك الذكي ومشاريعك.</p></div>
+      <label for="accountEmail">البريد الإلكتروني</label>
+      <div class="auth-field"><span aria-hidden="true">✉</span><input id="accountEmail" type="email" placeholder="name@example.com" autocomplete="email" required></div>
+      <label for="accountPassword">كلمة المرور</label>
+      <div class="auth-field"><span aria-hidden="true">⌑</span><input id="accountPassword" type="password" placeholder="10 أحرف على الأقل" autocomplete="current-password" minlength="10" required><button type="button" class="password-toggle" id="toggleAccountPassword" aria-label="إظهار كلمة المرور">◉</button></div>
+      <div class="auth-security"><span>⬡</span><span>اتصال آمن بحسابك الخاص. لا نطلب مفتاح API أو عنوان الخادم.</span></div>
+      <small id="accountStatus" class="auth-status">سجّل الدخول أو أنشئ حساباً للبدء.</small>
+      <div class="dialog-actions auth-actions"><button class="primary" type="button" id="loginAccount">تسجيل الدخول</button><button class="secondary" type="button" id="registerAccount">إنشاء حساب جديد</button><button class="secondary auth-logout" type="button" id="logoutAccount">تسجيل الخروج</button></div>
+      <p class="auth-foot">بالمتابعة، أنت تستخدم مساحة JASSIM AI الخاصة بك.</p>
+    </form>
+  </dialog>
   <nav class="bottom-nav" aria-label="التنقل السفلي"><button data-view="chat" class="active">⌂<small>الرئيسية</small></button><button data-view="favorites">★<small>المفضلة</small></button><button data-view="memory" data-focus="historyOutput">◷<small>السجل</small></button><button data-view="agents">▦<small>التطبيقات</small></button><button data-view="systems">☁<small>السحابة</small></button><button data-view="systems" data-focus="securityPanel">⬡<small>الأمان</small></button><button id="bottomSettings">⚙<small>الإعدادات</small></button></nav>\n  <div class="toast" id="toast" role="status"></div>
   <script src="./app.js"></script>
 <script>document.getElementById("chatHistoryMenuBtn")?.addEventListener("click",()=>document.getElementById("chatHistoryBtn")?.click());document.getElementById("settingsMenuBtn")?.addEventListener("click",()=>document.getElementById("settingsBtn")?.click());</script>
