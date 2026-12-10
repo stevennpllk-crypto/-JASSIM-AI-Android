@@ -277,6 +277,25 @@ class MultiUserAuthTest(unittest.TestCase):
             httpd.shutdown()
             httpd.server_close()
             thread.join(timeout=3)
+    def test_google_identity_schema_exists_and_enforces_unique_links(self):
+        user = auth.create_user(self.db, "google-schema@example.com", "google-schema-password")
+        self.db.execute(
+            "INSERT INTO google_identities(google_sub,user_id,email_normalized,created_at) VALUES(?,?,?,?)",
+            ("google-sub-1", user["id"], user["email"], "2026-12-10T00:00:00+00:00")
+        )
+        self.db.commit()
+        row = self.db.execute(
+            "SELECT user_id,email_normalized FROM google_identities WHERE google_sub=?",
+            ("google-sub-1",)
+        ).fetchone()
+        self.assertEqual(row[0], user["id"])
+        self.assertEqual(row[1], user["email"])
+        with self.assertRaises(Exception):
+            self.db.execute(
+                "INSERT INTO google_identities(google_sub,user_id,email_normalized,created_at) VALUES(?,?,?,?)",
+                ("google-sub-2", user["id"], user["email"], "2026-12-10T00:00:00+00:00")
+            )
+
     def test_old_conversations_remain_with_legacy_owner(self):
         self.server.save_message("legacy-chat", "user", "بيانات قديمة")
         user = auth.create_user(self.db, "new@example.com", "new-user-password")
