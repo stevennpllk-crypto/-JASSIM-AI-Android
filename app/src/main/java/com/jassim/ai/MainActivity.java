@@ -3,6 +3,10 @@ package com.jassim.ai;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ActivityNotFoundException;
+import android.speech.RecognizerIntent;
+import android.webkit.JavascriptInterface;
+import org.json.JSONObject;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
@@ -24,10 +28,13 @@ import androidx.webkit.WebViewAssetLoader;
 public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 4107;
     private static final int AUDIO_PERMISSION_REQUEST = 4108;
+    private static final int NATIVE_VOICE_PERMISSION_REQUEST = 4109;
+    private static final int NATIVE_VOICE_REQUEST = 4110;
     private static final String ASSET_HOST = "stevennpllk-crypto.github.io";
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private PermissionRequest pendingAudioRequest;
+    private boolean pendingNativeVoice;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -63,6 +70,7 @@ public class MainActivity extends Activity {
                     && !"https".equalsIgnoreCase(uri.getScheme());
             }
         });
+        webView.addJavascriptInterface(new NativeVoiceBridge(), "JASSIMNative");
         webView.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(PermissionRequest request) {
                 runOnUiThread(() -> {
@@ -115,6 +123,51 @@ public class MainActivity extends Activity {
         webView.loadUrl("https://" + ASSET_HOST + "/assets/index.html");
     }
 
+    private void notifyNativeVoiceError(String message) {
+        if (webView == null) return;
+        webView.evaluateJavascript("window.jassimNativeVoiceError && window.jassimNativeVoiceError("
+            + JSONObject.quote(message) + ")", null);
+    }
+
+    private void launchNativeVoiceRecognition() {
+        if (webView == null || !isTrustedAudioOrigin(Uri.parse(
+                webView.getUrl() == null ? "" : webView.getUrl()))) {
+            notifyNativeVoiceError("مصدر التطبيق غير موثوق.");
+            return;
+        }
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-TN");
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-TN");
+        intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "تحدث لإملاء رسالتك إلى JASSIM AI");
+        try {
+            startActivityForResult(intent, NATIVE_VOICE_REQUEST);
+        } catch (ActivityNotFoundException error) {
+            notifyNativeVoiceError("لا يوجد تطبيق تعرّف على الكلام مثبت على هذا الجهاز.");
+        }
+    }
+
+    private final class NativeVoiceBridge {
+        @JavascriptInterface
+        public void startVoiceRecognition() {
+            runOnUiThread(() -> {
+                if (webView == null || !isTrustedAudioOrigin(Uri.parse(
+                        webView.getUrl() == null ? "" : webView.getUrl()))) {
+                    notifyNativeVoiceError("مصدر التطبيق غير موثوق.");
+                    return;
+                }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    pendingNativeVoice = true;
+                    requestPermissions(
+                        new String[] {Manifest.permission.RECORD_AUDIO},
+                        NATIVE_VOICE_PERMISSION_REQUEST
+                    );
+                } else launchNativeVoiceRecognition();
+            });
+        }
+    }
+
     private boolean isTrustedAudioOrigin(Uri origin) {
         return origin != null
             && "https".equalsIgnoreCase(origin.getScheme())
@@ -131,6 +184,14 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(
             int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == NATIVE_VOICE_PERMISSION_REQUEST) {
+            boolean granted = grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (pendingNativeVoice && granted) launchNativeVoiceRecognition();
+            else notifyNativeVoiceError("تم رفض إذن الميكروفون.");
+            pendingNativeVoice = false;
+            return;
+        }
         if (requestCode != AUDIO_PERMISSION_REQUEST) return;
 
         PermissionRequest request = pendingAudioRequest;
@@ -152,6 +213,21 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == NATIVE_VOICE_REQUEST) {
+            if (resultCode == RESULT_OK && data != null) {
+                java.util.ArrayList<String> matches =
+                    data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                if (matches != null && !matches.isEmpty()) {
+                    String result = JSONObject.quote(matches.get(0));
+                    webView.evaluateJavascript(
+                        "window.jassimNativeVoiceResult && window.jassimNativeVoiceResult(" + result + ")", null
+                    );
+                } else notifyNativeVoiceError("لم يتم التعرف على كلام واضح.");
+            } else if (resultCode != RESULT_CANCELED) {
+                notifyNativeVoiceError("تعذر إكمال التعرف على الكلام.");
+            }
+            return;
+        }
         if (requestCode == FILE_CHOOSER_REQUEST && filePathCallback != null) {
             Uri[] result = null;
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
