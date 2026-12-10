@@ -198,6 +198,8 @@
     <form method="dialog" id="settingsForm" class="auth-card">
       <div class="auth-topline"><span class="auth-brand"><span class="auth-brand-mark">J</span><span>JASSIM <b>AI</b></span></span><button class="auth-close" value="cancel" aria-label="إغلاق">×</button></div>
       <div class="auth-intro"><span class="auth-kicker"><i></i> PRIVATE AI WORKSPACE</span><h2 id="authTitle">مرحباً بعودتك</h2><p>سجّل الدخول لمتابعة عالمك الذكي ومشاريعك.</p></div>
+      <div class="google-auth-area"><div id="googleSignInButton" class="google-signin-button"></div><small id="googleSignInHint">المتابعة الآمنة باستخدام حساب Google</small></div>
+      <div class="auth-divider"><span>أو باستخدام البريد الإلكتروني</span></div>
       <label for="accountEmail">البريد الإلكتروني</label>
       <div class="auth-field"><span aria-hidden="true">✉</span><input id="accountEmail" type="email" placeholder="name@example.com" autocomplete="email" required></div>
       <label for="accountPassword">كلمة المرور</label>
@@ -209,6 +211,7 @@
     </form>
   </dialog>
   <nav class="bottom-nav" aria-label="التنقل السفلي"><button data-view="chat" class="active">⌂<small>الرئيسية</small></button><button data-view="favorites">★<small>المفضلة</small></button><button data-view="memory" data-focus="historyOutput">◷<small>السجل</small></button><button data-view="agents">▦<small>التطبيقات</small></button><button data-view="systems">☁<small>السحابة</small></button><button data-view="systems" data-focus="securityPanel">⬡<small>الأمان</small></button><button id="bottomSettings">⚙<small>الإعدادات</small></button></nav>\n  <div class="toast" id="toast" role="status"></div>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="./app.js"></script>
 <script>document.getElementById("chatHistoryMenuBtn")?.addEventListener("click",()=>document.getElementById("chatHistoryBtn")?.click());document.getElementById("settingsMenuBtn")?.addEventListener("click",()=>document.getElementById("settingsBtn")?.click());</script>
 </body></html>
