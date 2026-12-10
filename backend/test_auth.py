@@ -277,6 +277,49 @@ class MultiUserAuthTest(unittest.TestCase):
             httpd.shutdown()
             httpd.server_close()
             thread.join(timeout=3)
+    def test_google_auth_config_reports_disabled_without_a_client_id(self):
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), self.server.Handler)
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        base = "http://127.0.0.1:" + str(httpd.server_port)
+        previous = os.environ.pop("GOOGLE_OAUTH_CLIENT_ID", None)
+        try:
+            with urlopen(base + "/api/auth/config", timeout=5) as response:
+                self.assertEqual(response.status, 200)
+                config = json.loads(response.read().decode("utf-8"))
+            self.assertFalse(config["google_enabled"])
+            self.assertEqual(config["google_client_id"], "")
+        finally:
+            if previous is not None:
+                os.environ["GOOGLE_OAUTH_CLIENT_ID"] = previous
+            httpd.shutdown()
+            httpd.server_close()
+            thread.join(timeout=3)
+
+    def test_google_auth_config_exposes_only_the_configured_public_client_id(self):
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), self.server.Handler)
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        base = "http://127.0.0.1:" + str(httpd.server_port)
+        previous = os.environ.get("GOOGLE_OAUTH_CLIENT_ID")
+        expected = "jassim-test.apps.googleusercontent.com"
+        try:
+            os.environ["GOOGLE_OAUTH_CLIENT_ID"] = expected
+            with urlopen(base + "/api/auth/config", timeout=5) as response:
+                self.assertEqual(response.status, 200)
+                config = json.loads(response.read().decode("utf-8"))
+            self.assertTrue(config["google_enabled"])
+            self.assertEqual(config["google_client_id"], expected)
+            self.assertNotIn("client_secret", config)
+        finally:
+            if previous is None:
+                os.environ.pop("GOOGLE_OAUTH_CLIENT_ID", None)
+            else:
+                os.environ["GOOGLE_OAUTH_CLIENT_ID"] = previous
+            httpd.shutdown()
+            httpd.server_close()
+            thread.join(timeout=3)
+
     def test_google_identity_schema_exists_and_enforces_unique_links(self):
         user = auth.create_user(self.db, "google-schema@example.com", "google-schema-password")
         self.db.execute(
