@@ -21,6 +21,8 @@ Set this server environment variable:
 GOOGLE_OAUTH_CLIENT_ID=your-web-client-id.apps.googleusercontent.com
 ```
 
+For the current GitHub Pages deployment, authorize the exact origin `https://stevennpllk-crypto.github.io` in Google Cloud. Do not add a wildcard origin. If a custom domain is introduced, add that exact HTTPS origin as a separate authorized JavaScript origin.
+
 Restart the private API server after changing the environment. The dashboard reads `/api/auth/config` and renders the official Google Identity Services account chooser only when Google sign-in is enabled.
 
 ## 3. Verify the deployment
@@ -30,6 +32,8 @@ Restart the private API server after changing the environment. The dashboard rea
 - Select a Google account and confirm the private API returns a JASSIM session.
 - Confirm a first-time verified account is created automatically and later sign-ins resolve to the same account.
 - Test with an unverified email, a wrong OAuth client ID, and an expired credential; all must be rejected.
+- Confirm `/api/auth/config` returns `google_enabled: true` and the configured public client ID.
+- Confirm the account chooser is hidden/disabled again when the environment variable is removed.
 
 ## Security notes
 
