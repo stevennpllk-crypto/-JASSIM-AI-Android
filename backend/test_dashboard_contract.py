@@ -160,6 +160,15 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('agents.normalize_agent(body.get("agent", "general"))', server)
         self.assertIn('agents.system_prompt(SYSTEM_PROMPT, agent_id)', server)
 
+    def test_android_native_voice_fallback_is_available_when_web_speech_is_missing(self):
+        activity = (ROOT / "app" / "src" / "main" / "java" / "com" / "jassim" / "ai" / "MainActivity.java").read_text(encoding="utf-8")
+        self.assertIn('addJavascriptInterface(new NativeVoiceBridge(), "JASSIMNative")', activity)
+        self.assertIn('RecognizerIntent.ACTION_RECOGNIZE_SPEECH', activity)
+        self.assertIn('NATIVE_VOICE_PERMISSION_REQUEST', activity)
+        self.assertIn('isTrustedAudioOrigin(Uri.parse(', activity)
+        self.assertIn('window.JASSIMNative.startVoiceRecognition()', self.js)
+        self.assertIn('window.jassimNativeVoiceResult=text=>', self.js)
+
     def test_emulator_smoke_uses_accessible_composer_label(self):
         smoke = (ROOT / ".github" / "scripts" / "emulator-smoke.sh").read_text(encoding="utf-8")
         self.assertIn('tap_visible_text "إضافة مرفق أو أداة"', smoke)
