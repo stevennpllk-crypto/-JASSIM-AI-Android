@@ -54,7 +54,7 @@ p.write_text(json.dumps(data, ensure_ascii=False, indent=2)+"\n", encoding="utf-
 print(f"Structured emulator result written: {p} ({data['status']})")
 PY
 }
-trap write_smoke_result EXIT
+trap 'write_smoke_result; { echo "Collected inside emulator-smoke.sh before emulator teardown."; dump_diagnostics; } 2>&1 | tee "$RUNNER_TEMP/jassim-emulator-live-diagnostics.txt" || true' EXIT
 
 record_test() {
   SMOKE_TESTS+=("$1")
