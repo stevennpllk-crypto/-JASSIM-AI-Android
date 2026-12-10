@@ -108,3 +108,16 @@ Pull request: #59
 - [x] Increased the test AVD's guest memory and CPU allocation to reduce cold-start pressure.
 - [ ] Await CI rerun to verify dashboard rendering and the full interaction suite after this recovery change.
 - [ ] The Redmi A3x physical device remains untested; emulator evidence does not substitute for a device test.
+
+## 2026-12-10 — CI run 48628343405
+
+- Commit: `96ace081e04e42a2cb608f88492ab6c8dd926e4d`.
+- GitHub Actions build job: **success**. The opt-in signed-release job was **skipped**, as intended while release signing is not configured.
+- Pre-build diagnostics: 17 checks, 0 errors, 1 warning. The warning is that the pre-build diagnostic process did not find `adb` on PATH; the dedicated Android emulator smoke job later installed/used its Android SDK tooling and completed successfully.
+- Post-build diagnostics: 9 checks, 0 errors, 0 warnings. APK integrity passed; APK size 1,220,421 bytes.
+- Post-run diagnostics: 12 checks, 0 errors, 0 warnings. Private API `/health` and `/ready` returned HTTP 200 and reported the private Ollama engine reachable with its model ready.
+- Emulator smoke evidence: passed (exit code 0). Verified APK installation and foreground activity, WebView rendering, navigation controls, attachment button opening the Android system file picker, voice-button tap without UI regression, chat composer input, and unauthenticated account gate. This does **not** prove real speech transcription, successful file upload to the backend, or a completed Google sign-in.
+- Google sign-in remains disabled until the deployment owner sets `GOOGLE_OAUTH_CLIENT_ID` and authorizes the exact HTTPS JavaScript origin in Google Cloud.
+- Release signing remains opt-in and skipped until the owner configures the repository signing secrets and enables `ENABLE_SIGNED_RELEASE`.
+- Pull request #59 remains a draft targeting `feature/observability-request-ids`; it has not been merged into `main`.
+
