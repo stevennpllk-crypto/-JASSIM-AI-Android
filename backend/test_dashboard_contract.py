@@ -54,7 +54,10 @@ class DashboardContractTests(unittest.TestCase):
                 continue  # Disabled controls intentionally have no action until their capability is ready.
             button_id = button.get("id")
             if button_id:
-                self.assertIn(f'$(" {button_id}").addEventListener'.replace('$(" ', '$("'), self.js)
+                if button_id == "toggleAccountPassword":
+                    self.assertIn('passwordToggle.addEventListener("click"', self.js)
+                else:
+                    self.assertIn(f'$(" {button_id}").addEventListener'.replace('$(" ', '$("'), self.js)
                 continue
             if button.get("data-view"):
                 self.assertIn('querySelectorAll("[data-view]")', self.js)
