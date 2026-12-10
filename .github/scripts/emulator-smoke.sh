@@ -368,7 +368,17 @@ dismiss_account_dialog_if_present
 
 dump_ui || fail "Could not inspect chat composer before typing"
 composer_point="$(find_composer_point)"
-[[ -n "$composer_point" ]] || fail "Chat composer input was not exposed in the Android accessibility hierarchy"
+if [[ -z "$composer_point" ]]; then
+  # Preserve the exact live UI state so the next CI run can identify how this
+  # WebView exposes its textarea. Never type into an arbitrary focusable field.
+  mkdir -p diagnostics-reports "$RUNNER_TEMP/jassim-screenshots"
+  cp "$UI_XML" diagnostics-reports/chat-composer-failure.xml
+  adb -s "$SERIAL" exec-out screencap -p > diagnostics-reports/chat-composer-failure.png || true
+  echo "::group::Chat composer accessibility hierarchy"
+  sed -n '1,240p' "$UI_XML" || true
+  echo "::endgroup::"
+  fail "Chat composer input was not exposed in the Android accessibility hierarchy; saved XML and screenshot to diagnostics-reports/"
+fi
 echo "Chat composer center: $composer_point"
 adb -s "$SERIAL" shell input tap $composer_point || fail "Could not focus chat composer"
 adb -s "$SERIAL" shell input text "CI_smoke_test" || fail "Could not type smoke-test prompt"
