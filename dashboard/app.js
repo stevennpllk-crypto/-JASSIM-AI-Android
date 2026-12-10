@@ -301,6 +301,13 @@
     }catch(error){toast("تعذر إتمام العملية: "+error.message)}
     finally{button.disabled=false}
   }
+  const passwordToggle=$("toggleAccountPassword");
+  if(passwordToggle)passwordToggle.addEventListener("click",()=>{
+    const field=$("accountPassword"),show=field.type==="password";
+    field.type=show?"text":"password";
+    passwordToggle.setAttribute("aria-label",show?"إخفاء كلمة المرور":"إظهار كلمة المرور");
+    passwordToggle.textContent=show?"◎":"◉";
+  });
   $("loginAccount").addEventListener("click",()=>authenticateAccount("login"));
   $("registerAccount").addEventListener("click",()=>authenticateAccount("register"));
   $("logoutAccount").addEventListener("click",async()=>{
