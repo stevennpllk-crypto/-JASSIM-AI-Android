@@ -115,7 +115,7 @@ class DashboardContractTests(unittest.TestCase):
 
     def test_chat_attachment_reads_content_and_inserts_it_into_the_message(self):
         self.assertIn("const content=await file.text()", self.js)
-        self.assertIn('attachment="\n\n[مرفق: "+file.name+"]\n"+content.slice(0,6000)', self.js)
+        self.assertIn('attachment="\\n\\n[مرفق: "+file.name+"]\\n"+content.slice(0,6000)', self.js)
         self.assertIn("اقرأ المرفق النصي التالي واستخدم محتواه في الإجابة", self.js)
         self.assertIn('field.dispatchEvent(new Event("input",{bubbles:true}))', self.js)
         self.assertIn("event.target.value=\"\"", self.js)
