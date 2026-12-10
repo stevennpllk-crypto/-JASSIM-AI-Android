@@ -19,8 +19,33 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-}
 
+    // Release signing is injected only by the protected CI workflow. Never
+    // store a keystore or passwords in the repository.
+    def releaseStorePath = System.getenv('ANDROID_KEYSTORE_PATH')
+    if (releaseStorePath) {
+        signingConfigs {
+            release {
+                storeFile file(releaseStorePath)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+        buildTypes {
+            release {
+                signingConfig signingConfigs.release
+                minifyEnabled false
+            }
+        }
+    } else {
+        buildTypes {
+            release {
+                minifyEnabled false
+            }
+        }
+    }
+}
 
 dependencies {
     implementation 'androidx.webkit:webkit:1.12.1'
