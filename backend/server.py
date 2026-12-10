@@ -21,7 +21,7 @@ from ollama_transport import build_ollama_opener, validate_ollama_url
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, urlencode
 
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("JASSIM_DATA_DIR", str(ROOT / "data"))).expanduser()
@@ -907,6 +907,10 @@ class Handler(BaseHTTPRequestHandler):
                 "image_generation_ready": False
             })
             return
+        if parsed.path == "/api/auth/config":
+            self.send_json(200, {"google_client_id": os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "").strip(),
+                                 "google_enabled": bool(os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "").strip())})
+            return
         if parsed.path == "/api/auth/me":
             identity = self.current_identity()
             if not identity:
@@ -1065,8 +1069,76 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         request_path = urlparse(self.path).path
         streaming = request_path == "/api/chat/stream"
-        if request_path not in ("/api/chat", "/api/chat/stream", "/api/knowledge/documents", "/api/memory/account", "/api/connectors/run", "/api/development/tasks", "/api/auth/register", "/api/auth/login", "/api/auth/logout"):
+        if request_path not in ("/api/chat", "/api/chat/stream", "/api/knowledge/documents", "/api/memory/account", "/api/connectors/run", "/api/development/tasks", "/api/auth/register", "/api/auth/login", "/api/auth/google", "/api/auth/logout"):
             self.send_json(404, {"error": "not_found"})
+            return
+        if request_path == "/api/auth/google":
+            if self.rate_limited():
+                self.send_json(429, {"error": "rate_limit_exceeded", "retry_after_seconds": 60})
+                return
+            client_id = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "").strip()
+            if not client_id:
+                self.send_json(503, {"error": "google_sign_in_not_configured"})
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length < 2 or length > 8192:
+                    self.send_json(413, {"error": "invalid_body_size"})
+                    return
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                credential = str(body.get("credential") or "") if isinstance(body, dict) else ""
+                if not credential or len(credential) > 6000:
+                    self.send_json(400, {"error": "google_credential_required"})
+                    return
+                verify_url = "https://oauth2.googleapis.com/tokeninfo?" + urlencode({"id_token": credential})
+                request = urllib.request.Request(verify_url, headers={"Accept": "application/json"})
+                with urllib.request.urlopen(request, timeout=8) as response:
+                    claims = json.loads(response.read(16384).decode("utf-8"))
+                if (claims.get("aud") != client_id
+                    or claims.get("iss") not in ("accounts.google.com", "https://accounts.google.com")
+                    or claims.get("email_verified") not in (True, "true")
+                    or not claims.get("sub") or not claims.get("email")
+                    or int(claims.get("exp", "0")) <= int(time.time())):
+                    self.send_json(401, {"error": "google_identity_not_verified"})
+                    return
+                email = auth.normalize_email(claims["email"])
+                google_sub = str(claims["sub"])
+                db = connect_db()
+                try:
+                    identity_row = db.execute(
+                        "SELECT users.id,users.email_normalized,users.role FROM google_identities JOIN users ON users.id=google_identities.user_id WHERE google_identities.google_sub=?",
+                        (google_sub,)
+                    ).fetchone()
+                    if identity_row:
+                        if identity_row[1] != email:
+                            self.send_json(401, {"error": "google_account_email_changed"})
+                            return
+                        user = {"id": identity_row[0], "email": identity_row[1], "role": identity_row[2]}
+                    else:
+                        existing = auth.find_user_by_email(db, email)
+                        if existing:
+                            user = {"id": existing[0], "email": existing[1], "role": existing[3]}
+                        else:
+                            user = {"id": secrets.token_hex(16), "email": email, "role": "user"}
+                            db.execute(
+                                "INSERT INTO users(id,email_normalized,password_hash,role,created_at) VALUES(?,?,?,?,?)",
+                                (user["id"], email, "google_oauth$" + secrets.token_hex(32), "user",
+                                 datetime.now(timezone.utc).isoformat())
+                            )
+                        db.execute(
+                            "INSERT INTO google_identities(google_sub,user_id,email_normalized,created_at) VALUES(?,?,?,?)",
+                            (google_sub, user["id"], email, datetime.now(timezone.utc).isoformat())
+                        )
+                        db.commit()
+                    token = auth.issue_session(db, user["id"])
+                finally:
+                    db.close()
+                self.send_json(200, {"token": token, "token_type": "Bearer",
+                    "expires_in": auth.SESSION_DAYS * 86400, "user": user, "provider": "google"})
+            except (urllib.error.URLError, TimeoutError, OSError):
+                self.send_json(503, {"error": "google_verification_unavailable"})
+            except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+                self.send_json(401, {"error": "invalid_google_credential"})
             return
         if request_path in ("/api/auth/register", "/api/auth/login"):
             if self.rate_limited():
