@@ -31,7 +31,7 @@ write_smoke_result() {
   fi
   export SMOKE_EXIT_CODE="$code" SMOKE_STATUS
   export SMOKE_TESTS_JSON
-  SMOKE_TESTS_JSON="$(printf '%s\\n' "${SMOKE_TESTS[@]}" | python -c 'import json,sys; print(json.dumps([x.strip() for x in sys.stdin if x.strip()]))')"
+  SMOKE_TESTS_JSON="$(printf '%s\n' "${SMOKE_TESTS[@]}" | python -c 'import json,sys; print(json.dumps([x.strip() for x in sys.stdin if x.strip()]))')"
   export SMOKE_SCREENSHOT="$RUNNER_TEMP/jassim-screenshots/jassim-launch.png"
   export SMOKE_UI="$RUNNER_TEMP/jassim-screenshots/jassim-ui.xml"
   python - "$SMOKE_RESULT" <<'PY'
@@ -50,7 +50,7 @@ data={
   "evidence": {"screenshot_present": present("SMOKE_SCREENSHOT"),
                "ui_hierarchy_present": present("SMOKE_UI")}
 }
-p.write_text(json.dumps(data, ensure_ascii=False, indent=2)+"\\n", encoding="utf-8")
+p.write_text(json.dumps(data, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
 print(f"Structured emulator result written: {p} ({data['status']})")
 PY
 }
@@ -173,6 +173,10 @@ fi
 # This is a real tap test, not only a DOM/ID or process-start check.
 UI_XML="$RUNNER_TEMP/jassim-screenshots/jassim-ui.xml"
 dump_ui() {
+  # The Pixel Launcher can show a transient system ANR after the dashboard has
+  # rendered. Recover that known system dialog before every UI interaction,
+  # not only during the initial dashboard-render wait.
+  recover_launcher_anr
   adb -s "$SERIAL" shell uiautomator dump /sdcard/jassim-ui.xml >/dev/null 2>&1 || return 1
   adb -s "$SERIAL" pull /sdcard/jassim-ui.xml "$UI_XML" >/dev/null 2>&1 || return 1
   [[ -s "$UI_XML" ]]
@@ -374,6 +378,8 @@ if [[ -z "$composer_point" ]]; then
   mkdir -p diagnostics-reports "$RUNNER_TEMP/jassim-screenshots"
   cp "$UI_XML" diagnostics-reports/chat-composer-failure.xml
   adb -s "$SERIAL" exec-out screencap -p > diagnostics-reports/chat-composer-failure.png || true
+  cp diagnostics-reports/chat-composer-failure.xml "$RUNNER_TEMP/jassim-screenshots/chat-composer-failure.xml" || true
+  cp diagnostics-reports/chat-composer-failure.png "$RUNNER_TEMP/jassim-screenshots/chat-composer-failure.png" || true
   echo "::group::Chat composer accessibility hierarchy"
   sed -n '1,240p' "$UI_XML" || true
   echo "::endgroup::"
