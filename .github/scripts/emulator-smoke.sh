@@ -126,7 +126,7 @@ UI_XML="$RUNNER_TEMP/jassim-screenshots/jassim-ui.xml"
 # dialog over the app. Recover only that launcher dialog; never dismiss JASSIM
 # errors or silently accept a failed dashboard render.
 recover_launcher_anr() {
-  adb -s "$SERIAL" shell uiautomator dump /sdcard/jassim-ui.xml >/dev/null 2>&1 || return 0
+  adb -s "$SERIAL" shell uiautomator dump --compressed /sdcard/jassim-ui.xml >/dev/null 2>&1 || return 0
   adb -s "$SERIAL" pull /sdcard/jassim-ui.xml "$UI_XML" >/dev/null 2>&1 || return 0
   [[ -s "$UI_XML" ]] || return 0
   if ! grep -Fq "Pixel Launcher isn't responding" "$UI_XML"; then
@@ -161,7 +161,7 @@ for attempt in $(seq 1 30); do
   if (( attempt == 1 || attempt % 5 == 0 )); then
     recover_launcher_anr
   fi
-  adb -s "$SERIAL" shell uiautomator dump /sdcard/jassim-ui.xml >/dev/null 2>&1 || true
+  adb -s "$SERIAL" shell uiautomator dump --compressed /sdcard/jassim-ui.xml >/dev/null 2>&1 || true
   adb -s "$SERIAL" pull /sdcard/jassim-ui.xml "$UI_XML" >/dev/null 2>&1 || true
   if [[ -s "$UI_XML" ]] && grep -Eqi 'SUPERCOMPUTER|أدوات سريعة|الدردشة الذكية' "$UI_XML"; then
     dashboard_rendered=true
@@ -181,7 +181,7 @@ dump_ui() {
   # rendered. Recover that known system dialog before every UI interaction,
   # not only during the initial dashboard-render wait.
   recover_launcher_anr
-  adb -s "$SERIAL" shell uiautomator dump /sdcard/jassim-ui.xml >/dev/null 2>&1 || return 1
+  adb -s "$SERIAL" shell uiautomator dump --compressed /sdcard/jassim-ui.xml >/dev/null 2>&1 || return 1
   adb -s "$SERIAL" pull /sdcard/jassim-ui.xml "$UI_XML" >/dev/null 2>&1 || return 1
   [[ -s "$UI_XML" ]]
 }
