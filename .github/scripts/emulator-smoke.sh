@@ -105,7 +105,7 @@ for attempt in $(seq 1 60); do
   [[ -n "$process" ]] && break
   sleep 0.5
 done
-[[ -n "$process"]] || fail "JASSIM process did not stay alive after MainActivity launch"
+[[ -n "$process" ]] || fail "JASSIM process did not stay alive after MainActivity launch"
 
 resumed=""
 for attempt in $(seq 1 30); do
@@ -268,7 +268,7 @@ assert_ui_text() {
     fi
     sleep 0.5
   done
-  fail "Expected UI text did not appear after interaction (after 10 refresh attempts): $needle"
+  fail "Expected UI text did not appear after interaction (after 12 refresh attempts): $needle"
 }
 
 # A fresh install may show the account/server setup dialog before chat.
