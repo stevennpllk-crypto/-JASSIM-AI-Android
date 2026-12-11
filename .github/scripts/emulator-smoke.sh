@@ -38,6 +38,7 @@ write_smoke_result() {
   export SMOKE_TESTS_JSON
   SMOKE_TESTS_JSON="$(printf '%s\n' "${SMOKE_TESTS[@]}" | python -c 'import json,sys; print(json.dumps([x.strip() for x in sys.stdin if x.strip()]))')"
   export SMOKE_SCREENSHOT="$RUNNER_TEMP/jassim-screenshots/jassim-launch.png"
+  export SMOKE_DASHBOARD_SCREENSHOT="$RUNNER_TEMP/jassim-screenshots/jassim-dashboard.png"
   export SMOKE_UI="$RUNNER_TEMP/jassim-screenshots/jassim-ui.xml"
   python - "$SMOKE_RESULT" <<'PY'
 import json, os, sys, time
@@ -53,6 +54,7 @@ data={
   "created_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
   "tests": json.loads(os.environ.get("SMOKE_TESTS_JSON","[]")),
   "evidence": {"screenshot_present": present("SMOKE_SCREENSHOT"),
+               "dashboard_screenshot_present": present("SMOKE_DASHBOARD_SCREENSHOT"),
                "ui_hierarchy_present": present("SMOKE_UI")}
 }
 p.write_text(json.dumps(data, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
@@ -355,6 +357,10 @@ assert_ui_text "استوديو الصور الذكي"
 tap_visible_text "فتح القائمة"
 tap_visible_text "الدردشة"
 assert_ui_text "كيف يمكنني مساعدتك؟"
+
+# Capture the actual chat workspace before the unauthenticated send test opens the account gate.
+adb -s "$SERIAL" exec-out screencap -p > "$RUNNER_TEMP/jassim-screenshots/jassim-dashboard.png" || fail "Could not capture dashboard screenshot"
+[[ -s "$RUNNER_TEMP/jassim-screenshots/jassim-dashboard.png" ]] || fail "Dashboard screenshot artifact is empty"
 
 # The voice control is tested as a live tap. Speech recognition availability
 # varies by Android WebView; the chat must remain responsive either way.
