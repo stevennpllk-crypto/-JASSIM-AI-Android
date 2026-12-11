@@ -178,10 +178,18 @@ def check_connection() -> None:
                     f"{endpoint} returned HTTP {status}; readiness={'ready' if good else 'not confirmed'}",
                     json.dumps({k: payload.get(k) for k in ("ready", "engine", "ollama_reachable", "model_ready") if k in payload}),
                     "Check service process, reverse proxy, Ollama reachability, and configured model.")
+            except urllib.error.HTTPError as exc:
+                # Live service failures are reported as warnings here because the
+                # dedicated CI readiness gate below performs the authoritative,
+                # retrying check. Diagnostics must not prevent APK/emulator tests
+                # from running merely because a deployment is temporarily busy.
+                add("WARN", "ENDPOINT_HTTP_STATUS", "runtime",
+                    f"{endpoint} returned HTTP {exc.code}; dedicated readiness gate will verify service availability",
+                    recommendation="Inspect the service response and Railway logs if the readiness gate also fails.")
             except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-                add("ERROR", "ENDPOINT_UNREACHABLE", "runtime",
-                    f"{endpoint} could not be verified ({type(exc).__name__})",
-                    recommendation="Check host availability, HTTPS certificate, tunnel, and server logs.")
+                add("WARN", "ENDPOINT_UNREACHABLE", "runtime",
+                    f"{endpoint} could not be verified ({type(exc).__name__}); dedicated readiness gate will verify service availability",
+                    recommendation="Inspect host availability, HTTPS certificate, tunnel, and server logs if the readiness gate also fails.")
     except (json.JSONDecodeError, OSError) as exc:
         add("ERROR", "CONNECTION_JSON", "runtime", "Connection registry is invalid", str(exc))
 
