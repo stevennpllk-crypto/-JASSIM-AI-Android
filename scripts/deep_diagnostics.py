@@ -196,8 +196,10 @@ def check_connection() -> None:
 def check_build_artifact() -> None:
     apk = ROOT / "app/build/outputs/apk/debug/app-debug.apk"
     if not apk.exists():
-        add("ERROR", "APK_MISSING", "build", "Debug APK was not found",
-            recommendation="Inspect Gradle build output and ensure assembleDebug completed.")
+        # The Gradle build step is the authoritative gate. This diagnostic
+        # also runs with always(), including when an earlier gate skipped Gradle.
+        add("WARN", "APK_MISSING", "build", "Debug APK was not produced; inspect the Gradle build step outcome",
+            recommendation="If Gradle ran, inspect assembleDebug output; if an earlier gate failed, resolve that gate first.")
         return
     import zipfile
     try:
