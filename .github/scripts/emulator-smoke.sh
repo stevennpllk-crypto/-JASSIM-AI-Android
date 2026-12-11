@@ -155,15 +155,19 @@ PY
 }
 
 dashboard_rendered=false
-for attempt in $(seq 1 45); do
-  recover_launcher_anr
+for attempt in $(seq 1 30); do
+  # Avoid two full UIAutomator dumps per poll. Check the known launcher ANR
+  # periodically while checking dashboard rendering on every pass.
+  if (( attempt == 1 || attempt % 5 == 0 )); then
+    recover_launcher_anr
+  fi
   adb -s "$SERIAL" shell uiautomator dump /sdcard/jassim-ui.xml >/dev/null 2>&1 || true
   adb -s "$SERIAL" pull /sdcard/jassim-ui.xml "$UI_XML" >/dev/null 2>&1 || true
   if [[ -s "$UI_XML" ]] && grep -Eqi 'SUPERCOMPUTER|أدوات سريعة|الدردشة الذكية' "$UI_XML"; then
     dashboard_rendered=true
     break
   fi
-  sleep 2
+  sleep 1
 done
 if [[ "$dashboard_rendered" != "true" ]]; then
   fail "Android app launched but the reference Supercomputer dashboard was not detected in the rendered WebView"
@@ -257,7 +261,7 @@ assert_ui_text() {
   local needle="$1"
   # WebView accessibility updates can lag behind a successful tap on a cold emulator.
   # Poll the live hierarchy instead of treating a one-second stale dump as a UI failure.
-  for attempt in $(seq 1 10); do
+  for attempt in $(seq 1 6); do
     dump_ui || true
     if [[ -s "$UI_XML" ]] && grep -Fq "$needle" "$UI_XML"; then
       echo "Verified UI state after interaction: $needle"
@@ -446,7 +450,7 @@ assert_unauthenticated_send_is_gated() {
   # The CI emulator intentionally has no user credentials. Verify the real
   # submit handler accepts the message, clears the composer, and opens the
   # account gate instead of pretending an assistant response was generated.
-  for attempt in $(seq 1 20); do
+  for attempt in $(seq 1 12); do
     dump_ui || true
     if [[ -s "$UI_XML" ]] && python - "$UI_XML" <<'PY'
 import sys, xml.etree.ElementTree as ET
