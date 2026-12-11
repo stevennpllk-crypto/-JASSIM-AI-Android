@@ -110,6 +110,7 @@ jobs:
           import json
           import time
           from pathlib import Path
+          from urllib.error import HTTPError
           from urllib.request import urlopen
           registry = json.loads(Path("dashboard/connection.json").read_text(encoding="utf-8"))
           if registry.get("status") not in ("configured", "online"):
@@ -125,6 +126,15 @@ jobs:
                       raise RuntimeError("Private JASSIM model readiness was not confirmed")
                   print("JASSIM_PRIVATE_MODEL_READY:", data.get("engine"))
                   break
+              except HTTPError as exc:
+                  # A client error (especially 404) is a permanent endpoint/configuration
+                  # problem, not a transient startup delay: fail this optional probe fast.
+                  if 400 <= exc.code < 500:
+                      raise RuntimeError(f"Non-retryable readiness HTTP {exc.code}") from exc
+                  if attempt == 5:
+                      raise
+                  print(f"Readiness attempt {attempt + 1}/6 failed: HTTP {exc.code}")
+                  time.sleep(3)
               except Exception as exc:
                   if attempt == 5:
                       raise
