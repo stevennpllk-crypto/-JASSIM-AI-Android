@@ -100,20 +100,20 @@ printf '%s\n' "$start_output"
 echo "am start exit status: $start_status"
 
 process=""
-for attempt in $(seq 1 30); do
+for attempt in $(seq 1 60); do
   process="$(adb -s "$SERIAL" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true)"
   [[ -n "$process" ]] && break
-  sleep 1
+  sleep 0.5
 done
-[[ -n "$process" ]] || fail "JASSIM process did not stay alive after MainActivity launch"
+[[ -n "$process"]] || fail "JASSIM process did not stay alive after MainActivity launch"
 
 resumed=""
-for attempt in $(seq 1 15); do
+for attempt in $(seq 1 30); do
   resumed="$(adb -s "$SERIAL" shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -n 1 | tr -d '\r' || true)"
   if printf '%s' "$resumed" | grep -Fq "$ACTIVITY"; then
     break
   fi
-  sleep 1
+  sleep 0.5
 done
 printf 'Resumed activity: %s\n' "$resumed"
 printf '%s' "$resumed" | grep -Fq "$ACTIVITY" || fail "MainActivity is not the resumed foreground activity"
@@ -155,7 +155,7 @@ PY
 }
 
 dashboard_rendered=false
-for attempt in $(seq 1 30); do
+for attempt in $(seq 1 60); do
   # Capture one hierarchy per poll, then reuse it for both launcher recovery
   # and dashboard detection instead of issuing duplicate ADB dump/pull calls.
   adb -s "$SERIAL" shell uiautomator dump --compressed /sdcard/jassim-ui.xml >/dev/null 2>&1 || true
@@ -167,7 +167,7 @@ for attempt in $(seq 1 30); do
     dashboard_rendered=true
     break
   fi
-  sleep 1
+  sleep 0.5
 done
 if [[ "$dashboard_rendered" != "true" ]]; then
   fail "Android app launched but the reference Supercomputer dashboard was not detected in the rendered WebView"
@@ -260,13 +260,13 @@ assert_ui_text() {
   local needle="$1"
   # WebView accessibility updates can lag behind a successful tap on a cold emulator.
   # Poll the live hierarchy instead of treating a one-second stale dump as a UI failure.
-  for attempt in $(seq 1 6); do
+  for attempt in $(seq 1 12); do
     dump_ui || true
     if [[ -s "$UI_XML" ]] && grep -Fq "$needle" "$UI_XML"; then
       echo "Verified UI state after interaction: $needle"
       return 0
     fi
-    sleep 1
+    sleep 0.5
   done
   fail "Expected UI text did not appear after interaction (after 10 refresh attempts): $needle"
 }
