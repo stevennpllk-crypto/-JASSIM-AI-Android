@@ -206,5 +206,14 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('claims.get("email_verified") not in (True, "true")', server)
         self.assertIn('google_identities', (ROOT / "backend" / "storage.py").read_text(encoding="utf-8"))
 
+
+    def test_android_native_picker_mime_types_match_dashboard_csv_json_support(self):
+        activity = (ROOT / "app" / "src" / "main" / "java" / "com" / "jassim" / "ai" / "MainActivity.java").read_text(encoding="utf-8")
+        self.assertIn('"text/csv"', activity)
+        self.assertIn('"application/json"', activity)
+        self.assertIn('text/csv', self.html)
+        self.assertIn('application/json', self.html)
+
+
 if __name__ == "__main__":
     unittest.main()
