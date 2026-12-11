@@ -11,7 +11,12 @@ dump_diagnostics() {
   adb devices -l || true
   adb -s "$SERIAL" shell getprop sys.boot_completed || true
   adb -s "$SERIAL" logcat -b crash -d -v threadtime || true
-  adb -s "$SERIAL" logcat -d -v threadtime -s AndroidRuntime ActivityManager ActivityTaskManager System.err || true
+  adb -s "$SERIAL" logcat -d -v threadtime -s AndroidRuntime ActivityManager ActivityTaskManager System.err chromium WebViewConsole || true
+  echo "=== Last Android ANR report (best effort) ==="
+  adb -s "$SERIAL" shell dumpsys activity lastanr || true
+  echo "=== App CPU and memory snapshot ==="
+  adb -s "$SERIAL" shell dumpsys cpuinfo | head -n 80 || true
+  adb -s "$SERIAL" shell dumpsys meminfo "$PACKAGE" || true
   adb -s "$SERIAL" shell dumpsys package "$PACKAGE" || true
   adb -s "$SERIAL" shell dumpsys activity activities | tail -n 120 || true
   echo "::endgroup::"
@@ -64,6 +69,11 @@ record_test() {
 fail() {
   SMOKE_STATUS="failed"
   echo "::error::$1"
+  mkdir -p "$RUNNER_TEMP/jassim-screenshots"
+  # Preserve the actual failure screen before any recovery tap or emulator teardown.
+  adb -s "$SERIAL" exec-out screencap -p > "$RUNNER_TEMP/jassim-screenshots/jassim-failure.png" 2>/dev/null || true
+  adb -s "$SERIAL" shell uiautomator dump --compressed /sdcard/jassim-failure-ui.xml >/dev/null 2>&1 || true
+  adb -s "$SERIAL" pull /sdcard/jassim-failure-ui.xml "$RUNNER_TEMP/jassim-screenshots/jassim-failure-ui.xml" >/dev/null 2>&1 || true
   dump_diagnostics
   exit 1
 }
