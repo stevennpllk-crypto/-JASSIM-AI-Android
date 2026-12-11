@@ -153,11 +153,7 @@ jobs:
         run: gradle --no-daemon --parallel assembleDebug
       - name: Run JASSIM deep post-build diagnostics
         if: always()
-        run: python - <<'PY'
-          import subprocess, sys
-          result = subprocess.run([sys.executable, "scripts/deep_diagnostics.py", "--phase", "postbuild"])
-          raise SystemExit(result.returncode)
-          PY
+        run: python scripts/deep_diagnostics.py --phase postbuild
       - name: Verify APK package
         run: |
           python - <<'PY'
