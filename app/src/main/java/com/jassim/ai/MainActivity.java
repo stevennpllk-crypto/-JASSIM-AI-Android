@@ -106,7 +106,7 @@ public class MainActivity extends Activity {
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
                 intent.setType("*/*");
                 intent.putExtra(Intent.EXTRA_MIME_TYPES,
-                    new String[] {"text/plain", "text/markdown", "application/octet-stream"});
+                    new String[] {"text/plain", "text/markdown", "text/csv", "application/json", "application/octet-stream"});
                 try {
                     startActivityForResult(intent, FILE_CHOOSER_REQUEST);
                 } catch (Exception error) {
