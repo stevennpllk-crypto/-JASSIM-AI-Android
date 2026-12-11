@@ -77,3 +77,19 @@ Deliver an Arabic-first Android and web assistant with a ChatGPT-like conversati
 ## Immediate next action
 
 Complete Phase 1 by inspecting the latest CI run and artifacts, fixing the first reproducible failure, and obtaining a clean emulator run. Only then proceed to Phase 2.
+
+
+## Parallel completion batch — 2026-12-11
+
+Tracking issue: https://github.com/stevennpllk-crypto/-JASSIM-AI-Android/issues/60
+
+Start independent workstreams together where their inputs are available:
+1. UI interaction/accessibility audit and conversation lifecycle tests.
+2. Account/session edge cases; Google OAuth remains gated on a valid Google Cloud Web Client ID and exact authorized origin.
+3. Attachment contract and extraction (TXT/Markdown/CSV/JSON first, then bounded PDF/DOCX); Android voice and Web Speech transcription verification. Image understanding stays disabled until a private vision model and request contract are proven.
+4. Reliability/security: diagnostic repair recommendations only, structured redacted logs, request IDs, retry/rate limits, account isolation, backup/restore tests.
+5. Knowledge citations, conversation search/export, and permission-tested deterministic tools.
+6. Arabic/Tunisian Arabic model-quality, latency, and memory benchmarks.
+7. Self-hosted API/Ollama operations, persistent storage, HTTPS, health/readiness/inference/CORS, and release/rollback documentation.
+
+The backend, dashboard static checks, and private runtime checks are independent candidates for parallel CI jobs. APK build and emulator smoke are a dependent lane; the emulator must not start until an APK exists. Production/OAuth integration is gated on external configuration. Record each lane as complete only with test or deployment evidence. Keep all work on the feature branch; no paid resources and no automatic merge.
