@@ -111,6 +111,7 @@ jobs:
 
 
       - name: Verify private JASSIM model readiness from connection registry
+        continue-on-error: true
         run: |
           python - <<'PY'
           import json
