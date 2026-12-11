@@ -89,7 +89,10 @@ jobs:
           PY
 
 
+      # Production availability is an external deployment concern, not an APK build prerequisite.
+      # Set repository variable JASSIM_VERIFY_PRODUCTION=true to enable this live gate.
       - name: Verify private JASSIM model readiness from connection registry
+        if: ${{ vars.JASSIM_VERIFY_PRODUCTION == 'true' }}
         run: |
           python - <<'PY'
           import json
