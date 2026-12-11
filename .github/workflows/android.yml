@@ -206,17 +206,17 @@ jobs:
           ls -l /dev/kvm
 
       - name: Android Emulator install and launch smoke test
-        timeout-minutes: 25
+        timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-boot-timeout: 900
+          emulator-boot-timeout: 600
           disable-linux-hw-accel: false
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 4
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 4096 -cores 4
           script: bash "$GITHUB_WORKSPACE/.github/scripts/emulator-smoke.sh"
 
       - name: Run JASSIM deep post-run diagnostics
