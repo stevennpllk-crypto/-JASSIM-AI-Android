@@ -21,18 +21,24 @@ class SinglePrivateEngineTest(unittest.TestCase):
 
     def test_android_connection_is_private_only_and_has_no_implicit_railway_default(self):
         android = ANDROID_CHAT.read_text(encoding="utf-8")
+        dashboard = DASHBOARD_JS.read_text(encoding="utf-8")
+        dashboard_html = DASHBOARD_HTML.read_text(encoding="utf-8")
         self.assertNotIn("DEFAULT_SERVER_URL", android)
         self.assertNotIn("jassim-ai-core-final-production.up.railway.app", android)
-        self.assertNotIn("خدمة ذكاء اصطناعي عامة مجانية", android)
-        self.assertNotIn("الخدمة الاحتياطية متاحة", android)
+        self.assertNotIn("api.jarvisclaw.ai", android)
+        self.assertNotIn("api.groq.com", android)
         self.assertIn("لن تُرسل رسائلك إلى أي مزوّد خارجي", android)
-        self.assertIn('prefs.getString("endpoint", "")', android)
-        self.assertIn("DISCOVERY_URL", android)
-        self.assertIn('"configured".equals(registryStatus)', android)
+        self.assertIn("WebViewAssetLoader", android)
+        self.assertIn("stevennpllk-crypto.github.io", android)
+        self.assertIn('webView.loadUrl("https://" + ASSET_HOST + "/assets/index.html")', android)
+        self.assertIn("async function discoverPrivateServer()", dashboard)
+        self.assertIn('fetch("./connection.json"', dashboard)
+        self.assertIn('candidate.startsWith("https://")', dashboard)
         self.assertNotIn("endpointDialog", android)
         self.assertNotIn("your-server.trycloudflare.com", android)
-        self.assertNotIn("رمز إداري قديم", android)
-        self.assertIn("خادم JASSIM الخاص غير منشور حالياً", android)
+        self.assertNotIn('id="endpoint"', dashboard_html)
+        self.assertIn('id="googleSignInButton"', dashboard_html)
+        self.assertNotIn('id="saveEndpoint"', dashboard_html)
 
     def test_clients_have_no_provider_evaluation_controls(self):
         android = ANDROID_CHAT.read_text(encoding="utf-8")
@@ -55,7 +61,8 @@ class SinglePrivateEngineTest(unittest.TestCase):
         self.assertNotIn("JASSIM_ALLOW_EXTERNAL_CHAT", source)
         self.assertNotIn("JASSIM_ALLOW_EXTERNAL_NPC_CHAT", source)
         self.assertNotIn("api.groq.com", source)
-        self.assertIn('return ask_ollama(messages), "ollama"', source)
+        self.assertIn('return ask_ollama(messages, agent_id), "ollama"', source)
+        self.assertIn('agents.system_prompt(SYSTEM_PROMPT, agent_id)', source)
 
     def test_unavailable_private_model_never_routes_elsewhere(self):
         source = SERVER.read_text(encoding="utf-8")
