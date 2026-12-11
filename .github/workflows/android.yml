@@ -21,7 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       runtime: ${{ steps.filter.outputs.runtime }}
-      ui: ${{ steps.filter.outputs.ui }}
+      ui: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.ui == 'true' }}
+      android: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.android == 'true' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -36,6 +37,16 @@ jobs:
             ui:
               - 'app/**'
               - 'dashboard/**'
+              - '.github/scripts/emulator-smoke.sh'
+              - '.github/workflows/android.yml'
+            android:
+              - 'app/**'
+              - 'dashboard/**'
+              - 'gradle/**'
+              - 'gradlew'
+              - '*.gradle'
+              - '*.gradle.kts'
+              - 'gradle.properties'
               - '.github/scripts/emulator-smoke.sh'
               - '.github/workflows/android.yml'
 
@@ -170,6 +181,8 @@ jobs:
 
   android-build:
     name: Build and verify Android APK
+    needs: detect-runtime-changes
+    if: needs.detect-runtime-changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
