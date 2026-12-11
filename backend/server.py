@@ -35,14 +35,15 @@ HOST = os.environ.get("JASSIM_HOST", "127.0.0.1")
 PORT = int(os.environ.get("JASSIM_PORT", "8787"))
 # Exact browser origins allowed to call the authenticated dashboard API.
 # Comma-separated entries support the hosted dashboard and its Android WebView asset origin.
-CORS_ORIGINS = {
+# Always retain the exact first-party origin used by both GitHub Pages and
+# the Android WebViewAssetLoader. Deployment overrides may add trusted origins,
+# but must not accidentally remove the app's own origin.
+CORS_ORIGINS = {"https://stevennpllk-crypto.github.io"}
+CORS_ORIGINS.update(
     item.strip().rstrip("/")
-    for item in (os.environ.get(
-        "JASSIM_CORS_ORIGIN",
-        "https://stevennpllk-crypto.github.io",
-    ) or "https://stevennpllk-crypto.github.io").split(",")
+    for item in os.environ.get("JASSIM_CORS_ORIGIN", "").split(",")
     if item.strip()
-}
+)
 API_TOKEN = os.environ.get("JASSIM_API_TOKEN", "").strip()
 OLLAMA_URL = os.environ.get("JASSIM_OLLAMA_URL", "http://127.0.0.1:11434")
 validate_ollama_url(OLLAMA_URL)
