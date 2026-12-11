@@ -134,7 +134,6 @@ jobs:
 
   android-build:
     name: Build and verify Android APK
-    needs: [validate, private-runtime]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
