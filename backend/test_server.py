@@ -391,6 +391,41 @@ class ServerSmokeTest(unittest.TestCase):
                     self.assertEqual(response.status, 204)
                     self.assertEqual(response.read(), b"")
 
+                # The official Android WebView origin must pass a real preflight,
+                # while unrelated origins must not receive CORS permission.
+                official_origin = "https://stevennpllk-crypto.github.io"
+                preflight = Request(
+                    base + "/api/chat",
+                    headers={
+                        "Origin": official_origin,
+                        "Access-Control-Request-Method": "POST",
+                        "Access-Control-Request-Headers": "authorization,content-type"
+                    },
+                    method="OPTIONS"
+                )
+                with urlopen(preflight, timeout=3) as response:
+                    self.assertEqual(response.status, 204)
+                    self.assertEqual(response.headers.get("Access-Control-Allow-Origin"), official_origin)
+                    self.assertIn("POST", response.headers.get("Access-Control-Allow-Methods", ""))
+                    allowed_headers = {
+                        item.strip().lower()
+                        for item in response.headers.get("Access-Control-Allow-Headers", "").split(",")
+                    }
+                    self.assertTrue({"authorization", "content-type"}.issubset(allowed_headers))
+
+                untrusted_preflight = Request(
+                    base + "/api/chat",
+                    headers={
+                        "Origin": "https://untrusted.example",
+                        "Access-Control-Request-Method": "POST",
+                        "Access-Control-Request-Headers": "authorization,content-type"
+                    },
+                    method="OPTIONS"
+                )
+                with urlopen(untrusted_preflight, timeout=3) as response:
+                    self.assertEqual(response.status, 204)
+                    self.assertIsNone(response.headers.get("Access-Control-Allow-Origin"))
+
                 with self.assertRaises(Exception) as providers_error:
                     urlopen(base + "/api/providers", timeout=3)
                 self.assertEqual(getattr(providers_error.exception, "code", None), 404)
