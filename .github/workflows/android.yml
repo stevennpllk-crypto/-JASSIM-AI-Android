@@ -9,12 +9,30 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: jassim-android-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
+  detect-runtime-changes:
+    name: Detect private runtime changes
+    runs-on: ubuntu-latest
+    outputs:
+      runtime: ${{ steps.filter.outputs.runtime }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Detect Docker and backend changes
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            runtime:
+              - 'Dockerfile'
+              - 'backend/**'
+
   validate:
     name: Backend, dashboard and source validation
     runs-on: ubuntu-latest
@@ -87,6 +105,8 @@ jobs:
 
   private-runtime:
     name: Private Ollama runtime validation
+    needs: detect-runtime-changes
+    if: needs.detect-runtime-changes.outputs.runtime == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
