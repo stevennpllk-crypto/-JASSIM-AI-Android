@@ -144,3 +144,16 @@ Pull request: #59
 - Not covered by this smoke test: completed file upload and model ingestion, actual speech recognition/transcription, real Google OAuth sign-in, and signed Release packaging.
 - APK artifact `JASSIM-AI-debug-APK` downloaded and integrity-checked locally; SHA-256: `3a14d1346cc5267fef6b4299d9b244960f80ee795c0a0c5fcb6e42fc4c251d41`.
 - PR #59 remains open and draft; no merge to `main` was performed.
+
+
+## 2026-12-11 — Parallel completion batch registered
+
+- [x] Created tracking issue #60 to register all remaining workstreams: UI interaction/accessibility; account and OAuth edge cases; attachments and voice; reliability/security; knowledge/tools; model benchmarks; and self-hosted operations/release readiness.
+- [ ] Start independent validation lanes together where possible; APK build precedes emulator smoke, and live OAuth/production checks remain gated on valid external configuration.
+- [ ] Expand supported attachment handling beyond text only after defining bounded PDF/DOCX extraction and adding security tests.
+- [ ] Verify real voice transcription separately from merely tapping the microphone control.
+- [ ] Complete the all-enabled-controls audit and diagnostic repair recommendations; recommendations must not mutate services or user data automatically.
+- [ ] Complete account isolation, redacted observability, backup/restore, knowledge citations, conversation search/export, and model benchmark evidence.
+- [ ] Keep PR #59 as Draft; do not merge, deploy paid resources, or claim a workstream complete without evidence.
+
+The current CSV/JSON MIME picker fix is committed as `52dceb895d8742d4678483a4301296f958a17b8c`. Its CI run `48686798924` was still in progress at batch registration; do not overwrite its result with assumptions.
