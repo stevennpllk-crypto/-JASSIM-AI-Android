@@ -126,8 +126,8 @@ UI_XML="$RUNNER_TEMP/jassim-screenshots/jassim-ui.xml"
 # dialog over the app. Recover only that launcher dialog; never dismiss JASSIM
 # errors or silently accept a failed dashboard render.
 recover_launcher_anr() {
-  adb -s "$SERIAL" shell uiautomator dump --compressed /sdcard/jassim-ui.xml >/dev/null 2>&1 || return 0
-  adb -s "$SERIAL" pull /sdcard/jassim-ui.xml "$UI_XML" >/dev/null 2>&1 || return 0
+  # Reuse the hierarchy captured by the caller's current poll. A second
+  # UIAutomator dump here duplicates the dashboard poll and adds ADB latency.
   [[ -s "$UI_XML" ]] || return 0
   if ! grep -Fq "Pixel Launcher isn't responding" "$UI_XML"; then
     return 0
@@ -156,13 +156,13 @@ PY
 
 dashboard_rendered=false
 for attempt in $(seq 1 30); do
-  # Avoid two full UIAutomator dumps per poll. Check the known launcher ANR
-  # periodically while checking dashboard rendering on every pass.
+  # Capture one hierarchy per poll, then reuse it for both launcher recovery
+  # and dashboard detection instead of issuing duplicate ADB dump/pull calls.
+  adb -s "$SERIAL" shell uiautomator dump --compressed /sdcard/jassim-ui.xml >/dev/null 2>&1 || true
+  adb -s "$SERIAL" pull /sdcard/jassim-ui.xml "$UI_XML" >/dev/null 2>&1 || true
   if (( attempt == 1 || attempt % 5 == 0 )); then
     recover_launcher_anr
   fi
-  adb -s "$SERIAL" shell uiautomator dump --compressed /sdcard/jassim-ui.xml >/dev/null 2>&1 || true
-  adb -s "$SERIAL" pull /sdcard/jassim-ui.xml "$UI_XML" >/dev/null 2>&1 || true
   if [[ -s "$UI_XML" ]] && grep -Eqi 'SUPERCOMPUTER|أدوات سريعة|الدردشة الذكية' "$UI_XML"; then
     dashboard_rendered=true
     break
