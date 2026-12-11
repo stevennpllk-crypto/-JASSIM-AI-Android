@@ -155,6 +155,12 @@ def check_connection() -> None:
     try:
         data = json.loads(registry.read_text(encoding="utf-8"))
         url = str(data.get("url", "")).strip().rstrip("/")
+        registry_status = str(data.get("status", "")).strip().lower()
+        if registry_status == "unavailable" and not url:
+            add("WARN", "PRIVATE_RUNTIME_NOT_PROVISIONED", "runtime",
+                "Private runtime is intentionally marked unavailable; no unverified endpoint will be contacted",
+                recommendation="Configure a verified free HTTPS host and private Ollama runtime, then set the registry to configured only after /health and /ready pass.")
+            return
         if not url.startswith("https://"):
             add("ERROR", "CONNECTION_HTTPS", "runtime",
                 "Configured service URL is absent or is not HTTPS",
