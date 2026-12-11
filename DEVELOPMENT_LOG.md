@@ -131,3 +131,16 @@ Pull request: #59
 - CI artifacts were produced: `JASSIM-AI-debug-APK`, `JASSIM-Android-emulator-visual-evidence`, `JASSIM-Deep-Diagnostics-Report`, and `JASSIM-Android-emulator-diagnostics` (all reported unexpired at inspection time).
 - PR #59 remains open and draft, targeting `feature/observability-request-ids`; no merge to `main` was performed.
 - Remaining validation: real Google OAuth configuration and sign-in, end-to-end attachment upload, actual speech transcription, and signed Release packaging.
+
+
+## 2026-12-10 — CI run 48649599171: Android smoke and diagnostics verified
+
+- Commit: `08b8bfffdc41eac08e54be47f0b68851ccf3f372`.
+- GitHub Actions build job: **success**; signed-release job: **skipped** (release signing is not configured/enabled).
+- Pre-build diagnostics: 17 checks, 0 errors, 1 warning (`adb` absent during the pre-build phase). The Android smoke job subsequently installed/used SDK ADB successfully.
+- Post-build diagnostics: 9 checks, 0 errors, 0 warnings. APK integrity passed; APK size 1,220,419 bytes.
+- Post-run diagnostics: 12 checks, 0 errors, 0 warnings. Private API `/health` and `/ready` both returned HTTP 200; private Ollama was reachable and its configured model was ready.
+- Android emulator smoke: passed, exit code 0. Verified APK installation and foreground activity, WebView rendering, navigation/workspace/return-to-chat controls, Android system file picker opening from attachment control, voice-control tap without UI regression, chat composer input, and unauthenticated account gate. Screenshot and UI hierarchy were captured.
+- Not covered by this smoke test: completed file upload and model ingestion, actual speech recognition/transcription, real Google OAuth sign-in, and signed Release packaging.
+- APK artifact `JASSIM-AI-debug-APK` downloaded and integrity-checked locally; SHA-256: `3a14d1346cc5267fef6b4299d9b244960f80ee795c0a0c5fcb6e42fc4c251d41`.
+- PR #59 remains open and draft; no merge to `main` was performed.
