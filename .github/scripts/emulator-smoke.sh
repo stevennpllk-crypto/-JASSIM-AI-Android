@@ -177,10 +177,9 @@ fi
 # This is a real tap test, not only a DOM/ID or process-start check.
 UI_XML="$RUNNER_TEMP/jassim-screenshots/jassim-ui.xml"
 dump_ui() {
-  # The Pixel Launcher can show a transient system ANR after the dashboard has
-  # rendered. Recover that known system dialog before every UI interaction,
-  # not only during the initial dashboard-render wait.
-  recover_launcher_anr
+  # The initial dashboard-render loop already handles the known Pixel Launcher
+  # ANR. Do not perform a second full UIAutomator dump before every interaction:
+  # the dashboard has been verified and each caller refreshes the hierarchy.
   adb -s "$SERIAL" shell uiautomator dump --compressed /sdcard/jassim-ui.xml >/dev/null 2>&1 || return 1
   adb -s "$SERIAL" pull /sdcard/jassim-ui.xml "$UI_XML" >/dev/null 2>&1 || return 1
   [[ -s "$UI_XML" ]]
@@ -254,8 +253,8 @@ tap_visible_text() {
     fail "Visible clickable control not found after scrolling to page top: $needle"
   fi
   adb -s "$SERIAL" shell input tap $point || fail "Tap failed: $needle"
-  sleep 1
-  dump_ui || fail "Could not read Android UI after tapping: $needle"
+  # The next assertion or tap obtains a fresh hierarchy. Avoid an immediate
+  # duplicate dump here; it adds an adb round-trip without validating a state.
 }
 assert_ui_text() {
   local needle="$1"
