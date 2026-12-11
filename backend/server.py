@@ -11,6 +11,7 @@ import re
 import select
 import socket
 import hmac
+import secrets
 import urllib.request
 import urllib.error
 from ollama_transport import build_ollama_opener, validate_ollama_url
@@ -110,6 +111,21 @@ SYSTEM_PROMPT = """أنت JASSIM AI، مساعد مستقل عالي الجود�
 26. عند التصحيح، اعرض النص المصحح بوضوح، ولا تغيّر أسلوب الكاتب إلا إذا طلب ذلك. وعند التبسيط، لا تحذف التحذيرات أو الشروط المهمة.
 27. لا تدّعِ أنك أجريت بحثاً أو نفذت إجراءً خارجياً أو حفظت معلومة إذا لم يحدث ذلك فعلاً.
 """
+
+def health_diagnostics(model_state, api_token_configured=True):
+    """Return safe, separate API, Ollama, model, and inference status fields."""
+    reachable = bool(model_state.get("reachable"))
+    model_available = bool(model_state.get("model_ready"))
+    authenticated = bool(api_token_configured)
+    return {
+        "api": "online",
+        "ollama": "reachable" if reachable else "unreachable",
+        "model": "available" if model_available else "missing",
+        "inference": "ready" if reachable and model_available and authenticated else "not_ready",
+        "authentication": "configured" if authenticated else "missing",
+        "model_loaded": bool(model_state.get("model_loaded")),
+    }
+
 
 def private_chat_ready(model_state, api_token_configured=True):
     """Require both the private model and API authentication configuration."""
@@ -555,6 +571,11 @@ def generate_answer(messages):
 class Handler(BaseHTTPRequestHandler):
     server_version = "JASSIM-AI/0.6.0"
 
+    def handle_one_request(self):
+        # A fresh opaque correlation ID is generated for every HTTP request.
+        self.request_id = secrets.token_hex(8)
+        return super().handle_one_request()
+
     def client_disconnected(self):
         """Detect a closed downstream TCP connection before persisting a streamed turn."""
         try:
@@ -698,7 +719,29 @@ class Handler(BaseHTTPRequestHandler):
         super().send_error(code, message, explain)
 
     def log_message(self, fmt, *args):
-        print("[JASSIM] " + (fmt % args))
+        # Log only the URL path, never query parameters which may contain tokens.
+        try:
+            request_line = str(args[0]) if args else ""
+            parts = request_line.split()
+            method = parts[0] if len(parts) > 0 else getattr(self, "command", "")
+            path = urlparse(parts[1]).path if len(parts) > 1 else urlparse(getattr(self, "path", "/")).path
+            status = int(args[1]) if len(args) > 1 and str(args[1]).isdigit() else 0
+            event = {
+                "event": "http_access",
+                "request_id": getattr(self, "request_id", ""),
+                "method": method,
+                "path": path,
+                "status": status,
+            }
+            print(json.dumps(event, ensure_ascii=False, separators=(",", ":")), flush=True)
+        except Exception:
+            print(json.dumps({
+                "event": "http_access",
+                "request_id": getattr(self, "request_id", ""),
+                "method": getattr(self, "command", ""),
+                "path": urlparse(getattr(self, "path", "/")).path,
+                "status": 0,
+            }), flush=True)
 
     def send_json(self, status, payload):
         raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -720,6 +763,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         self.send_header("Vary", "Origin")
+        if getattr(self, "request_id", None):
+            self.send_header("X-Request-ID", self.request_id)
         super().end_headers()
 
     def current_identity(self):
