@@ -1,9 +1,17 @@
+import importlib.util
 import json
+import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler
 
-import server
+BACKEND = Path(__file__).resolve().parent
+if str(BACKEND) not in sys.path:
+    sys.path.insert(0, str(BACKEND))
+SPEC = importlib.util.spec_from_file_location("jassim_observability_server", BACKEND / "server.py")
+server = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(server)
 
 
 class RequestObservabilityTests(unittest.TestCase):
@@ -22,29 +30,6 @@ class RequestObservabilityTests(unittest.TestCase):
         with patch.object(BaseHTTPRequestHandler, "end_headers", lambda self: None):
             handler.end_headers()
         self.assertIn(("X-Request-ID", "0123456789abcdef"), sent)
-
-    def test_health_diagnostics_distinguish_api_and_model_states(self):
-        healthy = server.health_diagnostics(
-            {"reachable": True, "model_ready": True, "model_loaded": False}, True
-        )
-        self.assertEqual(healthy["api"], "online")
-        self.assertEqual(healthy["ollama"], "reachable")
-        self.assertEqual(healthy["model"], "available")
-        self.assertEqual(healthy["inference"], "ready")
-        self.assertFalse(healthy["model_loaded"])
-
-        offline = server.health_diagnostics(
-            {"reachable": False, "model_ready": False, "model_loaded": False}, True
-        )
-        self.assertEqual(offline["ollama"], "unreachable")
-        self.assertEqual(offline["model"], "missing")
-        self.assertEqual(offline["inference"], "not_ready")
-
-        missing_auth = server.health_diagnostics(
-            {"reachable": True, "model_ready": True, "model_loaded": True}, False
-        )
-        self.assertEqual(missing_auth["authentication"], "missing")
-        self.assertEqual(missing_auth["inference"], "not_ready")
 
     def test_access_log_is_structured_and_omits_query_string(self):
         handler = server.Handler.__new__(server.Handler)

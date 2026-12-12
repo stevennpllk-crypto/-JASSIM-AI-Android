@@ -81,6 +81,12 @@ def ensure_schema(db, sqlite_path=None):
                     expires_at TEXT NOT NULL,
                     revoked_at TEXT
                 )""",
+                """CREATE TABLE IF NOT EXISTS google_identities (
+                    google_sub TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL UNIQUE,
+                    email_normalized TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )""",
                 "CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)",
                 """CREATE TABLE IF NOT EXISTS user_memories (
                     user_id TEXT PRIMARY KEY,
@@ -94,6 +100,17 @@ def ensure_schema(db, sqlite_path=None):
                     updated_at TEXT NOT NULL
                 )""",
                 "CREATE INDEX IF NOT EXISTS idx_conversations_user ON conversations(user_id, updated_at)",
+                """CREATE TABLE IF NOT EXISTS development_tasks (
+                    task_id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    description TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL,
+                    evidence TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )""",
+                "CREATE INDEX IF NOT EXISTS idx_development_tasks_user_updated ON development_tasks(user_id, updated_at)",
                 """CREATE TABLE IF NOT EXISTS schema_migrations (
                     name TEXT PRIMARY KEY,
                     applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -128,6 +145,12 @@ def ensure_schema(db, sqlite_path=None):
                     expires_at TEXT NOT NULL,
                     revoked_at TEXT
                 )""",
+                """CREATE TABLE IF NOT EXISTS google_identities (
+                    google_sub TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL UNIQUE,
+                    email_normalized TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )""",
                 "CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)",
                 """CREATE TABLE IF NOT EXISTS user_memories (
                     user_id TEXT PRIMARY KEY,
@@ -141,6 +164,17 @@ def ensure_schema(db, sqlite_path=None):
                     updated_at TEXT NOT NULL
                 )""",
                 "CREATE INDEX IF NOT EXISTS idx_conversations_user ON conversations(user_id, updated_at)",
+                """CREATE TABLE IF NOT EXISTS development_tasks (
+                    task_id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    description TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL,
+                    evidence TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )""",
+                "CREATE INDEX IF NOT EXISTS idx_development_tasks_user_updated ON development_tasks(user_id, updated_at)",
             ]
         for statement in statements:
             db.execute(statement)
