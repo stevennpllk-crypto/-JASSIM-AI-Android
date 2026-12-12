@@ -382,17 +382,20 @@
     if(state.activeController){state.activeController.abort();return}
     const message=$("chatInput").value.trim();if(!message)return;
     $("chatInput").value="";addBubble(message,"user");
+    // Authentication is the first gate for chat submission, even when the
+    // private runtime has not yet been provisioned. This keeps account setup
+    // discoverable instead of presenting a server-configuration dead end.
+    if(!state.token){
+      addBubble("يلزم تسجيل الدخول قبل إرسال الرسائل. سجّل الدخول أو أنشئ حساباً للمتابعة.","ai");
+      openSettings();
+      return;
+    }
     if(!state.endpoint){addBubble("اربط خادم JASSIM من زر الإعدادات أولاً.","ai");return}
     const btn=e.submitter||$("chatForm").querySelector('button[type="submit"]');
     const controller=new AbortController();state.activeController=controller;
     btn.disabled=false;btn.textContent="إيقاف ■";btn.classList.add("stop-active");
     const answerBubble=addBubble("","ai");let received=false,done=false;
     try{
-      if(!state.token){
-        answerBubble.textContent="يلزم تسجيل الدخول قبل إرسال الرسائل. سجّل الدخول أو أنشئ حساباً للمتابعة.";
-        openSettings();
-        return;
-      }
       const agent=state.agent;state.agent="general";
       const response=await fetch(state.endpoint.replace(/[/]+$/,"")+"/api/chat/stream",{
         method:"POST",signal:controller.signal,
