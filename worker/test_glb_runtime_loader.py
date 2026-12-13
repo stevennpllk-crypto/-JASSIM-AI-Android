@@ -223,6 +223,24 @@ class JASSIMAssetBrowserSourceTests(unittest.TestCase):
         self.assertIn("EditorUtility.RevealInFinder", source)
 
 
+class JASSIMMaterialEditorTests(unittest.TestCase):
+    def test_material_editor_is_project_scoped_and_creates_material_assets(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMMaterialEditorWindow.cs").read_text(encoding="utf-8")
+        self.assertIn('MenuItem("JASSIM/Material Editor")', source)
+        self.assertIn('Assets/JASSIM/Projects/ProjectCatalog.asset', source)
+        self.assertIn('"Assets/JASSIM/Projects/" + project.projectId + "/Assets/Materials"', source)
+        self.assertIn('AssetDatabase.CreateAsset(created, path)', source)
+
+    def test_material_editor_supports_color_metallic_smoothness_and_assignment(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMMaterialEditorWindow.cs").read_text(encoding="utf-8")
+        self.assertIn('ColorField("Base Color"', source)
+        self.assertIn('Slider("Metallic"', source)
+        self.assertIn('Slider("Smoothness"', source)
+        self.assertIn('targetRenderer.sharedMaterial = material', source)
+        self.assertIn('Undo.RecordObject(targetRenderer', source)
+        self.assertIn('Undo.RecordObject(material', source)
+
+
 class JASSIMGlbSceneBridgeTests(unittest.TestCase):
     def test_asset_browser_packages_project_glb_into_streaming_assets(self):
         source = (ROOT / "Assets/JASSIM/Editor/JASSIMAssetBrowserWindow.cs").read_text(encoding="utf-8")
