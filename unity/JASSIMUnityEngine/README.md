@@ -13,6 +13,7 @@ This directory contains the Unity 6 project scaffold and the client-side job run
 - Account-scoped APK storage, SHA-256 integrity verification, and authenticated download through `GET /api/engine/jobs/{jobId}/artifact`.
 - A trusted Python worker that fetches verified GLB assets, invokes Unity Editor in batch mode, uploads APK artifacts over HTTPS, and reports job completion.
 - A deterministic bounded primitive-scene generator and runtime GLB loading foundation.
+- Runtime orbit camera controls for generated scenes: one-finger/mouse drag to orbit and two-finger pinch or mouse wheel to zoom.
 
 ## What is not yet operational
 
