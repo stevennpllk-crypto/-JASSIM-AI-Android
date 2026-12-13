@@ -6,7 +6,9 @@ import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.view.WindowInsets;
+import android.widget.FrameLayout;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -23,9 +25,13 @@ public final class EngineActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(0xFF070B16);
         getWindow().setNavigationBarColor(0xFF070B16);
-        webView = new WebView(this);
-        webView.setBackgroundColor(0xFF070B16);
-        webView.setOnApplyWindowInsetsListener((view, insets) -> {
+
+        // Apply system-bar insets to a native parent, not the WebView itself.
+        // Fixed-position HTML headers otherwise render beneath Android 15 bars.
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF070B16);
+        root.setClipToPadding(true);
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
             int left;
             int top;
             int right;
@@ -46,6 +52,9 @@ public final class EngineActivity extends Activity {
             view.setPadding(left, top, right, bottom);
             return insets;
         });
+
+        webView = new WebView(this);
+        webView.setBackgroundColor(0xFF070B16);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -70,8 +79,12 @@ public final class EngineActivity extends Activity {
                 }
             }
         });
-        setContentView(webView);
-        webView.requestApplyInsets();
+
+        root.addView(webView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+        root.requestApplyInsets();
         webView.loadUrl("file:///android_asset/index.html");
     }
 
