@@ -825,6 +825,35 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         parsed = urlparse(self.path)
+        artifact_match = re.fullmatch(r"/internal/engine/jobs/([a-f0-9]{24})/artifact", parsed.path)
+        if artifact_match:
+            worker_token = os.environ.get("JASSIM_WORKER_TOKEN", "").strip()
+            supplied = self.headers.get("Authorization", "")
+            if not worker_token or not hmac.compare_digest(supplied, "Bearer " + worker_token):
+                self.send_json(401, {"error": "worker_unauthorized"})
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except (TypeError, ValueError):
+                self.send_json(400, {"error": "invalid_content_length"})
+                return
+            if length < 4 or length > engine_jobs.MAX_ARTIFACT_BYTES:
+                self.send_json(413, {"error": "invalid_artifact_size", "max_bytes": engine_jobs.MAX_ARTIFACT_BYTES})
+                return
+            content = self.rfile.read(length)
+            if len(content) != length:
+                self.send_json(400, {"error": "incomplete_artifact_upload"})
+                return
+            db = connect_db()
+            try:
+                stored = engine_jobs.store_artifact(db, artifact_match.group(1), content)
+            except ValueError as exc:
+                self.send_json(400, {"error": str(exc)})
+                return
+            finally:
+                db.close()
+            self.send_json(201, {"stored": True, "artifact": stored})
+            return
         match = re.fullmatch(r"/api/engine/assets/([A-Za-z0-9][A-Za-z0-9._-]{0,63})/content", parsed.path)
         if not match:
             self._method_not_allowed()
@@ -922,6 +951,36 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlparse(self.path)
+        artifact_match = re.fullmatch(r"/api/engine/jobs/([a-f0-9]{24})/artifact", parsed.path)
+        if artifact_match:
+            identity = self.current_identity()
+            if not identity:
+                self.send_json(401, {"error": "unauthorized"})
+                return
+            if self.rate_limited(identity):
+                self.send_json(429, {"error": "rate_limit_exceeded", "retry_after_seconds": 60})
+                return
+            db = connect_db()
+            try:
+                artifact = engine_jobs.get_artifact(db, identity["user_id"], artifact_match.group(1))
+            except ValueError as exc:
+                self.send_json(409, {"error": str(exc)})
+                return
+            finally:
+                db.close()
+            if artifact is None:
+                self.send_json(404, {"error": "artifact_not_found"})
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "application/vnd.android.package-archive")
+            self.send_header("Content-Length", str(artifact["size_bytes"]))
+            self.send_header("Content-Disposition", 'attachment; filename="jassim-build.apk"')
+            self.send_header("X-Artifact-SHA256", artifact["sha256"])
+            self.send_header("Cache-Control", "private, no-store")
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(artifact["content"])
+            return
         # Trusted Unity workers fetch binary objects through a separate secret.
         worker_match = re.fullmatch(r"/internal/engine/assets/([A-Za-z0-9_-]{1,64})/([A-Za-z0-9][A-Za-z0-9._-]{0,63})/content", parsed.path)
         if worker_match:
