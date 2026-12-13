@@ -18,7 +18,7 @@ The worker processes one job at a time and uses a fixed Unity executable argumen
 
 ## Unity Player package gate
 
-Before upload, every `build.android` result is opened as an APK/ZIP and checked for intact entries, `AndroidManifest.xml`, `classes.dex`, at least one ABI-specific `libunity.so`, and Unity player data under `assets/bin/Data/` (`globalgamemanagers` or `boot.config`). A generic Android/WebView editor-shell APK is rejected and is never accepted as a successful Unity game build. The editor-shell APK built by the Android Gradle workflow is a separate test artifact, named `JASSIM-UNITY-SUPER-ENGINE-editor-shell-APK`.
+Before upload, every `build.android` result is opened as an APK/ZIP and checked for intact entries, `AndroidManifest.xml`, `classes.dex`, at least one ABI-specific `libunity.so`, and Unity player data under `assets/bin/Data/` (`globalgamemanagers` or `boot.config`). A generic Android/WebView editor-shell APK is rejected and is never accepted as a successful Unity game build. The validator also rejects duplicate or unsafe ZIP paths, encrypted entries, unsupported ABI library paths, excessive entry counts, and declared expanded sizes beyond its limits before decompressing archive contents. The editor-shell APK built by the Android Gradle workflow is a separate test artifact, named `JASSIM-UNITY-SUPER-ENGINE-editor-shell-APK`.
 
 ## Artifact transfer
 
