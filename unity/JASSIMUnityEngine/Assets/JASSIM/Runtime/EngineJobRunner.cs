@@ -39,8 +39,13 @@ namespace JASSIM.UnityEngine
 
         public void CancelMonitoring()
         {
-            if (cancellation != null) cancellation.Cancel();
             busy = false;
+            if (cancellation != null)
+            {
+                cancellation.Cancel();
+                cancellation.Dispose();
+                cancellation = null;
+            }
         }
 
         private void OnAccepted(EngineJob job)
