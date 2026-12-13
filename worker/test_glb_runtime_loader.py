@@ -24,7 +24,12 @@ class GlbRuntimeLoaderSourceTests(unittest.TestCase):
         self.assertIn("await target.LoadGltfBinary(data)", source)
         self.assertIn("UnityWebRequest.Get(path)", source)
         self.assertIn("Application.streamingAssetsPath", source)
-        self.assertIn("await candidate.InstantiateMainSceneAsync(target)", source)
+        self.assertIn('new GameObject("JASSIM GLB Instance")', source)
+        self.assertIn("await candidate.InstantiateMainSceneAsync(candidateRoot)", source)
+        self.assertIn("activeInstanceRoot = candidateRoot;", source)
+        self.assertIn("previousRoot.gameObject.SetActive(false);", source)
+        self.assertIn("if (candidateRoot != null)", source)
+        self.assertIn("A failed replacement", source)
 
     def test_loader_disposes_failed_replaced_and_destroyed_imports(self):
         source = (ROOT / "Assets/JASSIM/Runtime/Assets/GlbRuntimeLoader.cs").read_text(encoding="utf-8")
