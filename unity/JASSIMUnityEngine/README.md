@@ -18,3 +18,19 @@ The next integration stage must implement and test the server-side job contract 
 ## Open in Unity
 
 Open this folder with a Unity 6 editor. The project version is a baseline marker; Unity Hub may prompt to select or install a compatible Unity 6 editor. No editor build or Android player build is claimed by this repository scaffold.
+
+## Engine job API contract
+
+The Unity client submits authenticated jobs to `POST /api/engine/jobs` and polls
+`GET /api/engine/jobs/{jobId}`. Both require the user's normal bearer session.
+The response shape is `{"job": {...}}`.
+
+A trusted server-side worker can claim work through
+`POST /internal/engine/jobs/claim` and report completion through
+`POST /internal/engine/jobs/{jobId}/complete`. These private endpoints require
+the separate `JASSIM_WORKER_TOKEN` environment secret and must only be called
+over HTTPS. Never put that worker token in the Android app or Unity project.
+
+The queue and worker protocol are implemented, but an actual Unity Editor worker
+is not yet installed or licensed in the cloud. Until that worker exists, accepted
+jobs remain queued; no generated scene or APK should be represented as complete.
