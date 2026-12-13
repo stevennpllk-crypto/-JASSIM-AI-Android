@@ -111,3 +111,56 @@ def list_jobs(db, user_id, limit=50):
         (user_id, max(1, min(int(limit), 100))),
     ).fetchall()
     return [_row_to_job(row) for row in rows]
+
+
+def claim_next_job(db):
+    """Atomically claim the oldest queued job for a trusted worker."""
+    ensure_schema(db)
+    row = db.execute(
+        """SELECT job_id,user_id,project_id,operation,payload_json
+           FROM engine_jobs WHERE status='queued'
+           ORDER BY created_at ASC,job_id ASC LIMIT 1"""
+    ).fetchone()
+    if not row:
+        return None
+    job_id, user_id, project_id, operation, payload_json = row
+    now = datetime.now(timezone.utc).isoformat()
+    cursor = db.execute(
+        """UPDATE engine_jobs SET status='running',message=?,updated_at=?
+           WHERE job_id=? AND status='queued'""",
+        ("Claimed by a trusted worker.", now, job_id),
+    )
+    if cursor.rowcount != 1:
+        db.rollback()
+        return None
+    db.commit()
+    return {
+        "job_id": job_id,
+        "user_id": user_id,
+        "project_id": project_id,
+        "operation": operation,
+        "payload": json.loads(payload_json),
+        "status": "running",
+    }
+
+
+def finish_job(db, job_id, success, message="", artifact_url=""):
+    """Record a worker result. The HTTP layer must authenticate the worker."""
+    ensure_schema(db)
+    if not isinstance(job_id, str) or len(job_id) != 24 or any(c not in "0123456789abcdef" for c in job_id):
+        raise ValueError("invalid_job_id")
+    if not isinstance(message, str) or len(message) > 1000:
+        raise ValueError("invalid_job_message")
+    if not isinstance(artifact_url, str) or len(artifact_url) > 2048:
+        raise ValueError("invalid_artifact_url")
+    if artifact_url and not artifact_url.startswith("https://"):
+        raise ValueError("artifact_url_must_be_https")
+    status = "succeeded" if success else "failed"
+    now = datetime.now(timezone.utc).isoformat()
+    cursor = db.execute(
+        """UPDATE engine_jobs SET status=?,progress=?,message=?,artifact_url=?,updated_at=?
+           WHERE job_id=? AND status='running'""",
+        (status, 100 if success else 0, message, artifact_url, now, job_id),
+    )
+    db.commit()
+    return cursor.rowcount == 1
