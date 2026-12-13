@@ -34,3 +34,12 @@ over HTTPS. Never put that worker token in the Android app or Unity project.
 The queue and worker protocol are implemented, but an actual Unity Editor worker
 is not yet installed or licensed in the cloud. Until that worker exists, accepted
 jobs remain queued; no generated scene or APK should be represented as complete.
+
+## Procedural scene foundation
+
+`SceneTemplateBuilder` can create bounded Unity primitive scenes from a typed
+`SceneSpec`. It permits only Cube, Sphere, Capsule, Cylinder and Plane objects,
+limits a scene to 128 objects, bounds transforms, and rejects invalid input before
+changing the current generated scene. This is a deterministic starter generator;
+it is not yet an AI asset generator and does not create photorealistic imported
+models or textures.
