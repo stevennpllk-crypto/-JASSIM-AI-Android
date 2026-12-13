@@ -30,7 +30,7 @@ def expected_project_editor_version(project_root):
     version_file = Path(project_root) / "ProjectSettings" / "ProjectVersion.txt"
     if not version_file.is_file():
         raise RuntimeError("Unity project version file is missing: " + str(version_file))
-    match = re.search(r"^m_EditorVersion:\\s*([^\\s]+)", version_file.read_text(encoding="utf-8"), re.MULTILINE)
+    match = re.search(r"^m_EditorVersion:\s*([^\s]+)", version_file.read_text(encoding="utf-8"), re.MULTILINE)
     if not match:
         raise RuntimeError("Unity project editor version is not declared")
     return match.group(1)
@@ -55,7 +55,7 @@ def validate_editor_version(editor_executable, project_root, runner=None):
         raise RuntimeError("Could not query the installed Unity Editor version: " + str(exc)) from exc
 
     output = result.stdout or ""
-    match = re.search(r"\\b\\d{4}\\.\\d+\\.\\d+[abfp]\\d+\\b", output)
+    match = re.search(r"\b\d{4}\.\d+\.\d+[abfp]\d+\b", output)
     if result.returncode != 0 or not match:
         raise RuntimeError("Unity Editor version probe failed; verify the Editor installation and license.")
     expected = expected_project_editor_version(project_root)
