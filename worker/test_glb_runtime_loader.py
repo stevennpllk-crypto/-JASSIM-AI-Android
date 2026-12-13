@@ -198,5 +198,30 @@ class JASSIMSceneEditorTests(unittest.TestCase):
         self.assertIn("EditorSceneManager.MarkSceneDirty", source)
 
 
+class JASSIMAssetBrowserSourceTests(unittest.TestCase):
+    def test_asset_browser_is_project_scoped_and_has_category_folders(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMAssetBrowserWindow.cs").read_text(encoding="utf-8")
+        self.assertIn('MenuItem("JASSIM/Asset Browser")', source)
+        self.assertIn('Assets/JASSIM/Projects/ProjectCatalog.asset', source)
+        self.assertIn('"Models", "Materials", "Textures"', source)
+        self.assertIn('"Assets/" + projectId + "/Assets/"', source)
+        self.assertIn("EngineValidation.IsValidId(project.projectId)", source)
+
+    def test_asset_browser_validates_extensions_and_imports_into_project_folder(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMAssetBrowserWindow.cs").read_text(encoding="utf-8")
+        self.assertIn("EditorUtility.OpenFilePanel", source)
+        self.assertIn("Extensions[category].Contains(extension)", source)
+        self.assertIn("FileUtil.CopyFileOrDirectory(source, destination)", source)
+        self.assertIn("AssetDatabase.ImportAsset(destination", source)
+        self.assertIn("Guid.NewGuid()", source)
+
+    def test_asset_browser_supports_asset_selection_and_folder_navigation(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMAssetBrowserWindow.cs").read_text(encoding="utf-8")
+        self.assertIn("AssetDatabase.FindAssets", source)
+        self.assertIn("Selection.activeObject = asset", source)
+        self.assertIn("EditorGUIUtility.PingObject(asset)", source)
+        self.assertIn("EditorUtility.RevealInFinder", source)
+
+
 if __name__ == "__main__":
     unittest.main()
