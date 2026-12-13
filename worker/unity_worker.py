@@ -13,7 +13,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from worker.unity_preflight import validate_android_support
+from worker.unity_preflight import validate_android_support, validate_unity_android_installation
 
 API_URL = os.environ.get("JASSIM_API_URL", "").rstrip("/")
 WORKER_TOKEN = os.environ.get("JASSIM_WORKER_TOKEN", "")
@@ -238,7 +238,17 @@ def main():
         print("JASSIM_WORKER_CONFIG_ERROR:", exc, file=sys.stderr)
         return 2
 
-    print("JASSIM Unity worker online; project:", UNITY_PROJECT)
+    try:
+        installation = validate_unity_android_installation(UNITY_EDITOR, UNITY_PROJECT)
+    except RuntimeError as exc:
+        print("JASSIM_WORKER_PREFLIGHT_ERROR:", exc, file=sys.stderr)
+        return 3
+
+    print(
+        "JASSIM Unity worker online; project:", UNITY_PROJECT,
+        "| Unity:", installation["unity_version"],
+        "| Android Build Support:", installation["android_module"],
+    )
     while True:
         try:
             result = request_json("/internal/engine/jobs/claim", {})
