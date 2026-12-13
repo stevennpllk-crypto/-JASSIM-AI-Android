@@ -32,13 +32,21 @@ class GlbRuntimeLoaderSourceTests(unittest.TestCase):
         self.assertIn("previousImport?.Dispose();", source)
         self.assertIn("activeImport?.Dispose();", source)
 
-    def test_loader_accepts_only_safe_packaged_streaming_paths_in_addition_to_https_and_file(self):
+    def test_runtime_loader_keeps_safe_streaming_and_https_support(self):
         source = (ROOT / "Assets/JASSIM/Runtime/Assets/GlbRuntimeLoader.cs").read_text(encoding="utf-8")
         self.assertIn('private const string StreamingPrefix = "streamingassets://";', source)
         self.assertIn("IsSafeStreamingPath(relative)", source)
         self.assertIn("uri.Scheme == Uri.UriSchemeHttps || uri.IsFile", source)
         self.assertIn('segment == ".."', source)
         self.assertIn("return false;", source)
+
+    def test_untrusted_scene_jobs_cannot_read_worker_local_file_uris(self):
+        source = (ROOT / "Assets/Editor/EngineJobEntrypoint.cs").read_text(encoding="utf-8")
+        validation = source.split("private static bool IsAllowedModelUri", 1)[1].split(
+            "private static void IncludeBounds", 1
+        )[0]
+        self.assertIn("return uri.Scheme == Uri.UriSchemeHttps;", validation)
+        self.assertNotIn("uri.IsFile", validation)
 
     def test_unity_scene_generator_wires_glb_models_to_runtime_loader(self):
         source = (ROOT / "Assets/Editor/EngineJobEntrypoint.cs").read_text(encoding="utf-8")
