@@ -178,7 +178,74 @@
     }catch(error){$("developmentTaskStatus").textContent="تعذر حفظ المهمة: "+error.message}
     finally{button.disabled=false}
   }
-  function showView(id){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.view===id));document.querySelectorAll(".bottom-nav [data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===id));const workspaceMenu=$("workspaceMenu");if(workspaceMenu)workspaceMenu.hidden=true;const workspaceToggle=$("workspaceMenuToggle");if(workspaceToggle)workspaceToggle.setAttribute("aria-expanded","false");const names={overview:"تحليل البيانات",chat:"الدردشة الذكية",memory:"قاعدة المعرفة ومركز الملفات",images:"استوديو الصور",systems:"إدارة النظام",agents:"الوكلاء الذكيون",favorites:"المفضلة"};const pageTitle=$("pageTitle");if(pageTitle)pageTitle.textContent=names[id]||"JASSIM AI";if(id==="memory")refreshMemoryDashboard();if(id==="systems")loadDevelopmentTasks();if(id==="overview")checkHealth();if(id==="agents"){}if(id==="connectors")loadConnectors();if(id==="favorites")renderFavorites()}
+  const engineStatusLabels={queued:"في قائمة الانتظار",running:"قيد التنفيذ",succeeded:"مكتملة",failed:"فشلت"};
+  function renderEngineJobs(jobs){
+    const list=$("engineJobList");list.replaceChildren();
+    if(!jobs.length){list.textContent="لا توجد مهام للمحرك بعد.";return}
+    for(const job of jobs){
+      const card=document.createElement("article");card.className="development-task-item";
+      const title=document.createElement("strong");
+      const opNames={"project.create":"إنشاء مشروع","scene.generate":"توليد مشهد","project.validate":"فحص المشروع","build.android":"بناء Android"};
+      title.textContent=(opNames[job.operation]||job.operation)+" · "+job.project_id;
+      const status=document.createElement("p");status.textContent=(engineStatusLabels[job.status]||job.status)+" · "+(Number(job.progress)||0)+"%";
+      const message=document.createElement("p");message.textContent=job.message||"لا توجد تفاصيل إضافية.";
+      const meta=document.createElement("div");meta.className="development-task-meta";
+      const id=document.createElement("small");id.textContent="المهمة: "+job.job_id;
+      const date=document.createElement("small");date.textContent=job.updated_at?new Date(job.updated_at).toLocaleString("ar-TN"):"";
+      meta.append(id,date);card.append(title,status,message,meta);
+      if(job.status==="succeeded"&&job.operation==="build.android"){
+        const download=document.createElement("button");download.type="button";download.className="primary";download.textContent="تنزيل APK";
+        download.addEventListener("click",()=>downloadEngineArtifact(job.job_id,download));card.append(download);
+      }
+      list.append(card);
+    }
+  }
+  async function loadEngineJobs(){
+    const status=$("engineJobStatus"),list=$("engineJobList");
+    if(!state.endpoint){status.textContent="الخادم الخاص غير مكتشف.";list.textContent="لا يمكن تحميل المهام دون اتصال.";return}
+    if(!state.token){status.textContent="سجّل الدخول لعرض مهام المحرك الخاصة بحسابك.";list.textContent="المهام معزولة حسب الحساب.";return}
+    status.textContent="جارٍ تحميل مهام Unity…";
+    try{
+      const data=await request("/api/engine/jobs");
+      const jobs=Array.isArray(data.jobs)?data.jobs:[];
+      renderEngineJobs(jobs);
+      const active=jobs.filter(x=>x.status==="queued"||x.status==="running").length;
+      status.textContent="المهام: "+jobs.length+" · النشطة: "+active+" · آخر تحديث: "+new Date().toLocaleTimeString("ar-TN");
+    }catch(error){status.textContent="تعذر تحميل مهام المحرك: "+error.message;list.textContent="تحقق من تسجيل الدخول واتصال الخادم."}
+  }
+  async function createEngineJob(){
+    if(!state.token){$("engineJobStatus").textContent="سجّل الدخول أولاً لإنشاء مهمة.";openSettings();return}
+    const projectId=$("engineProjectId").value.trim(),operation=$("engineOperation").value;
+    if(!/^[A-Za-z0-9_-]{1,64}$/.test(projectId)){toast("معرّف المشروع يجب أن يتكون من أحرف وأرقام وشرطة فقط.");return}
+    let payload={};
+    const raw=$("enginePayload").value.trim();
+    if(raw){try{payload=JSON.parse(raw)}catch(_){$("engineJobStatus").textContent="بيانات JSON غير صالحة. أصلحها قبل الإرسال.";return}}
+    if(!payload||Array.isArray(payload)||typeof payload!=="object"){$("engineJobStatus").textContent="يجب أن تكون بيانات المهمة كائن JSON.";return}
+    const button=$("submitEngineJob");button.disabled=true;
+    try{
+      const data=await request("/api/engine/jobs",{method:"POST",body:JSON.stringify({project_id:projectId,operation,payload})});
+      $("engineJobStatus").textContent="تم إنشاء المهمة "+(data.job&&data.job.job_id||"")+" وإضافتها إلى الطابور.";
+      toast("تم إرسال المهمة إلى محرك Unity.");
+      await loadEngineJobs();
+    }catch(error){$("engineJobStatus").textContent="تعذر إنشاء المهمة: "+error.message}
+    finally{button.disabled=false}
+  }
+  async function downloadEngineArtifact(jobId,button){
+    if(!state.token||!state.endpoint){toast("انتهت جلسة الحساب أو الخادم غير متصل.");return}
+    button.disabled=true;button.textContent="جارٍ تجهيز التنزيل…";
+    try{
+      const response=await fetch(state.endpoint.replace(/\/$/,"")+"/api/engine/jobs/"+encodeURIComponent(jobId)+"/artifact",{headers:{"Authorization":"Bearer "+state.token},cache:"no-store"});
+      if(!response.ok){const problem=await response.json().catch(()=>({}));throw new Error(problem.error||("HTTP "+response.status))}
+      const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement("a");
+      link.href=url;link.download="jassim-"+jobId+".apk";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+      toast("بدأ تنزيل ملف APK.");
+    }catch(error){toast("تعذر تنزيل APK: "+error.message)}
+    finally{button.disabled=false;button.textContent="تنزيل APK"}
+  }
+  $("submitEngineJob").addEventListener("click",createEngineJob);
+  $("refreshEngineJobs").addEventListener("click",loadEngineJobs);
+
+  function showView(id){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.view===id));document.querySelectorAll(".bottom-nav [data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===id));const workspaceMenu=$("workspaceMenu");if(workspaceMenu)workspaceMenu.hidden=true;const workspaceToggle=$("workspaceMenuToggle");if(workspaceToggle)workspaceToggle.setAttribute("aria-expanded","false");const names={overview:"تحليل البيانات",chat:"الدردشة الذكية",memory:"قاعدة المعرفة ومركز الملفات",images:"استوديو الصور",systems:"إدارة النظام",agents:"الوكلاء الذكيون",favorites:"المفضلة",engine:"محرك Unity والبناء"};const pageTitle=$("pageTitle");if(pageTitle)pageTitle.textContent=names[id]||"JASSIM AI";if(id==="memory")refreshMemoryDashboard();if(id==="systems")loadDevelopmentTasks();if(id==="engine")loadEngineJobs();if(id==="overview")checkHealth();if(id==="agents"){}if(id==="connectors")loadConnectors();if(id==="favorites")renderFavorites()}
   $("refreshDevelopmentTasks").addEventListener("click",loadDevelopmentTasks);
   $("createDevelopmentTask").addEventListener("click",createDevelopmentTask);
   document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
@@ -575,5 +642,5 @@
   }
   bootDashboard();
   // Refresh server and private Ollama health while the dashboard remains visible.
-  window.setInterval(()=>{if(document.visibilityState==="visible")checkHealth()},30000);
+  window.setInterval(()=>{if(document.visibilityState==="visible"){checkHealth();if(document.getElementById("engine")?.classList.contains("active"))loadEngineJobs()}},30000);
 })();
