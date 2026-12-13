@@ -118,7 +118,6 @@ namespace JASSIM.UnityEngine
 
         public void ClearGenerated()
         {
-            if (generatedRoot == null) return;
             Transform previousRoot = generatedRoot;
             generatedRoot = null;
             DestroyGeneratedRoot(previousRoot, ownedMaterials);
