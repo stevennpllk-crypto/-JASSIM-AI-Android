@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 
 namespace JASSIM.UnityEngine
@@ -21,7 +22,7 @@ namespace JASSIM.UnityEngine
         public bool TryAdd(EngineProject project)
         {
             EnsureProjects();
-            if (project == null || !EngineValidation.IsValidId(project.projectId))
+            if (!IsValidProject(project))
                 return false;
 
             for (int i = 0; i < projects.Count; i++)
@@ -61,16 +62,16 @@ namespace JASSIM.UnityEngine
         {
             EnsureProjects();
             if (!EngineValidation.IsValidId(id) ||
-                string.IsNullOrWhiteSpace(name) || name.Length > 128 ||
+                !IsValidName(name) ||
                 !EngineValidation.IsValidId(template) ||
-                string.IsNullOrWhiteSpace(updatedAt) || updatedAt.Length > 64)
+                !IsValidTimestamp(updatedAt))
                 return false;
 
             if (!TryGet(id, out EngineProject project))
                 return false;
 
             project.name = name.Trim();
-            project.template = template;
+            project.template = template.Trim();
             project.updatedAt = updatedAt;
             return true;
         }
@@ -95,6 +96,38 @@ namespace JASSIM.UnityEngine
             }
 
             return false;
+        }
+
+        private static bool IsValidProject(EngineProject project)
+        {
+            return project != null &&
+                EngineValidation.IsValidId(project.projectId) &&
+                IsValidName(project.name) &&
+                EngineValidation.IsValidId(project.template) &&
+                IsValidTimestamp(project.createdAt) &&
+                IsValidTimestamp(project.updatedAt);
+        }
+
+        private static bool IsValidName(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value) || value.Trim().Length > 128)
+                return false;
+
+            for (int i = 0; i < value.Length; i++)
+            {
+                if (char.IsControl(value[i]))
+                    return false;
+            }
+
+            return true;
+        }
+
+        private static bool IsValidTimestamp(string value)
+        {
+            return !string.IsNullOrWhiteSpace(value) &&
+                value.Length <= 64 &&
+                DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture,
+                    DateTimeStyles.RoundtripKind, out _);
         }
 
         private void EnsureProjects()
