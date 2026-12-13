@@ -35,6 +35,23 @@ class GlbRuntimeLoaderSourceTests(unittest.TestCase):
         self.assertIn("uri.IsFile", source)
         self.assertIn("return false;", source)
 
+    def test_unity_scene_generator_wires_glb_models_to_runtime_loader(self):
+        source = (ROOT / "Assets/Editor/EngineJobEntrypoint.cs").read_text(encoding="utf-8")
+        self.assertIn("public ModelSpec[] models;", source)
+        self.assertIn("private const int MaxModels = 32;", source)
+        self.assertIn("anchor.AddComponent<GlbRuntimeLoader>()", source)
+        self.assertIn('FindProperty("sourceUri").stringValue = item.uri', source)
+        self.assertIn('FindProperty("loadOnStart").boolValue = true', source)
+        self.assertIn("ValidateSpecs(specs, models);", source)
+
+    def test_glb_scene_job_rejects_unsafe_uri_and_invalid_transforms_before_scene_replacement(self):
+        source = (ROOT / "Assets/Editor/EngineJobEntrypoint.cs").read_text(encoding="utf-8")
+        validation = source.index("ValidateSpecs(specs, models);")
+        scene_replacement = source.index("EditorSceneManager.NewScene", validation)
+        self.assertLess(validation, scene_replacement)
+        self.assertIn("uri.Scheme != Uri.UriSchemeHttps && !uri.IsFile", source)
+        self.assertIn("item.scale <= 0.01f || item.scale > MaxScale", source)
+
 
 if __name__ == "__main__":
     unittest.main()
