@@ -69,6 +69,14 @@ class UnityAndroidApkTests(unittest.TestCase):
         with self.assertRaisesRegex(UnityApkValidationError, "unsafe ZIP entry path"):
             validate_unity_android_apk(apk)
 
+    def test_rejects_backslash_zip_entry_path(self):
+        apk = self.root / "backslash-path.apk"
+        self.write_apk(apk)
+        with zipfile.ZipFile(apk, "a") as archive:
+            archive.writestr("assets\\\\..\\\\outside.txt", b"bad")
+        with self.assertRaisesRegex(UnityApkValidationError, "unsafe ZIP entry path"):
+            validate_unity_android_apk(apk)
+
     def test_rejects_duplicate_zip_entry_names(self):
         apk = self.root / "duplicate.apk"
         self.write_apk(apk)
