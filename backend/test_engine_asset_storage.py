@@ -1,14 +1,24 @@
 import hashlib
+import json
 import sqlite3
+import struct
 import unittest
 
 from engine_asset_storage import AssetStorageError, get_asset, put_asset
 
 
+def valid_glb():
+    document = json.dumps({"asset": {"version": "2.0"}}, separators=(",", ":")).encode()
+    document += b" " * ((4 - len(document) % 4) % 4)
+    chunk = struct.pack("<II", len(document), 0x4E4F534A) + document
+    total_length = 12 + len(chunk)
+    return struct.pack("<III", 0x46546C67, 2, total_length) + chunk
+
+
 class EngineAssetStorageTests(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(":memory:")
-        self.content = b"valid-glb-binary-placeholder"
+        self.content = valid_glb()
         self.digest = hashlib.sha256(self.content).hexdigest()
 
     def tearDown(self):
@@ -25,6 +35,21 @@ class EngineAssetStorageTests(unittest.TestCase):
         with self.assertRaisesRegex(AssetStorageError, "sha256_mismatch"):
             put_asset(self.db, "user-a", "project-a", "earth-v1", self.content, "0" * 64)
         self.assertIsNone(get_asset(self.db, "user-a", "project-a", "earth-v1"))
+
+    def test_rejects_invalid_glb_even_when_digest_matches(self):
+        invalid = b"this is not a glb file"
+        with self.assertRaisesRegex(AssetStorageError, "invalid_glb"):
+            put_asset(self.db, "user-a", "project-a", "earth-v1",
+                      invalid, hashlib.sha256(invalid).hexdigest())
+        self.assertIsNone(get_asset(self.db, "user-a", "project-a", "earth-v1"))
+
+    def test_rejects_malformed_glb_chunk_length(self):
+        invalid = bytearray(self.content)
+        struct.pack_into("<I", invalid, 12, 0xFFFFFFFC)
+        invalid = bytes(invalid)
+        with self.assertRaises(AssetStorageError):
+            put_asset(self.db, "user-a", "project-a", "earth-v1",
+                      invalid, hashlib.sha256(invalid).hexdigest())
 
     def test_rejects_invalid_scope_and_content(self):
         for args in (
