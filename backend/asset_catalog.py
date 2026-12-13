@@ -11,7 +11,7 @@ MAX_ASSET_BYTES = 100 * 1024 * 1024
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 ASSET_ID_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$")
 ALLOWED_FORMATS = frozenset({"glb"})
-ALLOWED_KINDS = frozenset({"planet", "moon", "star", " spacecraft", "environment", "prop", "other"})
+ALLOWED_KINDS = frozenset({"planet", "moon", "star", "spacecraft", "environment", "prop", "other"})
 
 
 class AssetValidationError(ValueError):
