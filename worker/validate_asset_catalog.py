@@ -61,13 +61,12 @@ def validate(catalog_path: Path, model_root: Path) -> int:
         magic, version, declared_length = struct.unpack("<III", header)
         if magic != 0x46546C67 or version != 2 or declared_length != size:
             raise ValueError(f"{asset_id}: invalid GLB 2.0 header/length")
-        digest = entry.get("sha256", "")
-        if digest:
-            if not isinstance(digest, str) or not SHA_RE.fullmatch(digest):
-                raise ValueError(f"{asset_id}: sha256 must be 64 hex characters")
-            actual = hashlib.sha256(model.read_bytes()).hexdigest()
-            if actual.lower() != digest.lower():
-                raise ValueError(f"{asset_id}: sha256 mismatch")
+        digest = entry.get("sha256")
+        if not isinstance(digest, str) or not SHA_RE.fullmatch(digest):
+            raise ValueError(f"{asset_id}: sha256 must be 64 hex characters")
+        actual = hashlib.sha256(model.read_bytes()).hexdigest()
+        if actual.lower() != digest.lower():
+            raise ValueError(f"{asset_id}: sha256 mismatch")
     return len(assets)
 
 
