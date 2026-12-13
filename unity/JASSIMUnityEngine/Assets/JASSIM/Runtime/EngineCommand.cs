@@ -3,38 +3,47 @@ using System;
 namespace JASSIM.UnityEngine
 {
     [Serializable]
-    public sealed class EngineCommand
+    public sealed class EnginePayload
     {
-        public string commandId;
-        public string operation;
-        public string payloadJson;
-
-        public EngineCommand(string commandId, string operation, string payloadJson)
-        {
-            this.commandId = commandId;
-            this.operation = operation;
-            this.payloadJson = payloadJson;
-        }
+        public string prompt = "";
+        public string template = "";
+        public string scene_name = "";
+        public string target = "";
     }
 
-    public enum EngineJobStatus
+    [Serializable]
+    public sealed class EngineCommand
     {
-        Queued,
-        Running,
-        Succeeded,
-        Failed,
-        Cancelled
+        public string project_id;
+        public string operation;
+        public EnginePayload payload;
+
+        public EngineCommand(string projectId, string operation, EnginePayload payload)
+        {
+            this.project_id = projectId;
+            this.operation = operation;
+            this.payload = payload ?? new EnginePayload();
+        }
     }
 
     [Serializable]
     public sealed class EngineJob
     {
-        public string jobId;
-        public string commandId;
+        public string job_id;
+        public string project_id;
         public string operation;
-        public EngineJobStatus status;
+        public string status;
+        public int progress;
         public string message;
-        public long createdUnixSeconds;
-        public long updatedUnixSeconds;
+        public string artifact_url;
+        public string created_at;
+        public string updated_at;
+    }
+
+    [Serializable]
+    public sealed class EngineJobEnvelope
+    {
+        public EngineJob job;
+        public string error;
     }
 }
