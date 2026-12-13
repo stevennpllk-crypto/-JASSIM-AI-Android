@@ -190,11 +190,41 @@ namespace Jassim.Editor
                     item.scale <= 0.01f || item.scale > MaxScale)
                     throw new InvalidOperationException("Invalid transform in GLB model " + i);
 
-                if (string.IsNullOrWhiteSpace(item.uri) || item.uri.Length > 2048 ||
-                    !Uri.TryCreate(item.uri, UriKind.Absolute, out Uri uri) ||
-                    (uri.Scheme != Uri.UriSchemeHttps && !uri.IsFile))
-                    throw new InvalidOperationException("GLB model URI must use HTTPS or file URI: " + i);
+                if (!IsAllowedModelUri(item.uri))
+                    throw new InvalidOperationException("GLB model URI must use HTTPS, file URI, or a safe packaged StreamingAssets path: " + i);
             }
+        }
+
+        private static bool IsAllowedModelUri(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value) || value.Length > 2048)
+                return false;
+
+            const string streamingPrefix = "streamingassets://";
+            if (value.StartsWith(streamingPrefix, StringComparison.Ordinal))
+            {
+                string relative = value.Substring(streamingPrefix.Length);
+                if (!relative.StartsWith("JASSIMModels/", StringComparison.Ordinal) ||
+                    relative.StartsWith("/", StringComparison.Ordinal) ||
+                    relative.IndexOf('\\\\') >= 0 || relative.IndexOf(':') >= 0)
+                    return false;
+
+                string[] segments = relative.Split('/');
+                foreach (string segment in segments)
+                {
+                    if (segment.Length == 0 || segment == "." || segment == "..")
+                        return false;
+                    foreach (char character in segment)
+                        if (!(char.IsLetterOrDigit(character) || character == '-' ||
+                              character == '_' || character == '.'))
+                            return false;
+                }
+                return relative.EndsWith(".glb", StringComparison.OrdinalIgnoreCase);
+            }
+
+            if (!Uri.TryCreate(value, UriKind.Absolute, out Uri uri))
+                return false;
+            return uri.Scheme == Uri.UriSchemeHttps || uri.IsFile;
         }
 
         private static void IncludeBounds(Vector3 position, float scale, ref Vector3 minimum, ref Vector3 maximum)
