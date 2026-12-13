@@ -54,7 +54,10 @@ class GlbRuntimeLoaderSourceTests(unittest.TestCase):
         validation = source.index("ValidateSpecs(specs, models);")
         scene_replacement = source.index("EditorSceneManager.NewScene", validation)
         self.assertLess(validation, scene_replacement)
-        self.assertIn("uri.Scheme != Uri.UriSchemeHttps && !uri.IsFile", source)
+        self.assertIn("IsAllowedModelUri(item.uri)", source)
+        self.assertIn('value.StartsWith(streamingPrefix, StringComparison.Ordinal)', source)
+        self.assertIn('relative.StartsWith("JASSIMModels/", StringComparison.Ordinal)', source)
+        self.assertIn('segment == ".."', source)
         self.assertIn("item.scale <= 0.01f || item.scale > MaxScale", source)
 
 
