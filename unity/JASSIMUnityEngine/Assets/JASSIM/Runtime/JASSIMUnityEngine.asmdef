@@ -1,7 +1,9 @@
 {
   "name": "JASSIMUnityEngine",
   "rootNamespace": "JASSIM.UnityEngine",
-  "references": [],
+  "references": [
+    "glTFast"
+  ],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
