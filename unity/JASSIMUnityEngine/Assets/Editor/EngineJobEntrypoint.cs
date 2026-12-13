@@ -74,7 +74,7 @@ namespace Jassim.Editor
                     case "project.create": CreateStarterScene(job); break;
                     case "scene.generate": GenerateScene(job); break;
                     case "project.validate": ValidateProject(); break;
-                    case "build.android": BuildAndroid(); break;
+                    case "build.android": BuildAndroid(job); break;
                     default: throw new InvalidOperationException("Unsupported engine operation.");
                 }
                 Debug.Log("JASSIM_ENGINE_JOB_SUCCEEDED:" + job.job_id);
@@ -95,7 +95,7 @@ namespace Jassim.Editor
             floor.name = "Ground";
             floor.transform.localScale = Vector3.one * 4f;
             ApplyMaterial(floor, "#66758A");
-            SaveScene(job.payload != null ? job.payload.scene_name : null);
+            SaveScene(job.project_id, job.payload != null ? job.payload.scene_name : null);
         }
 
         private static void GenerateScene(EngineJobEnvelope job)
@@ -148,7 +148,7 @@ namespace Jassim.Editor
             float radius = total == 0 ? 5f : Mathf.Max(5f, (maximum - minimum).magnitude * 0.75f);
             CreateCamera(center, radius);
             CreateDirectionalLight();
-            SaveScene(payload != null ? payload.scene_name : null);
+            SaveScene(job.project_id, payload != null ? payload.scene_name : null);
             Debug.Log("JASSIM_SCENE_CONTENT: primitives=" + specs.Length + ", glb_models=" + models.Length);
         }
 
@@ -285,8 +285,15 @@ namespace Jassim.Editor
             Debug.Log("JASSIM project validation passed.");
         }
 
-        private static void BuildAndroid()
+        private static void BuildAndroid(EngineJobEnvelope job)
         {
+            string projectFolder = SafePathSegment(job.project_id, "project_id");
+            string sceneName = SafePathSegment(
+                job.payload != null ? job.payload.scene_name : null, "JASSIM_Generated");
+            string projectScene = "Assets/JASSIMGenerated/" + projectFolder + "/" + sceneName + ".unity";
+            if (!File.Exists(projectScene))
+                throw new InvalidOperationException("Generated scene for this project was not found: " + projectScene);
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(projectScene, true) };
             string output = Environment.GetEnvironmentVariable("JASSIM_ENGINE_OUTPUT_APK");
             if (string.IsNullOrEmpty(output))
                 throw new InvalidOperationException("Missing APK output path.");
@@ -310,17 +317,32 @@ namespace Jassim.Editor
                 throw new InvalidOperationException("Android build failed: " + report.summary.result);
         }
 
-        private static void SaveScene(string requestedName)
+        private static void SaveScene(string projectId, string requestedName)
         {
-            string safeName = string.IsNullOrEmpty(requestedName) ? "JASSIM_Generated" : requestedName;
-            foreach (char invalid in Path.GetInvalidFileNameChars()) safeName = safeName.Replace(invalid, '_');
-            safeName = safeName.Substring(0, Mathf.Min(safeName.Length, 64));
-            string folder = "Assets/JASSIMGenerated";
+            string projectFolder = SafePathSegment(projectId, "project_id");
+            string safeName = SafePathSegment(requestedName, "JASSIM_Generated");
+            string folder = "Assets/JASSIMGenerated/" + projectFolder;
             Directory.CreateDirectory(folder);
             string path = folder + "/" + safeName + ".unity";
             if (!EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), path))
                 throw new InvalidOperationException("Could not save generated scene.");
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(path, true) };
+        }
+
+        private static string SafePathSegment(string value, string fallback)
+        {
+            if (string.IsNullOrWhiteSpace(value)) value = fallback;
+            char[] safe = value.Substring(0, Mathf.Min(value.Length, 64)).ToCharArray();
+            for (int i = 0; i < safe.Length; i++)
+            {
+                char ch = safe[i];
+                if (!(char.IsLetterOrDigit(ch) || ch == '-' || ch == '_'))
+                    safe[i] = '_';
+            }
+            string result = new string(safe).Trim('_');
+            if (string.IsNullOrEmpty(result) || result == "." || result == "..")
+                throw new InvalidOperationException("Invalid project or scene path segment.");
+            return result;
         }
 
         private static bool Finite(float value)
