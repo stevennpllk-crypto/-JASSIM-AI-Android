@@ -247,6 +247,8 @@ namespace Jassim.Editor
             camera.farClipPlane = Mathf.Max(1000f, distance * 20f);
             cameraObject.transform.position = target + new Vector3(distance * 0.8f, distance * 0.65f, -distance * 1.8f);
             cameraObject.transform.LookAt(target);
+            SceneOrbitController orbit = cameraObject.AddComponent<SceneOrbitController>();
+            orbit.SetFocus(target, distance);
         }
 
         private static void CreateDirectionalLight()
