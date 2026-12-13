@@ -52,6 +52,38 @@ class EngineJobQueueTests(unittest.TestCase):
                 "payload": {"prompt": "x" * (engine_jobs.MAX_PAYLOAD_CHARS + 1)}
             })
 
+    def test_worker_claims_job_once_and_completes_it(self):
+        created = engine_jobs.create_job(self.db, "user-a", {
+            "project_id": "demo", "operation": "build.android", "payload": {"target": "android"}
+        })
+        claimed = engine_jobs.claim_next_job(self.db)
+        self.assertEqual(claimed["job_id"], created["job_id"])
+        self.assertEqual(claimed["status"], "running")
+        self.assertIsNone(engine_jobs.claim_next_job(self.db))
+        self.assertTrue(engine_jobs.finish_job(
+            self.db, created["job_id"], True, "Build complete.", "https://artifacts.example/app.apk"
+        ))
+        job = engine_jobs.get_job(self.db, "user-a", created["job_id"])
+        self.assertEqual(job["status"], "succeeded")
+        self.assertEqual(job["progress"], 100)
+
+    def test_worker_rejects_non_https_artifact(self):
+        created = engine_jobs.create_job(self.db, "user-a", {
+            "project_id": "demo", "operation": "project.create", "payload": {}
+        })
+        engine_jobs.claim_next_job(self.db)
+        with self.assertRaisesRegex(ValueError, "artifact_url_must_be_https"):
+            engine_jobs.finish_job(self.db, created["job_id"], True, "done", "http://bad.example/file")
+
+    def test_worker_cannot_complete_unclaimed_or_completed_job(self):
+        created = engine_jobs.create_job(self.db, "user-a", {
+            "project_id": "demo", "operation": "project.create", "payload": {}
+        })
+        self.assertFalse(engine_jobs.finish_job(self.db, created["job_id"], True))
+        engine_jobs.claim_next_job(self.db)
+        self.assertTrue(engine_jobs.finish_job(self.db, created["job_id"], False, "worker unavailable"))
+        self.assertFalse(engine_jobs.finish_job(self.db, created["job_id"], True))
+
     def test_queue_limit_is_enforced(self):
         original = engine_jobs.MAX_JOBS_PER_ACCOUNT
         engine_jobs.MAX_JOBS_PER_ACCOUNT = 1
