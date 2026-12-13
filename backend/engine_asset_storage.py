@@ -4,6 +4,7 @@ Objects are stored in the configured shared database (PostgreSQL in cloud
 deployments); no user-supplied filesystem paths or remote URLs are accessed.
 """
 import hashlib
+import hmac
 import re
 from datetime import datetime, timezone
 
@@ -52,7 +53,7 @@ def put_asset(db, user_id, project_id, asset_id, content, expected_sha256):
     digest = hashlib.sha256(content).hexdigest()
     if not isinstance(expected_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
         raise AssetStorageError("invalid_sha256")
-    if not hashlib.compare_digest(digest, expected_sha256):
+    if not hmac.compare_digest(digest, expected_sha256):
         raise AssetStorageError("sha256_mismatch")
     ensure_schema(db)
     now = datetime.now(timezone.utc).isoformat()
