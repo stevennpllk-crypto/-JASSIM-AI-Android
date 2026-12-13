@@ -97,22 +97,19 @@ namespace Jassim.Editor
                         throw new InvalidDataException("Invalid GLB 2.0 header or declared length: " + entry.id);
                 }
 
-                if (!string.IsNullOrEmpty(entry.sha256))
+                if (!IsSha256(entry.sha256))
+                    throw new InvalidDataException("A 64-character SHA-256 digest is required: " + entry.id);
+
+                string actualDigest;
+                using (var stream = File.OpenRead(fullPath))
+                using (var sha256 = SHA256.Create())
                 {
-                    if (!IsSha256(entry.sha256))
-                        throw new InvalidDataException("sha256 must be 64 hexadecimal characters: " + entry.id);
-
-                    string actualDigest;
-                    using (var stream = File.OpenRead(fullPath))
-                    using (var sha256 = SHA256.Create())
-                    {
-                        byte[] digest = sha256.ComputeHash(stream);
-                        actualDigest = BitConverter.ToString(digest).Replace("-", "").ToLowerInvariant();
-                    }
-
-                    if (!string.Equals(actualDigest, entry.sha256, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidDataException("GLB SHA-256 mismatch: " + entry.id);
+                    byte[] digest = sha256.ComputeHash(stream);
+                    actualDigest = BitConverter.ToString(digest).Replace("-", "").ToLowerInvariant();
                 }
+
+                if (!string.Equals(actualDigest, entry.sha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("GLB SHA-256 mismatch: " + entry.id);
             }
 
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
