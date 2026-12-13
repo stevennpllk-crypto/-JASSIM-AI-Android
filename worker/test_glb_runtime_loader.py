@@ -338,3 +338,29 @@ class JASSIMScenePreviewTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class SceneTemplateBuilderSafetyTests(unittest.TestCase):
+    def test_scene_builder_stages_replacement_before_discarding_previous_scene(self):
+        source = (ROOT / "Assets/JASSIM/Runtime/Scenes/SceneTemplateBuilder.cs").read_text(encoding="utf-8")
+        self.assertIn('new GameObject("JASSIM Generated Objects (Staging)")', source)
+        self.assertIn("Transform previousRoot = generatedRoot;", source)
+        self.assertIn("generatedRoot = candidateRoot;", source)
+        self.assertLess(source.index("generatedRoot = candidateRoot;"),
+                        source.index("DestroyGeneratedRoot(previousRoot);"))
+
+    def test_scene_builder_preserves_previous_scene_when_generation_throws(self):
+        source = (ROOT / "Assets/JASSIM/Runtime/Scenes/SceneTemplateBuilder.cs").read_text(encoding="utf-8")
+        self.assertIn("catch (Exception exception)", source)
+        self.assertIn("DestroyGeneratedRoot(candidateRoot);", source)
+        self.assertIn("the previous scene was preserved", source)
+        self.assertIn("return false;", source)
+
+    def test_scene_builder_cleans_owned_materials_across_generated_hierarchy(self):
+        source = (ROOT / "Assets/JASSIM/Runtime/Scenes/SceneTemplateBuilder.cs").read_text(encoding="utf-8")
+        self.assertIn("root.GetComponentsInChildren<Renderer>(true)", source)
+        self.assertIn("renderer.sharedMaterials", source)
+        self.assertIn("ownedMaterials.Add(material)", source)
+        self.assertIn("Destroy(root.gameObject);", source)
+
