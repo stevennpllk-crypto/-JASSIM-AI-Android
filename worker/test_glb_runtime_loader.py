@@ -240,6 +240,21 @@ class JASSIMGlbSceneBridgeTests(unittest.TestCase):
         self.assertIn('"streamingassets://JASSIM/Projects/" + projectId + "/Models/"', source)
         self.assertIn("EditorSceneManager.MarkSceneDirty", source)
 
+    def test_glb_scene_insertion_requires_the_owning_project_scene(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMAssetBrowserWindow.cs").read_text(encoding="utf-8")
+        self.assertIn('SceneManager.GetActiveScene().path', source)
+        self.assertIn('"Assets/JASSIM/Projects/" + projectId + "/Scenes/"', source)
+        self.assertIn('activeScenePath.StartsWith(expectedScenePrefix, StringComparison.Ordinal)', source)
+        self.assertIn("Open this project's scene from Project Manager", source)
+
+    def test_glb_scene_insertion_validates_loader_properties_and_cleans_up_failed_package(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMAssetBrowserWindow.cs").read_text(encoding="utf-8")
+        self.assertIn('serialized.FindProperty("sourceUri")', source)
+        self.assertIn('serialized.FindProperty("loadOnStart")', source)
+        self.assertIn('sourceProperty == null || loadProperty == null', source)
+        self.assertIn("AssetDatabase.DeleteAsset(targetPath)", source)
+        self.assertIn("Undo.RegisterCreatedObjectUndo(instance", source)
+
 
 if __name__ == "__main__":
     unittest.main()
