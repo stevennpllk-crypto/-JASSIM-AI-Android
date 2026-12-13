@@ -352,7 +352,7 @@ jobs:
       - name: Download standalone Unity Super Engine editor-shell APK
         uses: actions/download-artifact@v4
         with:
-          name: JASSIM-UNITY-SUPER-ENGINE-debug-APK
+          name: JASSIM-UNITY-SUPER-ENGINE-editor-shell-APK
           path: engine-app/build/outputs/apk/debug
       - name: Enable KVM for Android emulator
         run: |
