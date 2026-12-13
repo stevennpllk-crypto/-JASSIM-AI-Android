@@ -68,6 +68,13 @@ class UnityWorkerTests(unittest.TestCase):
         with self.assertRaisesRegex(unity_worker.WorkerError, "invalid_job_id"):
             unity_worker.run_job({"job_id": "../bad", "operation": "project.create"})
 
+    def test_job_id_validation_accepts_only_opaque_route_safe_ids(self):
+        self.assertTrue(unity_worker.is_valid_job_id("a" * 24))
+        self.assertTrue(unity_worker.is_valid_job_id("A1_-" * 6))
+        for value in ("../" + "a" * 21, "a" * 23, "a" * 25, "a" * 23 + "/", None):
+            with self.subTest(value=value):
+                self.assertFalse(unity_worker.is_valid_job_id(value))
+
     def test_rejects_invalid_project_id_before_launch(self):
         for project_id in ("../outside", "contains/slash", "", "x" * 65, None):
             job = {"job_id": "p" * 24, "project_id": project_id,
