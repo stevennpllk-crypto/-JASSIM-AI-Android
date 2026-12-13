@@ -336,9 +336,6 @@ class JASSIMScenePreviewTests(unittest.TestCase):
         self.assertIn('State: Playing', source)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 
 class SceneTemplateBuilderSafetyTests(unittest.TestCase):
@@ -391,3 +388,5 @@ class EditorSceneGenerationTransactionTests(unittest.TestCase):
         self.assertIn("SceneManager.SetActiveScene(previousActiveScene)", generation)
         self.assertIn("throw;", generation)
 
+if __name__ == "__main__":
+    unittest.main()
