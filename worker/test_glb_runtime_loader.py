@@ -134,5 +134,35 @@ class ProjectManagerEditorSourceTests(unittest.TestCase):
         self.assertIn("catalog.TryRemove(selectedProjectId", source)
 
 
+
+class ProjectCatalogMetadataValidationTests(unittest.TestCase):
+    def test_add_requires_valid_name_template_and_iso_timestamps(self):
+        source = (ROOT / "Assets/JASSIM/Runtime/Projects/ProjectCatalog.cs").read_text(encoding="utf-8")
+        self.assertIn("if (!IsValidProject(project))", source)
+        self.assertIn("IsValidName(project.name)", source)
+        self.assertIn("EngineValidation.IsValidId(project.template)", source)
+        self.assertIn("IsValidTimestamp(project.createdAt)", source)
+        self.assertIn("IsValidTimestamp(project.updatedAt)", source)
+
+    def test_project_name_rejects_control_characters_and_oversized_values(self):
+        source = (ROOT / "Assets/JASSIM/Runtime/Projects/ProjectCatalog.cs").read_text(encoding="utf-8")
+        self.assertIn("value.Trim().Length > 128", source)
+        self.assertIn("char.IsControl(value[i])", source)
+
+    def test_timestamp_validation_uses_invariant_datetime_offset_parser(self):
+        source = (ROOT / "Assets/JASSIM/Runtime/Projects/ProjectCatalog.cs").read_text(encoding="utf-8")
+        self.assertIn("DateTimeOffset.TryParse", source)
+        self.assertIn("CultureInfo.InvariantCulture", source)
+        self.assertIn("DateTimeStyles.None", source)
+
+    def test_update_validates_all_metadata_before_mutating_project(self):
+        source = (ROOT / "Assets/JASSIM/Runtime/Projects/ProjectCatalog.cs").read_text(encoding="utf-8")
+        validation = source.index("public bool TryUpdate(")
+        mutation = source.index("project.name = name.Trim();", validation)
+        self.assertLess(validation, mutation)
+        self.assertIn("!IsValidName(name)", source[validation:mutation])
+        self.assertIn("!IsValidTimestamp(updatedAt)", source[validation:mutation])
+
+
 if __name__ == "__main__":
     unittest.main()
