@@ -68,6 +68,16 @@ class UnityWorkerTests(unittest.TestCase):
         with self.assertRaisesRegex(unity_worker.WorkerError, "invalid_job_id"):
             unity_worker.run_job({"job_id": "../bad", "operation": "project.create"})
 
+    def test_rejects_invalid_project_id_before_launch(self):
+        for project_id in ("../outside", "contains/slash", "", "x" * 65, None):
+            job = {"job_id": "p" * 24, "project_id": project_id,
+                   "operation": "build.android", "payload": {"scene_name": "Main"}}
+            with self.subTest(project_id=project_id):
+                with patch.object(unity_worker.subprocess, "run") as run:
+                    with self.assertRaisesRegex(unity_worker.WorkerError, "invalid_project_id"):
+                        unity_worker.run_job(job)
+                    run.assert_not_called()
+
     def test_editor_is_invoked_with_fixed_arguments_without_shell(self):
         job = {
             "job_id": "b" * 24,
