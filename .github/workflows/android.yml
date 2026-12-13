@@ -84,6 +84,8 @@ jobs:
                   raise SystemExit(f"Unbalanced braces: {source}")
           print(f"Validated Unity metadata and {len(sources)} C# source files")
           PY
+      - name: Validate trusted Unity worker Python syntax
+        run: python -m py_compile worker/unity_worker.py
       - name: Validate Colab notebook JSON and Python cells
         run: |
           python - <<'PY'
