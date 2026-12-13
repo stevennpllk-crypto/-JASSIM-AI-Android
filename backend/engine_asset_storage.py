@@ -42,14 +42,50 @@ def _validate_scope(user_id, project_id, asset_id):
         raise AssetStorageError("invalid_asset_id")
 
 
+def _validate_glb_container(content):
+    """Validate the GLB 2 container and its required leading JSON chunk."""
+    import json
+    import struct
+
+    if len(content) < 20:
+        raise AssetStorageError("invalid_glb")
+    magic, version, declared_length = struct.unpack("<III", content[:12])
+    if magic != 0x46546C67 or version != 2 or declared_length != len(content):
+        raise AssetStorageError("invalid_glb")
+    offset = 12
+    chunk_index = 0
+    while offset < len(content):
+        if offset + 8 > len(content):
+            raise AssetStorageError("invalid_glb_chunk")
+        chunk_length, chunk_type = struct.unpack("<II", content[offset:offset + 8])
+        chunk_start = offset + 8
+        chunk_end = chunk_start + chunk_length
+        if chunk_length % 4 or chunk_end > len(content):
+            raise AssetStorageError("invalid_glb_chunk")
+        if chunk_index == 0:
+            if chunk_type != 0x4E4F534A:
+                raise AssetStorageError("glb_json_chunk_required")
+            try:
+                document = json.loads(content[chunk_start:chunk_end].decode("utf-8"))
+            except (UnicodeDecodeError, ValueError) as exc:
+                raise AssetStorageError("invalid_glb_json") from exc
+            if not isinstance(document, dict) or (document.get("asset") or {}).get("version") != "2.0":
+                raise AssetStorageError("invalid_glb_json")
+        offset = chunk_end
+        chunk_index += 1
+    if offset != len(content) or chunk_index == 0:
+        raise AssetStorageError("invalid_glb")
+
+
 def put_asset(db, user_id, project_id, asset_id, content, expected_sha256):
     """Persist bytes after enforcing size and digest; duplicate uploads are rejected."""
     _validate_scope(user_id, project_id, asset_id)
     if not isinstance(content, (bytes, bytearray, memoryview)):
         raise AssetStorageError("content_must_be_bytes")
     content = bytes(content)
-    if not 1 <= len(content) <= MAX_ASSET_BYTES:
+    if not 20 <= len(content) <= MAX_ASSET_BYTES:
         raise AssetStorageError("invalid_asset_size")
+    _validate_glb_container(content)
     digest = hashlib.sha256(content).hexdigest()
     if not isinstance(expected_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
         raise AssetStorageError("invalid_sha256")
