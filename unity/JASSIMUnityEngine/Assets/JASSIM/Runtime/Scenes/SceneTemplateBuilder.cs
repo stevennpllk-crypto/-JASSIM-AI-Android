@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace JASSIM.UnityEngine
@@ -97,8 +98,30 @@ namespace JASSIM.UnityEngine
         public void ClearGenerated()
         {
             if (generatedRoot == null) return;
+
+            // Primitive renderers own runtime-created materials. Destroy those
+            // instances explicitly when replacing a scene to avoid leaking them.
+            var ownedMaterials = new HashSet<Material>();
             for (int i = generatedRoot.childCount - 1; i >= 0; i--)
-                Destroy(generatedRoot.GetChild(i).gameObject);
+            {
+                var child = generatedRoot.GetChild(i);
+                var renderers = child.GetComponentsInChildren<Renderer>(true);
+                foreach (var renderer in renderers)
+                {
+                    var materials = renderer.sharedMaterials;
+                    foreach (var material in materials)
+                    {
+                        if (material != null && ownedMaterials.Add(material))
+                            Destroy(material);
+                    }
+                }
+                Destroy(child.gameObject);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            ClearGenerated();
         }
 
         private static bool AllowedShape(string shape)
