@@ -289,6 +289,8 @@ def main():
                     if shutdown_event.wait(delay):
                         break
                     try:
+                        if model_setup_thread is not None and model_setup_thread.is_alive():
+                            model_setup_thread.join(timeout=5)
                         start_local_ollama()
                         ollama_started_at = time.monotonic()
                         ollama_probe_failures = 0
