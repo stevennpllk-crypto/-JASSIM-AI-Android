@@ -511,3 +511,41 @@ record_test "navigation, workspace, and return-to-chat controls"
 record_test "voice control tap without UI regression"
 record_test "chat composer input and unauthenticated account gate"
 echo "ANDROID_EMULATOR_SMOKE_OK: APK installed, MainActivity foregrounded, dashboard rendered, and screenshot captured ($process)"
+
+echo "Starting standalone JASSIM UNITY SUPER ENGINE verification."
+ENGINE_PACKAGE="com.jassim.unityengine"
+ENGINE_ACTIVITY="$ENGINE_PACKAGE/.EngineActivity"
+ENGINE_APK="$GITHUB_WORKSPACE/engine-app/build/outputs/apk/debug/engine-app-debug.apk"
+[[ -s "$ENGINE_APK" ]] || fail "Standalone Unity Super Engine APK is missing: $ENGINE_APK"
+adb -s "$SERIAL" install -r "$ENGINE_APK" || fail "Unity Super Engine APK installation failed"
+adb -s "$SERIAL" shell am force-stop "$ENGINE_PACKAGE"
+adb -s "$SERIAL" shell am start -W -n "$ENGINE_ACTIVITY" || fail "Unity Super Engine activity launch failed"
+engine_process=""
+for attempt in $(seq 1 40); do
+  engine_process="$(adb -s "$SERIAL" shell pidof "$ENGINE_PACKAGE" 2>/dev/null | tr -d '\\r' || true)"
+  [[ -n "$engine_process" ]] && break
+  sleep 0.5
+done
+[[ -n "$engine_process" ]] || fail "Unity Super Engine process did not stay alive"
+ENGINE_UI="$RUNNER_TEMP/jassim-screenshots/jassim-engine-ui.xml"
+engine_ready=false
+for attempt in $(seq 1 60); do
+  adb -s "$SERIAL" shell uiautomator dump --compressed /sdcard/jassim-engine-ui.xml >/dev/null 2>&1 || true
+  adb -s "$SERIAL" pull /sdcard/jassim-engine-ui.xml "$ENGINE_UI" >/dev/null 2>&1 || true
+  if [[ -s "$ENGINE_UI" ]] && grep -Fq "WEBGL VIEWPORT ONLINE" "$ENGINE_UI" && grep -Fq "Untitled Space Scene" "$ENGINE_UI"; then
+    engine_ready=true
+    break
+  fi
+  sleep 1
+done
+if [[ "$engine_ready" != "true" ]]; then
+  echo "Unity Super Engine UI hierarchy:"
+  sed -n '1,180p' "$ENGINE_UI" 2>/dev/null || true
+  fail "Unity Super Engine launched but its WebGL viewport did not report ready"
+fi
+adb -s "$SERIAL" exec-out screencap -p > "$RUNNER_TEMP/jassim-screenshots/jassim-engine-launch.png" || fail "Could not capture Unity Super Engine screenshot"
+[[ -s "$RUNNER_TEMP/jassim-screenshots/jassim-engine-launch.png" ]] || fail "Unity Super Engine screenshot is empty"
+record_test "standalone Unity Super Engine APK installation and launch"
+record_test "Unity Super Engine WebGL viewport ready state"
+echo "JASSIM_UNITY_SUPER_ENGINE_SMOKE_OK: standalone app launched and WebGL viewport reported ready ($engine_process)"
+
