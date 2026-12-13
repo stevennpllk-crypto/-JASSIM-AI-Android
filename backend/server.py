@@ -1090,6 +1090,47 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         request_path = urlparse(self.path).path
+        # Private worker endpoints use a separate server-to-server secret.
+        # They are never accessible through a normal user session.
+        if request_path in ("/internal/engine/jobs/claim",) or re.fullmatch(
+            r"/internal/engine/jobs/[a-f0-9]{24}/complete", request_path
+        ):
+            worker_token = os.environ.get("JASSIM_WORKER_TOKEN", "").strip()
+            supplied = self.headers.get("Authorization", "")
+            expected = "Bearer " + worker_token if worker_token else ""
+            if not worker_token or not hmac.compare_digest(supplied, expected):
+                self.send_json(401, {"error": "worker_unauthorized"})
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length < 2 or length > 8192:
+                    self.send_json(413, {"error": "invalid_body_size"})
+                    return
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                if not isinstance(body, dict):
+                    self.send_json(400, {"error": "json_object_required"})
+                    return
+                db = connect_db()
+                try:
+                    if request_path == "/internal/engine/jobs/claim":
+                        job = engine_jobs.claim_next_job(db)
+                    else:
+                        job_id = request_path.split("/")[-2]
+                        success = body.get("success") is True
+                        changed = engine_jobs.finish_job(
+                            db, job_id, success,
+                            str(body.get("message", "")),
+                            str(body.get("artifact_url", ""))
+                        )
+                        job = {"updated": changed, "job_id": job_id}
+                finally:
+                    db.close()
+                self.send_json(200, {"job": job})
+            except ValueError as exc:
+                self.send_json(400, {"error": str(exc)})
+            except (UnicodeDecodeError, json.JSONDecodeError, TypeError, AttributeError):
+                self.send_json(400, {"error": "bad_request"})
+            return
         streaming = request_path == "/api/chat/stream"
         if request_path not in ("/api/chat", "/api/chat/stream", "/api/knowledge/documents", "/api/memory/account", "/api/connectors/run", "/api/development/tasks", "/api/auth/register", "/api/auth/login", "/api/auth/google", "/api/auth/logout"):
             self.send_json(404, {"error": "not_found"})
