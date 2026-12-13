@@ -108,7 +108,7 @@ class ProjectCatalogSourceTests(unittest.TestCase):
         self.assertIn("!EngineValidation.IsValidId(id)", source)
         self.assertIn("value.Trim().Length > 128", source)
         self.assertIn("!EngineValidation.IsValidId(template)", source)
-        self.assertIn("updatedAt.Length > 64", source)
+        self.assertIn("value.Length <= 64", source)
 
 
 
