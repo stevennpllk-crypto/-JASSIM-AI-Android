@@ -82,6 +82,15 @@ class AssetCatalogTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(self.catalog, self.models)
 
+    def test_missing_sha256_is_rejected(self):
+        self.write_glb()
+        self.write_catalog([{
+            "id": "earth", "category": "planet", "file": "sample.glb",
+            "license": "CC0-1.0", "attribution": "Test author"
+        }])
+        with self.assertRaises(ValueError):
+            validate(self.catalog, self.models)
+
     def test_missing_license_is_rejected(self):
         self.write_glb()
         self.write_catalog([{
