@@ -25,7 +25,7 @@ namespace Jassim.Editor
             public string scene_name;
             public string target;
             public PrimitiveSpec[] objects;
-            public EngineJobEnvelope.ModelSpec[] models;
+            public ModelSpec[] models;
         }
 
         [Serializable]
