@@ -193,7 +193,10 @@ def run_job(job):
     allowed = {"project.create", "scene.generate", "project.validate", "build.android"}
     if operation not in allowed:
         raise WorkerError("unsupported_operation")
-    if not isinstance(job_id, str) or len(job_id) != 24:
+    # Job IDs become local artifact filenames and API path segments. Enforce
+    # the backend's opaque 24-character identifier alphabet before either use.
+    import re
+    if not isinstance(job_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{24}", job_id):
         raise WorkerError("invalid_job_id")
 
     if operation in {"project.create", "scene.generate", "build.android"}:
