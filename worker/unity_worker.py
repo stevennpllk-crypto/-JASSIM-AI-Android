@@ -135,6 +135,35 @@ def prepare_job_assets(job):
         model["uri"] = local_path.as_uri()
     return prepared
 
+def upload_android_artifact(job_id, apk_path):
+    """Upload the finished APK to private account-scoped storage."""
+    if not apk_path.is_file():
+        raise WorkerError("android_apk_missing")
+    size = apk_path.stat().st_size
+    if size < 10240 or size > 200 * 1024 * 1024:
+        raise WorkerError("android_apk_size_out_of_range")
+    data = apk_path.read_bytes()
+    request = urllib.request.Request(
+        API_URL + "/internal/engine/jobs/" + job_id + "/artifact",
+        data=data,
+        headers={"Authorization": "Bearer " + WORKER_TOKEN,
+                 "Content-Type": "application/vnd.android.package-archive"},
+        method="PUT",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=180) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read(512).decode("utf-8", "replace")
+        raise WorkerError("artifact_upload_http_" + str(exc.code) + ": " + detail) from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise WorkerError("artifact_upload_failed: " + str(exc)[:160]) from exc
+    artifact = result.get("artifact", {}) if isinstance(result, dict) else {}
+    if result.get("stored") is not True or artifact.get("size_bytes") != size:
+        raise WorkerError("artifact_upload_not_confirmed")
+    return API_URL + "/api/engine/jobs/" + job_id + "/artifact"
+
+
 def run_job(job):
     if not isinstance(job, dict):
         raise WorkerError("invalid_job_envelope")
@@ -178,8 +207,8 @@ def run_job(job):
     if operation == "build.android":
         if not output_apk.is_file() or output_apk.stat().st_size < 10240:
             raise WorkerError("Unity reported success but the Android APK is missing or invalid")
-        # A local path is deliberately not exposed as a public artifact URL.
-        return "Android APK built locally: " + output_apk.name
+        artifact_url = upload_android_artifact(job_id, output_apk)
+        return "Android APK built and stored (" + str(output_apk.stat().st_size) + " bytes). Download: " + artifact_url
     return "Unity operation completed: " + operation
 
 
@@ -201,7 +230,8 @@ def main():
             job_id = job.get("job_id", "")
             try:
                 message = run_job(job)
-                outcome = {"success": True, "message": message, "artifact_url": ""}
+                artifact_url = API_URL + "/api/engine/jobs/" + job_id + "/artifact" if message.startswith("Android APK built and stored ") else ""
+                outcome = {"success": True, "message": message, "artifact_url": artifact_url}
             except (WorkerError, subprocess.TimeoutExpired, OSError) as exc:
                 outcome = {"success": False, "message": str(exc)[:950], "artifact_url": ""}
             completion = request_json("/internal/engine/jobs/" + job_id + "/complete", outcome)
