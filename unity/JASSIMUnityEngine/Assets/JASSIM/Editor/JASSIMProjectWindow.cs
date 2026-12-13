@@ -230,6 +230,12 @@ namespace JASSIM.UnityEngine.Editor
             string scenesFolder = projectFolder + "/Scenes";
             EnsureFolder("Assets/JASSIM/Projects");
             EnsureFolder(projectFolder);
+            EnsureFolder(projectFolder + "/Assets");
+            EnsureFolder(projectFolder + "/Assets/Materials");
+            EnsureFolder(projectFolder + "/Assets/Models");
+            EnsureFolder(projectFolder + "/Assets/Textures");
+            EnsureFolder(projectFolder + "/Scripts");
+            EnsureFolder(projectFolder + "/Settings");
             EnsureFolder(scenesFolder);
 
             string scenePath = scenesFolder + "/Main.unity";
