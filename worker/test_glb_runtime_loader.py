@@ -310,6 +310,15 @@ class JASSIMScenePreviewTests(unittest.TestCase):
         self.assertIn('EditorApplication.playModeStateChanged += OnPlayModeStateChanged', source)
         self.assertIn('EditorApplication.playModeStateChanged -= OnPlayModeStateChanged', source)
 
+    def test_scene_preview_has_scene_view_orientation_and_distance_controls(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMScenePreviewWindow.cs").read_text(encoding="utf-8")
+        self.assertIn('Slider("View Distance"', source)
+        self.assertIn('GUILayout.Button("Top")', source)
+        self.assertIn('GUILayout.Button("Front")', source)
+        self.assertIn('GUILayout.Button("Right")', source)
+        self.assertIn('GUILayout.Button("Focus Selected")', source)
+        self.assertIn('view.LookAt(Selection.activeTransform.position', source)
+
     def test_scene_preview_discloses_edit_mode_runtime_change_behavior(self):
         source = (ROOT / "Assets/JASSIM/Editor/JASSIMScenePreviewWindow.cs").read_text(encoding="utf-8")
         self.assertIn('Runtime changes are discarded when Play Mode stops.', source)
