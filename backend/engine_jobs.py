@@ -5,6 +5,8 @@ Unity builds; API requests never execute shell commands or invoke Unity directly
 """
 import json
 import secrets
+import hashlib
+import sqlite3
 from datetime import datetime, timedelta, timezone
 
 ALLOWED_OPERATIONS = frozenset({
@@ -12,6 +14,7 @@ ALLOWED_OPERATIONS = frozenset({
 })
 MAX_PAYLOAD_CHARS = 32768
 MAX_JOBS_PER_ACCOUNT = 100
+MAX_ARTIFACT_BYTES = 200 * 1024 * 1024
 # A worker may spend up to two hours in Unity; recover only after a wider safety window.
 STALE_RUNNING_JOB_SECONDS = 3 * 60 * 60
 
@@ -30,8 +33,56 @@ def ensure_schema(db):
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
     )""")
+    columns = {row[1] for row in db.execute("PRAGMA table_info(engine_jobs)").fetchall()}
+    if "artifact_content" not in columns:
+        db.execute("ALTER TABLE engine_jobs ADD COLUMN artifact_content BLOB")
+    if "artifact_sha256" not in columns:
+        db.execute("ALTER TABLE engine_jobs ADD COLUMN artifact_sha256 TEXT NOT NULL DEFAULT ''")
+    if "artifact_size" not in columns:
+        db.execute("ALTER TABLE engine_jobs ADD COLUMN artifact_size INTEGER NOT NULL DEFAULT 0")
     db.execute("CREATE INDEX IF NOT EXISTS idx_engine_jobs_user_created ON engine_jobs(user_id, created_at)")
     db.commit()
+
+
+def store_artifact(db, job_id, content):
+    """Persist a completed Android package while the trusted worker owns the job."""
+    ensure_schema(db)
+    if not isinstance(job_id, str) or len(job_id) != 24 or any(c not in "0123456789abcdef" for c in job_id):
+        raise ValueError("invalid_job_id")
+    if not isinstance(content, (bytes, bytearray)) or not 4 <= len(content) <= MAX_ARTIFACT_BYTES:
+        raise ValueError("invalid_artifact_size")
+    raw = bytes(content)
+    if raw[:2] != b"PK":
+        raise ValueError("artifact_not_a_zip_package")
+    digest = hashlib.sha256(raw).hexdigest()
+    now = datetime.now(timezone.utc).isoformat()
+    cursor = db.execute(
+        """UPDATE engine_jobs SET artifact_content=?,artifact_sha256=?,artifact_size=?,
+                  artifact_url='',updated_at=?
+           WHERE job_id=? AND status='running' AND operation='build.android'""",
+        (sqlite3.Binary(raw), digest, len(raw), now, job_id),
+    )
+    db.commit()
+    if cursor.rowcount != 1:
+        raise ValueError("build_job_not_running")
+    return {"sha256": digest, "size_bytes": len(raw)}
+
+
+def get_artifact(db, user_id, job_id):
+    """Return an artifact only to the account that owns its completed build job."""
+    ensure_schema(db)
+    row = db.execute(
+        """SELECT artifact_content,artifact_sha256,artifact_size,status
+           FROM engine_jobs WHERE job_id=? AND user_id=?""",
+        (job_id, user_id),
+    ).fetchone()
+    if not row or row[3] != "succeeded" or row[0] is None:
+        return None
+    content = bytes(row[0])
+    digest = hashlib.sha256(content).hexdigest()
+    if len(content) != row[2] or digest != row[1]:
+        raise ValueError("artifact_integrity_mismatch")
+    return {"content": content, "sha256": digest, "size_bytes": len(content)}
 
 
 def _valid_id(value, field):
