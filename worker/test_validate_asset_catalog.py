@@ -37,7 +37,8 @@ class AssetCatalogTests(unittest.TestCase):
             "category": "planet",
             "file": "sample.glb",
             "license": "CC-BY-4.0",
-            "attribution": "Test asset author"
+            "attribution": "Test asset author",
+            "sha256": hashlib.sha256((self.models / "sample.glb").read_bytes()).hexdigest()
         }])
         self.assertEqual(validate(self.catalog, self.models), 1)
 
