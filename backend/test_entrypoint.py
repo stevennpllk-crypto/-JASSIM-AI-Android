@@ -74,14 +74,18 @@ class EntrypointStartupTests(unittest.TestCase):
     def test_api_starts_without_waiting_for_model_setup(self):
         module = self.entrypoint
         module.LOCAL_OLLAMA = True
+        module.shutdown_event.clear()
         api = FakeProcess()
         old_term = signal.getsignal(signal.SIGTERM)
         old_int = signal.getsignal(signal.SIGINT)
         try:
+            # main() owns a persistent watchdog loop. In this unit test, let
+            # one monitoring cycle run, then simulate an orderly shutdown.
             with patch.object(module, "start_local_ollama") as start_model, \
                  patch.object(module.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=10001, pw_gid=10001)), \
                  patch.object(module.os, "chown"), \
-                 patch.object(module.subprocess, "Popen", return_value=api) as spawn:
+                 patch.object(module.subprocess, "Popen", return_value=api) as spawn, \
+                 patch.object(module.shutdown_event, "wait", side_effect=[False, True]):
                 self.assertEqual(module.main(), 0)
             start_model.assert_called_once()
             spawn.assert_called_once()
