@@ -223,6 +223,25 @@ class JASSIMAssetBrowserSourceTests(unittest.TestCase):
         self.assertIn("EditorUtility.RevealInFinder", source)
 
 
+class JASSIMLightingEditorTests(unittest.TestCase):
+    def test_lighting_editor_creates_directional_point_and_spot_lights(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMLightingEditorWindow.cs").read_text(encoding="utf-8")
+        self.assertIn('MenuItem("JASSIM/Lighting Editor")', source)
+        self.assertIn('EnumPopup("New Light Type"', source)
+        self.assertIn('Undo.AddComponent<Light>(go)', source)
+        self.assertIn('light.type = createType', source)
+
+    def test_lighting_editor_exposes_color_intensity_range_spot_angle_and_shadows(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMLightingEditorWindow.cs").read_text(encoding="utf-8")
+        self.assertIn('ColorField("Color"', source)
+        self.assertIn('Slider("Intensity"', source)
+        self.assertIn('Slider("Range"', source)
+        self.assertIn('Slider("Spot Angle"', source)
+        self.assertIn('EnumPopup("Shadows"', source)
+        self.assertIn('Undo.RecordObject(selectedLight', source)
+        self.assertIn('EditorSceneManager.MarkSceneDirty', source)
+
+
 class JASSIMMaterialEditorTests(unittest.TestCase):
     def test_material_editor_is_project_scoped_and_creates_material_assets(self):
         source = (ROOT / "Assets/JASSIM/Editor/JASSIMMaterialEditorWindow.cs").read_text(encoding="utf-8")
