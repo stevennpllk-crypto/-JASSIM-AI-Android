@@ -193,39 +193,79 @@ def main():
             extra_groups=(),
         )
 
-    print("[JASSIM] AI Supervisor active: API and local Ollama watchdog enabled.", flush=True)
+    health_url = "http://127.0.0.1:" + os.environ.get("JASSIM_PORT", "8787") + "/health"
+    api_started_at = time.monotonic()
+    api_probe_failures = 0
+    last_api_probe = 0.0
+
+    def publish_status():
+        # The API runs as the unprivileged jassim user and must be able to read
+        # this diagnostic file. Keep its contents non-secret.
+        snapshot = supervisor.snapshot()
+        snapshot["api_probe_failures"] = api_probe_failures
+        write_status(status_path, snapshot)
+        os.chmod(status_path, 0o644)
+
+    def restart_api(reason):
+        nonlocal api_started_at, api_probe_failures
+        delay = supervisor.record_failure("api", reason)
+        publish_status()
+        print("[JASSIM] API unhealthy (" + reason + "); retrying in " + str(delay) + "s.", flush=True)
+        stop_process(api_process, "unhealthy API")
+        if shutdown_event.wait(delay):
+            return False
+        api_process = start_api()
+        api_started_at = time.monotonic()
+        api_probe_failures = 0
+        supervisor.record_restart("api")
+        publish_status()
+        print("[JASSIM] API process restarted.", flush=True)
+        return True
+
+    print("[JASSIM] AI Supervisor active: process watchdog and HTTP health probes enabled.", flush=True)
     api_process = start_api()
-    write_status(status_path, supervisor.snapshot())
+    publish_status()
 
     try:
         while not shutdown_event.wait(2):
-            # Recover the API process if it exits unexpectedly. Exponential
-            # backoff prevents a tight crash loop while keeping retries alive.
             api_code = api_process.poll()
             if api_code is not None:
-                delay = supervisor.record_failure("api", "process_exit:" + str(api_code))
-                write_status(status_path, supervisor.snapshot())
-                print("[JASSIM] API stopped (exit " + str(api_code) + "); retrying in " + str(delay) + "s.", flush=True)
-                if shutdown_event.wait(delay):
+                if not restart_api("process_exit:" + str(api_code)):
                     break
-                api_process = start_api()
-                supervisor.record_restart("api")
-                write_status(status_path, supervisor.snapshot())
-                print("[JASSIM] API process restarted.", flush=True)
+                continue
+
+            # Give a fresh API process time to bind its port before probing.
+            now = time.monotonic()
+            if now - api_started_at >= 20 and now - last_api_probe >= 5:
+                last_api_probe = now
+                try:
+                    request = urllib.request.Request(health_url, headers={"Connection": "close"})
+                    with urllib.request.urlopen(request, timeout=3) as response:
+                        if response.status != 200:
+                            raise RuntimeError("http_status:" + str(response.status))
+                    api_probe_failures = 0
+                except Exception as exc:
+                    api_probe_failures += 1
+                    print("[JASSIM] API health probe failed (" + str(api_probe_failures) + "/3): " + type(exc).__name__, flush=True)
+                    if api_probe_failures >= 3:
+                        if not restart_api("health_probe_failed_3_times"):
+                            break
+                        continue
+                publish_status()
 
             # Local Ollama is a child we own, so it can be restarted safely.
             # A remote Ollama endpoint is deliberately not restarted here.
             if LOCAL_OLLAMA and ollama_process is not None and ollama_process.poll() is not None:
                 code = ollama_process.returncode
                 delay = supervisor.record_failure("ollama", "process_exit:" + str(code))
-                write_status(status_path, supervisor.snapshot())
+                publish_status()
                 print("[JASSIM] Local Ollama stopped; retrying in " + str(delay) + "s.", flush=True)
                 if shutdown_event.wait(delay):
                     break
                 try:
                     start_local_ollama()
                     supervisor.record_restart("ollama")
-                    write_status(status_path, supervisor.snapshot())
+                    publish_status()
                     print("[JASSIM] Local Ollama restart requested; model readiness will be checked asynchronously.", flush=True)
                 except Exception as exc:
                     print("[JASSIM] Ollama recovery attempt failed: " + type(exc).__name__, flush=True)
