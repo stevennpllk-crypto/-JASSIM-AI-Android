@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -35,6 +36,20 @@ class UnityWorkerTests(unittest.TestCase):
         for item in reversed(self.patches):
             item.stop()
         self.temp.cleanup()
+
+    def write_unity_player_apk(self, path, *, unity_runtime=True, unity_data=True):
+        entries = {
+            "AndroidManifest.xml": b"manifest",
+            "classes.dex": b"dex",
+        }
+        if unity_runtime:
+            entries["lib/arm64-v8a/libunity.so"] = b"unity-runtime"
+        if unity_data:
+            entries["assets/bin/Data/globalgamemanagers"] = b"unity-player-data"
+        with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_STORED) as archive:
+            for name, data in entries.items():
+                archive.writestr(name, data)
+            archive.writestr("assets/padding.bin", b"x" * 12000)
 
     def test_config_requires_https_secret_and_unity_project(self):
         unity_worker.validate_config()
@@ -73,7 +88,6 @@ class UnityWorkerTests(unittest.TestCase):
         self.assertEqual(kwargs["cwd"], str(self.project))
         self.assertEqual(result, "Unity operation completed: project.create")
 
-
     def test_prepare_job_assets_resolves_registered_glb_reference(self):
         cached = self.root / "earth.glb"
         cached.write_bytes(b"verified")
@@ -97,7 +111,6 @@ class UnityWorkerTests(unittest.TestCase):
     def test_prepare_job_assets_rejects_non_array_models(self):
         with self.assertRaisesRegex(unity_worker.WorkerError, "invalid_models_payload"):
             unity_worker.prepare_job_assets({"payload": {"models": {}}})
-
 
     def test_editor_preflight_requires_exact_project_version(self):
         result = validate_editor_version(
@@ -133,22 +146,42 @@ class UnityWorkerTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Android Build Support is missing"):
             validate_android_support(self.editor)
 
-    def test_android_build_requires_real_apk_output(self):
+    def test_android_build_requires_real_unity_player_apk(self):
         module = self.editor.parent / "Data" / "PlaybackEngines" / "AndroidPlayer"
         module.mkdir(parents=True)
         job = {"job_id": "c" * 24, "operation": "build.android", "payload": {}}
+
         def successful_editor(args, **kwargs):
-            Path(kwargs["env"]["JASSIM_ENGINE_OUTPUT_APK"]).write_bytes(b"x" * 12000)
+            output_path = Path(kwargs["env"]["JASSIM_ENGINE_OUTPUT_APK"])
+            self.write_unity_player_apk(output_path)
             return SimpleNamespace(returncode=0, stdout="build complete")
+
         with patch.object(unity_worker.subprocess, "run", side_effect=successful_editor), patch.object(
             unity_worker, "upload_android_artifact",
             return_value="https://api.example/api/engine/jobs/" + ("c" * 24) + "/artifact",
         ) as upload:
             result = unity_worker.run_job(job)
-        self.assertIn("built and stored", result)
+        self.assertIn("Unity Android Player APK built and stored", result)
         self.assertIn("/artifact", result)
         upload.assert_called_once()
-        self.assertEqual((self.artifacts / ("c" * 24 + ".apk")).stat().st_size, 12000)
+        self.assertGreaterEqual((self.artifacts / ("c" * 24 + ".apk")).stat().st_size, 10240)
+
+    def test_android_build_rejects_webview_shell_before_upload(self):
+        module = self.editor.parent / "Data" / "PlaybackEngines" / "AndroidPlayer"
+        module.mkdir(parents=True)
+        job = {"job_id": "e" * 24, "operation": "build.android", "payload": {}}
+
+        def shell_editor(args, **kwargs):
+            output_path = Path(kwargs["env"]["JASSIM_ENGINE_OUTPUT_APK"])
+            self.write_unity_player_apk(output_path, unity_runtime=False)
+            return SimpleNamespace(returncode=0, stdout="build complete")
+
+        with patch.object(unity_worker.subprocess, "run", side_effect=shell_editor), patch.object(
+            unity_worker, "upload_android_artifact"
+        ) as upload:
+            with self.assertRaisesRegex(unity_worker.WorkerError, "libunity.so"):
+                unity_worker.run_job(job)
+        upload.assert_not_called()
 
     def test_android_build_fails_if_editor_does_not_produce_apk(self):
         module = self.editor.parent / "Data" / "PlaybackEngines" / "AndroidPlayer"
