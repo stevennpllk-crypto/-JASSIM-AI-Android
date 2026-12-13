@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from worker import unity_worker
+from worker.unity_preflight import validate_android_support
 
 
 class UnityWorkerTests(unittest.TestCase):
@@ -72,7 +73,13 @@ class UnityWorkerTests(unittest.TestCase):
         self.assertEqual(kwargs["cwd"], str(self.project))
         self.assertEqual(result, "Unity operation completed: project.create")
 
+    def test_android_preflight_rejects_missing_build_support(self):
+        with self.assertRaisesRegex(RuntimeError, "Android Build Support is missing"):
+            validate_android_support(self.editor)
+
     def test_android_build_requires_real_apk_output(self):
+        module = self.editor.parent / "Data" / "PlaybackEngines" / "AndroidPlayer"
+        module.mkdir(parents=True)
         job = {"job_id": "c" * 24, "operation": "build.android", "payload": {}}
         def successful_editor(args, **kwargs):
             Path(kwargs["env"]["JASSIM_ENGINE_OUTPUT_APK"]).write_bytes(b"x" * 12000)
@@ -83,6 +90,8 @@ class UnityWorkerTests(unittest.TestCase):
         self.assertEqual((self.artifacts / ("c" * 24 + ".apk")).stat().st_size, 12000)
 
     def test_android_build_fails_if_editor_does_not_produce_apk(self):
+        module = self.editor.parent / "Data" / "PlaybackEngines" / "AndroidPlayer"
+        module.mkdir(parents=True)
         job = {"job_id": "d" * 24, "operation": "build.android", "payload": {}}
         with patch.object(
             unity_worker.subprocess, "run",
