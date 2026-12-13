@@ -1,0 +1,76 @@
+name: Unity Host Preflight
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - release/supercomputer-mainline
+    paths:
+      - ".github/workflows/unity-host-preflight.yml"
+      - "unity/JASSIMUnityEngine/ProjectSettings/ProjectVersion.txt"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-host-preflight-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  inspect-host:
+    name: Inspect ephemeral Unity build host
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Inspect runner architecture and capacity
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "=== OS ==="
+          cat /etc/os-release
+          echo "=== Architecture ==="
+          uname -m
+          test "$(uname -m)" = "x86_64"
+          echo "=== CPU ==="
+          nproc
+          lscpu | grep -E 'Model name|CPU\(s\)' | head -5 || true
+          echo "=== Memory ==="
+          free -h
+          echo "=== Disk before cleanup ==="
+          df -h /
+          echo "=== Unity project version ==="
+          cat unity/JASSIMUnityEngine/ProjectSettings/ProjectVersion.txt
+          echo "=== Android SDK presence ==="
+          if [ -d "${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}" ]; then
+            echo "Android SDK directory present"
+          else
+            echo "Android SDK directory not found at default location"
+          fi
+
+      - name: Reclaim safe temporary runner space
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get clean
+          sudo rm -rf /var/lib/apt/lists/*
+          docker system prune -af --volumes || true
+          echo "=== Disk after cleanup ==="
+          df -h /
+          echo "=== Available bytes ==="
+          df -B1 --output=avail / | tail -1
+
+      - name: Report build prerequisites
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          set -euo pipefail
+          if [ -n "${UNITY_LICENSE:-}" ]; then
+            echo "UNITY_LICENSE secret: configured (value not displayed)"
+          else
+            echo "UNITY_LICENSE secret: not configured"
+          fi
+          echo "This workflow only inspects runner capacity; it does not claim to build a Unity Player."
