@@ -348,19 +348,21 @@ class SceneTemplateBuilderSafetyTests(unittest.TestCase):
         self.assertIn("Transform previousRoot = generatedRoot;", source)
         self.assertIn("generatedRoot = candidateRoot;", source)
         self.assertLess(source.index("generatedRoot = candidateRoot;"),
-                        source.index("DestroyGeneratedRoot(previousRoot);"))
+                        source.index("DestroyGeneratedRoot(previousRoot, ownedMaterials);"))
 
     def test_scene_builder_preserves_previous_scene_when_generation_throws(self):
         source = (ROOT / "Assets/JASSIM/Runtime/Scenes/SceneTemplateBuilder.cs").read_text(encoding="utf-8")
         self.assertIn("catch (Exception exception)", source)
-        self.assertIn("DestroyGeneratedRoot(candidateRoot);", source)
+        self.assertIn("DestroyGeneratedRoot(candidateRoot, candidateMaterials);", source)
         self.assertIn("the previous scene was preserved", source)
         self.assertIn("return false;", source)
 
     def test_scene_builder_cleans_owned_materials_across_generated_hierarchy(self):
         source = (ROOT / "Assets/JASSIM/Runtime/Scenes/SceneTemplateBuilder.cs").read_text(encoding="utf-8")
-        self.assertIn("root.GetComponentsInChildren<Renderer>(true)", source)
-        self.assertIn("renderer.sharedMaterials", source)
-        self.assertIn("ownedMaterials.Add(material)", source)
+        self.assertIn("candidateMaterials.Add(material)", source)
+        self.assertIn("foreach (var material in materials)", source)
+        self.assertIn("Destroy(material);", source)
         self.assertIn("Destroy(root.gameObject);", source)
+        self.assertNotIn("renderer.sharedMaterials", source)
+        self.assertIn("DestroyGeneratedRoot(previousRoot, ownedMaterials);", source)
 
