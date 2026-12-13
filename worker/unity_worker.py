@@ -13,6 +13,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from worker.unity_apk import UnityApkValidationError, validate_unity_android_apk
 from worker.unity_preflight import validate_android_support, validate_unity_android_installation
 
 API_URL = os.environ.get("JASSIM_API_URL", "").rstrip("/")
@@ -154,8 +155,9 @@ def prepare_job_assets(job):
         model["uri"] = "streamingassets://" + relative.as_posix()
     return prepared
 
+
 def upload_android_artifact(job_id, apk_path):
-    """Upload the finished APK to private account-scoped storage."""
+    """Upload a verified Unity Player APK to private account-scoped storage."""
     if not apk_path.is_file():
         raise WorkerError("android_apk_missing")
     size = apk_path.stat().st_size
@@ -224,10 +226,20 @@ def run_job(job):
     if completed.returncode != 0:
         raise WorkerError("Unity Editor failed (exit " + str(completed.returncode) + "): " + log_tail[-900:])
     if operation == "build.android":
-        if not output_apk.is_file() or output_apk.stat().st_size < 10240:
-            raise WorkerError("Unity reported success but the Android APK is missing or invalid")
+        if not output_apk.is_file():
+            raise WorkerError("Unity reported success but the Android APK is missing")
+        try:
+            validation = validate_unity_android_apk(output_apk)
+        except UnityApkValidationError as exc:
+            raise WorkerError("Unity Android Player validation failed: " + str(exc)) from exc
+        print(
+            "JASSIM_UNITY_PLAYER_APK_VALIDATED:",
+            validation["unity_libraries"],
+            "| data:",
+            validation["unity_data_marker"],
+        )
         artifact_url = upload_android_artifact(job_id, output_apk)
-        return "Android APK built and stored (" + str(output_apk.stat().st_size) + " bytes). Download: " + artifact_url
+        return "Unity Android Player APK built and stored (" + str(validation["size_bytes"]) + " bytes). Download: " + artifact_url
     return "Unity operation completed: " + operation
 
 
@@ -259,7 +271,7 @@ def main():
             job_id = job.get("job_id", "")
             try:
                 message = run_job(job)
-                artifact_url = API_URL + "/api/engine/jobs/" + job_id + "/artifact" if message.startswith("Android APK built and stored ") else ""
+                artifact_url = API_URL + "/api/engine/jobs/" + job_id + "/artifact" if message.startswith("Unity Android Player APK built and stored ") else ""
                 outcome = {"success": True, "message": message, "artifact_url": artifact_url}
             except (WorkerError, subprocess.TimeoutExpired, OSError) as exc:
                 outcome = {"success": False, "message": str(exc)[:950], "artifact_url": ""}
