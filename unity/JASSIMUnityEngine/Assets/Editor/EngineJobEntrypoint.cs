@@ -25,7 +25,7 @@ namespace Jassim.Editor
             public string scene_name;
             public string target;
             public PrimitiveSpec[] objects;
-            public ModelSpec[] models;
+            public EngineJobEnvelope.ModelSpec[] models;
         }
 
         [Serializable]
@@ -101,10 +101,10 @@ namespace Jassim.Editor
         private static void GenerateScene(EngineJobEnvelope job)
         {
             EngineJobEnvelope.Payload payload = job.payload;
-            PrimitiveSpec[] specs = payload != null && payload.objects != null
-                ? payload.objects : Array.Empty<PrimitiveSpec>();
-            ModelSpec[] models = payload != null && payload.models != null
-                ? payload.models : Array.Empty<ModelSpec>();
+            EngineJobEnvelope.PrimitiveSpec[] specs = payload != null && payload.objects != null
+                ? payload.objects : Array.Empty<EngineJobEnvelope.PrimitiveSpec>();
+            EngineJobEnvelope.ModelSpec[] models = payload != null && payload.models != null
+                ? payload.models : Array.Empty<EngineJobEnvelope.ModelSpec>();
             ValidateSpecs(specs, models);
 
             // Validate every model URI before replacing the active scene.
@@ -114,7 +114,7 @@ namespace Jassim.Editor
 
             for (int i = 0; i < specs.Length; i++)
             {
-                PrimitiveSpec item = specs[i];
+                EngineJobEnvelope.PrimitiveSpec item = specs[i];
                 PrimitiveType type = (PrimitiveType)Enum.Parse(typeof(PrimitiveType), item.type, true);
                 GameObject created = GameObject.CreatePrimitive(type);
                 created.name = string.IsNullOrWhiteSpace(item.name)
@@ -128,7 +128,7 @@ namespace Jassim.Editor
 
             for (int i = 0; i < models.Length; i++)
             {
-                ModelSpec item = models[i];
+                EngineJobEnvelope.ModelSpec item = models[i];
                 GameObject anchor = new GameObject(string.IsNullOrWhiteSpace(item.name)
                     ? "GLB_Model_" + i : item.name.Substring(0, Mathf.Min(item.name.Length, 80)));
                 anchor.transform.position = new Vector3(item.x, item.y, item.z);
@@ -152,14 +152,14 @@ namespace Jassim.Editor
             Debug.Log("JASSIM_SCENE_CONTENT: primitives=" + specs.Length + ", glb_models=" + models.Length);
         }
 
-        private static void ValidateSpecs(PrimitiveSpec[] specs, ModelSpec[] models)
+        private static void ValidateSpecs(EngineJobEnvelope.PrimitiveSpec[] specs, EngineJobEnvelope.ModelSpec[] models)
         {
             if (specs.Length + models.Length == 0 || specs.Length > MaxObjects || models.Length > MaxModels)
                 throw new InvalidOperationException("Scene requires 1..128 primitives and at most 32 GLB models.");
 
             for (int i = 0; i < specs.Length; i++)
             {
-                PrimitiveSpec item = specs[i];
+                EngineJobEnvelope.PrimitiveSpec item = specs[i];
                 if (item == null || !Finite(item.x) || !Finite(item.y) || !Finite(item.z) ||
                     !Finite(item.rotation_x) || !Finite(item.rotation_y) || !Finite(item.rotation_z) ||
                     !Finite(item.scale) || Mathf.Abs(item.x) > MaxCoordinate ||
@@ -182,7 +182,7 @@ namespace Jassim.Editor
 
             for (int i = 0; i < models.Length; i++)
             {
-                ModelSpec item = models[i];
+                EngineJobEnvelope.ModelSpec item = models[i];
                 if (item == null || !Finite(item.x) || !Finite(item.y) || !Finite(item.z) ||
                     !Finite(item.rotation_x) || !Finite(item.rotation_y) || !Finite(item.rotation_z) ||
                     !Finite(item.scale) || Mathf.Abs(item.x) > MaxCoordinate ||
