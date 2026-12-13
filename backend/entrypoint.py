@@ -207,6 +207,7 @@ def main():
         os.chmod(status_path, 0o644)
 
     def restart_api(reason):
+        global api_process
         nonlocal api_started_at, api_probe_failures
         delay = supervisor.record_failure("api", reason)
         publish_status()
