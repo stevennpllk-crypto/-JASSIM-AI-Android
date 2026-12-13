@@ -7,12 +7,16 @@ import unittest
 from engine_asset_storage import AssetStorageError, get_asset, put_asset
 
 
-def valid_glb():
-    document = json.dumps({"asset": {"version": "2.0"}}, separators=(",", ":")).encode()
+def glb_with_document(value):
+    document = json.dumps(value, separators=(",", ":")).encode()
     document += b" " * ((4 - len(document) % 4) % 4)
     chunk = struct.pack("<II", len(document), 0x4E4F534A) + document
     total_length = 12 + len(chunk)
     return struct.pack("<III", 0x46546C67, 2, total_length) + chunk
+
+
+def valid_glb():
+    return glb_with_document({"asset": {"version": "2.0"}})
 
 
 class EngineAssetStorageTests(unittest.TestCase):
@@ -42,6 +46,12 @@ class EngineAssetStorageTests(unittest.TestCase):
             put_asset(self.db, "user-a", "project-a", "earth-v1",
                       invalid, hashlib.sha256(invalid).hexdigest())
         self.assertIsNone(get_asset(self.db, "user-a", "project-a", "earth-v1"))
+
+    def test_rejects_non_object_glb_asset_header(self):
+        invalid = glb_with_document({"asset": ["not", "an", "object"]})
+        with self.assertRaisesRegex(AssetStorageError, "invalid_glb_json"):
+            put_asset(self.db, "user-a", "project-a", "earth-v1",
+                      invalid, hashlib.sha256(invalid).hexdigest())
 
     def test_rejects_malformed_glb_chunk_length(self):
         invalid = bytearray(self.content)
