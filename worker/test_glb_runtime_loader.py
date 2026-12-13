@@ -106,7 +106,7 @@ class ProjectCatalogSourceTests(unittest.TestCase):
     def test_project_catalog_validates_metadata_before_mutation(self):
         source = (ROOT / "Assets/JASSIM/Runtime/Projects/ProjectCatalog.cs").read_text(encoding="utf-8")
         self.assertIn("!EngineValidation.IsValidId(id)", source)
-        self.assertIn("name.Length > 128", source)
+        self.assertIn("value.Trim().Length > 128", source)
         self.assertIn("!EngineValidation.IsValidId(template)", source)
         self.assertIn("updatedAt.Length > 64", source)
 
