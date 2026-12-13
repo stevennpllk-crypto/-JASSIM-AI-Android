@@ -107,6 +107,8 @@ jobs:
         run: python -m py_compile worker/unity_worker.py
       - name: Test trusted Unity worker behavior
         run: python -m unittest worker.test_unity_worker -v
+      - name: Test generated Unity scene physics integration
+        run: python -m unittest worker.test_unity_physics -v
       - name: Test Unity Player APK validation gate
         run: python -m unittest worker.test_unity_apk -v
       - name: Validate glTFast runtime GLB loader integration
