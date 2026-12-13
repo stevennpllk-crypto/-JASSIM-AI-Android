@@ -131,6 +131,36 @@ jobs:
         run: python backend/smoke_connectors.py
       - name: Research chat end-to-end integration test
         run: python backend/smoke_research_chat.py
+      - name: Validate standalone Unity Super Engine web editor
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import re
+          source = Path("engine-app/src/main/assets/index.html").read_text(encoding="utf-8")
+          class Markup(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids = set()
+              def handle_starttag(self, tag, attrs):
+                  value = dict(attrs).get("id")
+                  if value:
+                      if value in self.ids:
+                          raise SystemExit("Duplicate engine editor DOM id: " + value)
+                      self.ids.add(value)
+          parser = Markup()
+          parser.feed(source)
+          modules = re.findall(r'<script type="module">([\\s\\S]*?)</script>', source)
+          if len(modules) != 1:
+              raise SystemExit("Expected exactly one executable engine module")
+          required = {"view", "addPlanet", "importModel", "importProject", "deleteObject", "saveProject", "engineStatus"}
+          missing = sorted(required - parser.ids)
+          if missing:
+              raise SystemExit("Missing engine editor controls: " + ", ".join(missing))
+          Path("/tmp/jassim-engine-editor.mjs").write_text(modules[0], encoding="utf-8")
+          print(f"Validated engine editor markup ({len(parser.ids)} unique IDs) and extracted module")
+          PY
+          node --check /tmp/jassim-engine-editor.mjs
       - name: Validate dashboard JavaScript and local assets
         run: |
           node --check dashboard/app.js
