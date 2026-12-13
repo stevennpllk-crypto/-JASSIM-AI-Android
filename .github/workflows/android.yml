@@ -88,6 +88,8 @@ jobs:
         run: python -m py_compile worker/unity_worker.py
       - name: Test trusted Unity worker behavior
         run: python -m unittest worker.test_unity_worker -v
+      - name: Validate glTFast runtime GLB loader integration
+        run: python -m unittest worker.test_glb_runtime_loader -v
       - name: Validate curated GLB asset catalog
         run: |
           python worker/validate_asset_catalog.py
