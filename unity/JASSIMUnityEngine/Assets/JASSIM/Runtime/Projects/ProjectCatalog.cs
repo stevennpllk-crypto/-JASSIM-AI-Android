@@ -127,7 +127,7 @@ namespace JASSIM.UnityEngine
             return !string.IsNullOrWhiteSpace(value) &&
                 value.Length <= 64 &&
                 DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture,
-                    DateTimeStyles.RoundtripKind, out _);
+                    DateTimeStyles.None, out _);
         }
 
         private void EnsureProjects()
