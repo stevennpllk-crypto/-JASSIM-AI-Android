@@ -115,10 +115,20 @@ class ProjectCatalogSourceTests(unittest.TestCase):
 class ProjectManagerEditorSourceTests(unittest.TestCase):
     def test_project_manager_exposes_create_select_update_delete_and_scene_open_actions(self):
         source = (ROOT / "Assets/JASSIM/Editor/JASSIMProjectWindow.cs").read_text(encoding="utf-8")
-        for token in ("CreateProject()", "UpdateProject()", "DeleteProject()", "OpenStarterScene()"):
+        for token in ("CreateProject()", "UpdateProject()", "DeleteProject()", "OpenStarterScene()", "CreateOrOpenProjectScene()"):
             self.assertIn(token, source)
         self.assertIn('MenuItem("JASSIM/Projects/Project Manager")', source)
         self.assertIn("EditorSceneManager.OpenScene", source)
+
+    def test_project_manager_creates_deterministic_scene_inside_selected_project_workspace(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMProjectWindow.cs").read_text(encoding="utf-8")
+        self.assertIn('"Assets/JASSIM/Projects/" + project.projectId', source)
+        self.assertIn('"/Scenes"', source)
+        self.assertIn('"/Main.unity"', source)
+        self.assertIn("EditorSceneManager.NewScene", source)
+        self.assertIn("EditorSceneManager.SaveScene(scene, scenePath)", source)
+        self.assertIn('FindProperty("targetCamera")', source)
+        self.assertIn('FindProperty("keyLight")', source)
 
     def test_project_manager_persists_catalog_asset_and_records_undo(self):
         source = (ROOT / "Assets/JASSIM/Editor/JASSIMProjectWindow.cs").read_text(encoding="utf-8")
