@@ -23,6 +23,12 @@ class GlbRuntimeLoaderSourceTests(unittest.TestCase):
         self.assertIn("await candidate.Load(normalized)", source)
         self.assertIn("await candidate.InstantiateMainSceneAsync(target)", source)
 
+    def test_loader_disposes_failed_replaced_and_destroyed_imports(self):
+        source = (ROOT / "Assets/JASSIM/Runtime/Assets/GlbRuntimeLoader.cs").read_text(encoding="utf-8")
+        self.assertIn("candidate?.Dispose();", source)
+        self.assertIn("previousImport?.Dispose();", source)
+        self.assertIn("activeImport?.Dispose();", source)
+
     def test_loader_rejects_non_https_non_file_uri_schemes(self):
         source = (ROOT / "Assets/JASSIM/Runtime/Assets/GlbRuntimeLoader.cs").read_text(encoding="utf-8")
         self.assertIn("uri.Scheme == Uri.UriSchemeHttps", source)
