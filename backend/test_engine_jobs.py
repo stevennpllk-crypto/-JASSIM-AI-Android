@@ -67,6 +67,25 @@ class EngineJobQueueTests(unittest.TestCase):
         self.assertEqual(job["status"], "succeeded")
         self.assertEqual(job["progress"], 100)
 
+    def test_stale_worker_lease_requeues_abandoned_job(self):
+        created = engine_jobs.create_job(self.db, "user-a", {
+            "project_id": "demo", "operation": "project.create", "payload": {}
+        })
+        engine_jobs.claim_next_job(self.db)
+        self.db.execute(
+            "UPDATE engine_jobs SET updated_at=? WHERE job_id=?",
+            ("2000-01-01T00:00:00+00:00", created["job_id"])
+        )
+        self.db.commit()
+        self.assertEqual(engine_jobs.recover_stale_jobs(self.db), 1)
+        queued = engine_jobs.get_job(self.db, "user-a", created["job_id"])
+        self.assertEqual(queued["status"], "queued")
+        self.assertEqual(queued["progress"], 0)
+        self.assertIn("lease expired", queued["message"])
+        reclaimed = engine_jobs.claim_next_job(self.db)
+        self.assertEqual(reclaimed["job_id"], created["job_id"])
+        self.assertEqual(reclaimed["status"], "running")
+
     def test_worker_rejects_non_https_artifact(self):
         created = engine_jobs.create_job(self.db, "user-a", {
             "project_id": "demo", "operation": "project.create", "payload": {}
