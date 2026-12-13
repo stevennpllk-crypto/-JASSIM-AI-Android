@@ -86,6 +86,10 @@ jobs:
           PY
       - name: Validate trusted Unity worker Python syntax
         run: python -m py_compile worker/unity_worker.py
+      - name: Validate curated GLB asset catalog
+        run: |
+          python worker/validate_asset_catalog.py
+          python -m unittest discover -s worker -p 'test_validate_asset_catalog.py' -v
       - name: Validate Colab notebook JSON and Python cells
         run: |
           python - <<'PY'
