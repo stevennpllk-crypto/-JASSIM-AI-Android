@@ -57,6 +57,38 @@ class AssetCatalogTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(self.catalog, self.models)
 
+    def test_duplicate_asset_ids_are_rejected(self):
+        self.write_glb()
+        base = {
+            "category": "planet", "file": "sample.glb",
+            "license": "CC0-1.0", "attribution": "Test author"
+        }
+        self.write_catalog([
+            dict(base, id="earth"),
+            dict(base, id="EARTH")
+        ])
+        with self.assertRaises(ValueError):
+            validate(self.catalog, self.models)
+
+    def test_sha256_mismatch_is_rejected(self):
+        self.write_glb()
+        self.write_catalog([{
+            "id": "earth", "category": "planet", "file": "sample.glb",
+            "license": "CC0-1.0", "attribution": "Test author",
+            "sha256": "0" * 64
+        }])
+        with self.assertRaises(ValueError):
+            validate(self.catalog, self.models)
+
+    def test_missing_license_is_rejected(self):
+        self.write_glb()
+        self.write_catalog([{
+            "id": "earth", "category": "planet", "file": "sample.glb",
+            "license": "", "attribution": "Test author"
+        }])
+        with self.assertRaises(ValueError):
+            validate(self.catalog, self.models)
+
 
 if __name__ == "__main__":
     unittest.main()
