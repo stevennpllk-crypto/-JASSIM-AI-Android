@@ -4,6 +4,9 @@ using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
+using UnityEditor.SceneManagement;
+using UnityEngine.SceneManagement;
+using Jassim.Runtime.Assets;
 
 namespace JASSIM.UnityEngine.Editor
 {
@@ -19,7 +22,7 @@ namespace JASSIM.UnityEngine.Editor
         private static readonly string[] Categories = { "Models", "Materials", "Textures" };
         private static readonly string[][] Extensions =
         {
-            new[] { ".fbx", ".obj", ".glb", ".gltf", ".dae", ".3ds", ".blend" },
+            new[] { ".fbx", ".obj", ".glb" },
             new[] { ".mat" },
             new[] { ".png", ".jpg", ".jpeg", ".tga", ".psd", ".tif", ".tiff", ".exr", ".hdr" }
         };
@@ -102,9 +105,57 @@ namespace JASSIM.UnityEngine.Editor
                     }
                     if (GUILayout.Button("Show", GUILayout.Width(64f)))
                         EditorUtility.RevealInFinder(Path.GetFullPath(assetPath));
+                    if (string.Equals(Path.GetExtension(assetPath), ".glb", StringComparison.OrdinalIgnoreCase) &&
+                        GUILayout.Button("Add GLB to Scene", GUILayout.Width(118f)))
+                        AddGlbToScene(assetPath, project.projectId);
                 }
             }
             EditorGUILayout.EndScrollView();
+        }
+
+        private static void AddGlbToScene(string assetPath, string projectId)
+        {
+            if (!EngineValidation.IsValidId(projectId) ||
+                !assetPath.StartsWith("Assets/JASSIM/Projects/" + projectId + "/", StringComparison.Ordinal))
+            {
+                EditorUtility.DisplayDialog("JASSIM Assets", "The selected GLB does not belong to the active project.", "OK");
+                return;
+            }
+
+            const string streamingRoot = "Assets/StreamingAssets";
+            EnsureFolder(streamingRoot);
+            EnsureFolder(streamingRoot + "/JASSIM");
+            EnsureFolder(streamingRoot + "/JASSIM/Projects");
+            EnsureFolder(streamingRoot + "/JASSIM/Projects/" + projectId);
+            EnsureFolder(streamingRoot + "/JASSIM/Projects/" + projectId + "/Models");
+
+            string fileName = Path.GetFileName(assetPath);
+            string targetPath = streamingRoot + "/JASSIM/Projects/" + projectId + "/Models/" + fileName;
+            if (AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(targetPath) != null)
+            {
+                string name = Path.GetFileNameWithoutExtension(fileName);
+                targetPath = streamingRoot + "/JASSIM/Projects/" + projectId + "/Models/" +
+                    name + "_" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".glb";
+            }
+
+            if (!AssetDatabase.CopyAsset(assetPath, targetPath))
+            {
+                EditorUtility.DisplayDialog("JASSIM Assets", "Could not package the GLB into StreamingAssets.", "OK");
+                return;
+            }
+
+            var instance = new GameObject("JASSIM GLB - " + Path.GetFileNameWithoutExtension(fileName));
+            Undo.RegisterCreatedObjectUndo(instance, "Add JASSIM GLB to Scene");
+            var loader = instance.AddComponent<GlbRuntimeLoader>();
+            var serialized = new SerializedObject(loader);
+            serialized.FindProperty("sourceUri").stringValue =
+                "streamingassets://JASSIM/Projects/" + projectId + "/Models/" + Path.GetFileName(targetPath);
+            serialized.FindProperty("loadOnStart").boolValue = true;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+            Selection.activeGameObject = instance;
+            EditorGUIUtility.PingObject(instance);
+            AssetDatabase.Refresh();
         }
 
         private void LoadCatalog()
