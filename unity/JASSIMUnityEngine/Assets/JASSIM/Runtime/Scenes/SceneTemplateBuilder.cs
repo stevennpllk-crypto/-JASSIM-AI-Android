@@ -27,6 +27,7 @@ namespace JASSIM.UnityEngine
         public const int MaxObjects = 128;
         public const float MaxCoordinate = 1000f;
         [SerializeField] private Transform generatedRoot;
+        private readonly HashSet<Material> ownedMaterials = new HashSet<Material>();
 
         public bool TryBuild(SceneSpec spec, out string error)
         {
@@ -62,6 +63,7 @@ namespace JASSIM.UnityEngine
             // requested object and material has been created successfully.
             GameObject candidateObject = new GameObject("JASSIM Generated Objects (Staging)");
             Transform candidateRoot = candidateObject.transform;
+            var candidateMaterials = new HashSet<Material>();
             candidateRoot.SetParent(transform, false);
             try
             {
@@ -87,6 +89,7 @@ namespace JASSIM.UnityEngine
                         if (shader != null)
                         {
                             var material = new Material(shader);
+                            candidateMaterials.Add(material);
                             material.color = item.color;
                             renderer.material = material;
                         }
@@ -95,7 +98,7 @@ namespace JASSIM.UnityEngine
             }
             catch (Exception exception)
             {
-                DestroyGeneratedRoot(candidateRoot);
+                DestroyGeneratedRoot(candidateRoot, candidateMaterials);
                 error = "Scene generation failed; the previous scene was preserved. " + exception.Message;
                 return false;
             }
@@ -105,7 +108,10 @@ namespace JASSIM.UnityEngine
             generatedRoot.name = string.IsNullOrWhiteSpace(spec.sceneName)
                 ? "JASSIM Generated Objects" : spec.sceneName.Substring(0, Mathf.Min(spec.sceneName.Length, 80));
             if (previousRoot != null && previousRoot != generatedRoot)
-                DestroyGeneratedRoot(previousRoot);
+                DestroyGeneratedRoot(previousRoot, ownedMaterials);
+            ownedMaterials.Clear();
+            foreach (var material in candidateMaterials)
+                ownedMaterials.Add(material);
 
             return true;
         }
@@ -115,7 +121,7 @@ namespace JASSIM.UnityEngine
             if (generatedRoot == null) return;
             Transform previousRoot = generatedRoot;
             generatedRoot = null;
-            DestroyGeneratedRoot(previousRoot);
+            DestroyGeneratedRoot(previousRoot, ownedMaterials);
         }
 
         private void OnDestroy()
@@ -123,25 +129,20 @@ namespace JASSIM.UnityEngine
             ClearGenerated();
         }
 
-        private static void DestroyGeneratedRoot(Transform root)
+        private static void DestroyGeneratedRoot(Transform root, HashSet<Material> materials)
         {
-            if (root == null) return;
-
-            // Primitive renderers own runtime-created material instances. Destroy
-            // them explicitly before destroying the generated hierarchy.
-            var ownedMaterials = new HashSet<Material>();
-            var renderers = root.GetComponentsInChildren<Renderer>(true);
-            foreach (var renderer in renderers)
+            if (materials != null)
             {
-                var materials = renderer.sharedMaterials;
                 foreach (var material in materials)
                 {
-                    if (material != null && ownedMaterials.Add(material))
+                    if (material != null)
                         Destroy(material);
                 }
+                materials.Clear();
             }
 
-            Destroy(root.gameObject);
+            if (root != null)
+                Destroy(root.gameObject);
         }
 
         private static bool AllowedShape(string shape)
