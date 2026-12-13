@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from worker import unity_worker
-from worker.unity_preflight import validate_android_support
+from worker.unity_preflight import validate_android_support, validate_editor_version, validate_unity_android_installation
 
 
 class UnityWorkerTests(unittest.TestCase):
@@ -98,6 +98,36 @@ class UnityWorkerTests(unittest.TestCase):
         with self.assertRaisesRegex(unity_worker.WorkerError, "invalid_models_payload"):
             unity_worker.prepare_job_assets({"payload": {"models": {}}})
 
+
+    def test_editor_preflight_requires_exact_project_version(self):
+        result = validate_editor_version(
+            self.editor, self.project,
+            runner=lambda *args, **kwargs: SimpleNamespace(
+                returncode=0, stdout="Unity Editor version: 6000.0.0f1"
+            ),
+        )
+        self.assertEqual(result, "6000.0.0f1")
+
+    def test_editor_preflight_rejects_version_mismatch(self):
+        with self.assertRaisesRegex(RuntimeError, "version mismatch"):
+            validate_editor_version(
+                self.editor, self.project,
+                runner=lambda *args, **kwargs: SimpleNamespace(
+                    returncode=0, stdout="Unity Editor version: 6000.1.0f1"
+                ),
+            )
+
+    def test_worker_installation_preflight_checks_editor_and_android_module(self):
+        module = self.editor.parent / "Data" / "PlaybackEngines" / "AndroidPlayer"
+        module.mkdir(parents=True)
+        result = validate_unity_android_installation(
+            self.editor, self.project,
+            runner=lambda *args, **kwargs: SimpleNamespace(
+                returncode=0, stdout="Unity Editor version: 6000.0.0f1"
+            ),
+        )
+        self.assertEqual(result["unity_version"], "6000.0.0f1")
+        self.assertEqual(result["android_module"], str(module))
 
     def test_android_preflight_rejects_missing_build_support(self):
         with self.assertRaisesRegex(RuntimeError, "Android Build Support is missing"):
