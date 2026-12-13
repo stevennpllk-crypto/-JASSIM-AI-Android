@@ -25,6 +25,9 @@ namespace JASSIM.UnityEngine.Editor
             EditorGUILayout.LabelField("JASSIM SCENE EDITOR", EditorStyles.boldLabel);
             EditorGUILayout.LabelField(SceneManager.GetActiveScene().name, EditorStyles.miniLabel);
             DrawCreateToolbar();
+            EditorGUILayout.LabelField(statusBar, EditorStyles.miniLabel);
+            if (Selection.activeGameObject != null && Selection.activeGameObject != selected)
+                selected = Selection.activeGameObject;
             EditorGUILayout.Space(6f);
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -42,6 +45,12 @@ namespace JASSIM.UnityEngine.Editor
                 if (GUILayout.Button("Capsule", EditorStyles.toolbarButton)) CreatePrimitive(PrimitiveType.Capsule);
                 if (GUILayout.Button("Cylinder", EditorStyles.toolbarButton)) CreatePrimitive(PrimitiveType.Cylinder);
                 if (GUILayout.Button("Plane", EditorStyles.toolbarButton)) CreatePrimitive(PrimitiveType.Plane);
+                if (GUILayout.Button("Move", EditorStyles.toolbarButton)) SetTransformTool(Tool.Move);
+                if (GUILayout.Button("Rotate", EditorStyles.toolbarButton)) SetTransformTool(Tool.Rotate);
+                if (GUILayout.Button("Scale", EditorStyles.toolbarButton)) SetTransformTool(Tool.Scale);
+                if (GUILayout.Button("Universal", EditorStyles.toolbarButton)) SetTransformTool(Tool.Rect);
+                if (GUILayout.Button("Local/Global", EditorStyles.toolbarButton))
+                    Tools.pivotRotation = Tools.pivotRotation == PivotRotation.Local ? PivotRotation.Global : PivotRotation.Local;
                 if (GUILayout.Button("Refresh", EditorStyles.toolbarButton)) Repaint();
             }
         }
@@ -135,6 +144,17 @@ namespace JASSIM.UnityEngine.Editor
             SelectObject(created);
             MarkSceneDirty();
         }
+
+        private void SetTransformTool(Tool tool)
+        {
+            if (selected != null)
+                Selection.activeGameObject = selected;
+            Tools.current = tool;
+            SceneView.lastActiveSceneView?.Repaint();
+            statusBar = "Transform tool: " + tool;
+        }
+
+        private string statusBar = "Select an object and choose a transform tool.";
 
         private void SelectObject(GameObject item)
         {
