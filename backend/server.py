@@ -7,6 +7,7 @@ import connectors
 import agents
 import development_tasks
 import engine_jobs
+import asset_catalog
 import auth
 from knowledge import KnowledgeStore, SHARED_KNOWLEDGE_OWNER
 import threading
@@ -920,7 +921,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.send_json(200, {"user": {"id": identity["user_id"], "email": identity["email"], "role": identity["role"]}})
             return
-        if parsed.path in ("/api/models", "/api/history", "/api/conversations", "/api/admin/storage", "/api/knowledge/search", "/api/knowledge/stats", "/api/memory/account", "/api/connectors", "/api/development/tasks", "/api/engine/jobs") or re.fullmatch(r"/api/engine/jobs/[a-f0-9]{24}", parsed.path):
+        if parsed.path in ("/api/models", "/api/history", "/api/conversations", "/api/admin/storage", "/api/knowledge/search", "/api/knowledge/stats", "/api/memory/account", "/api/connectors", "/api/development/tasks", "/api/engine/jobs", "/api/engine/assets") or re.fullmatch(r"/api/engine/jobs/[a-f0-9]{24}", parsed.path):
             identity = self.current_identity()
             if not identity:
                 self.send_json(401, {"error": "unauthorized"})
@@ -961,6 +962,19 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     db.close()
                 self.send_json(200, {"jobs": jobs, "count": len(jobs)})
+                return
+            if parsed.path == "/api/engine/assets":
+                query = parse_qs(parsed.query)
+                project_id = (query.get("project_id") or [""])[0]
+                db = connect_db()
+                try:
+                    assets = asset_catalog.list_assets(db, identity["user_id"], project_id)
+                except ValueError as exc:
+                    self.send_json(400, {"error": str(exc)})
+                    return
+                finally:
+                    db.close()
+                self.send_json(200, {"assets": assets, "count": len(assets)})
                 return
             job_match = re.fullmatch(r"/api/engine/jobs/([a-f0-9]{24})", parsed.path)
             if job_match:
@@ -1132,7 +1146,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": "bad_request"})
             return
         streaming = request_path == "/api/chat/stream"
-        if request_path not in ("/api/chat", "/api/chat/stream", "/api/knowledge/documents", "/api/memory/account", "/api/connectors/run", "/api/development/tasks", "/api/engine/jobs", "/api/auth/register", "/api/auth/login", "/api/auth/google", "/api/auth/logout"):
+        if request_path not in ("/api/chat", "/api/chat/stream", "/api/knowledge/documents", "/api/memory/account", "/api/connectors/run", "/api/development/tasks", "/api/engine/jobs", "/api/engine/assets", "/api/auth/register", "/api/auth/login", "/api/auth/google", "/api/auth/logout"):
             self.send_json(404, {"error": "not_found"})
             return
         if request_path == "/api/auth/google":
@@ -1277,6 +1291,19 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     db.close()
                 self.send_json(202, {"job": job})
+                return
+            if request_path == "/api/engine/assets":
+                project_id = body.get("project_id")
+                asset = body.get("asset")
+                db = connect_db()
+                try:
+                    registered = asset_catalog.register_asset(db, identity["user_id"], project_id, asset)
+                except ValueError as exc:
+                    self.send_json(400, {"error": str(exc)})
+                    return
+                finally:
+                    db.close()
+                self.send_json(201, {"asset": registered})
                 return
             if request_path == "/api/development/tasks":
                 db = connect_db()
