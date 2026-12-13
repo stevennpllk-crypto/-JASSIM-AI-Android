@@ -27,7 +27,7 @@ def _validate_archive_layout(infos):
         if (
             not name
             or name.startswith("/")
-            or "\\\\" in name
+            or "\\" in name
             or any(part in ("", ".", "..") for part in name.split("/"))
             or path.is_absolute()
         ):
