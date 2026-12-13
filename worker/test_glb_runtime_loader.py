@@ -49,6 +49,14 @@ class GlbRuntimeLoaderSourceTests(unittest.TestCase):
         self.assertIn('segment == ".."', source)
         self.assertIn("return false;", source)
 
+    def test_unity_catalog_validator_verifies_declared_sha256_against_file_bytes(self):
+        source = (ROOT / "Assets/JASSIM/Editor/AssetCatalogValidator.cs").read_text(encoding="utf-8")
+        self.assertIn("using System.Security.Cryptography;", source)
+        self.assertIn("SHA256.Create()", source)
+        self.assertIn("sha256.ComputeHash(stream)", source)
+        self.assertIn("StringComparison.OrdinalIgnoreCase", source)
+        self.assertIn("GLB SHA-256 mismatch", source)
+
     def test_untrusted_scene_jobs_cannot_read_worker_local_file_uris(self):
         source = (ROOT / "Assets/Editor/EngineJobEntrypoint.cs").read_text(encoding="utf-8")
         validation = source.split("private static bool IsAllowedModelUri", 1)[1].split(
