@@ -36,7 +36,7 @@ jobs:
           test "$(uname -m)" = "x86_64"
           echo "=== CPU ==="
           nproc
-          lscpu | grep -E 'Model name|CPU\(s\)' | head -5 || true
+          lscpu | grep -E 'Model name|CPU\\(s\\)' | head -5 || true
           echo "=== Memory ==="
           free -h
           echo "=== Disk before cleanup ==="
@@ -59,18 +59,35 @@ jobs:
           docker system prune -af --volumes || true
           echo "=== Disk after cleanup ==="
           df -h /
-          echo "=== Available bytes ==="
-          df -B1 --output=avail / | tail -1
+          AVAILABLE_BYTES="$(df -B1 --output=avail / | tail -1 | tr -d ' ')"
+          echo "Available bytes: $AVAILABLE_BYTES"
+          MINIMUM_BYTES=$((80 * 1024 * 1024 * 1024))
+          if [ "$AVAILABLE_BYTES" -lt "$MINIMUM_BYTES" ]; then
+            echo "::error::Unity host rejected: at least 80 GiB free disk is required; this runner has insufficient capacity."
+            exit 1
+          fi
 
-      - name: Report build prerequisites
+      - name: Verify Unity installation and license prerequisites
         shell: bash
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
         run: |
           set -euo pipefail
-          if [ -n "${UNITY_LICENSE:-}" ]; then
-            echo "UNITY_LICENSE secret: configured (value not displayed)"
-          else
-            echo "UNITY_LICENSE secret: not configured"
+          PROJECT_VERSION="$(sed -n 's/^m_EditorVersion: //p' unity/JASSIMUnityEngine/ProjectSettings/ProjectVersion.txt)"
+          echo "Required Unity Editor: $PROJECT_VERSION"
+          if [ -z "${UNITY_LICENSE:-}" ]; then
+            echo "::error::UNITY_LICENSE secret is not configured. No Unity activation or Player build can run."
+            exit 1
           fi
-          echo "This workflow only inspects runner capacity; it does not claim to build a Unity Player."
+          echo "UNITY_LICENSE secret is configured (value withheld)."
+          if [ -z "${UNITY_EDITOR:-}" ] || [ ! -x "$UNITY_EDITOR" ]; then
+            echo "::error::UNITY_EDITOR must point to an installed, executable Unity Editor."
+            exit 1
+          fi
+          ACTUAL_VERSION="$("$UNITY_EDITOR" -version 2>&1 | tail -1)"
+          echo "Detected Unity Editor: $ACTUAL_VERSION"
+          if [ "$ACTUAL_VERSION" != "$PROJECT_VERSION" ]; then
+            echo "::error::Unity Editor version does not match the project."
+            exit 1
+          fi
+          echo "Unity host prerequisites passed. This preflight does not itself build a Player APK."
