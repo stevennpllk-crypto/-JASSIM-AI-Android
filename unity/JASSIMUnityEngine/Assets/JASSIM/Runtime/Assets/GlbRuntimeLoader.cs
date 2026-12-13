@@ -19,6 +19,7 @@ namespace Jassim.Runtime.Assets
         [SerializeField] private bool loadOnStart;
 
         private GltfImport activeImport;
+        private Transform activeInstanceRoot;
         private bool loading;
 
         private async void Start()
@@ -43,6 +44,7 @@ namespace Jassim.Runtime.Assets
 
             loading = true;
             GltfImport candidate = new GltfImport();
+            Transform candidateRoot = null;
             try
             {
                 bool loaded;
@@ -58,16 +60,31 @@ namespace Jassim.Runtime.Assets
                 }
 
                 Transform target = parentOverride != null ? parentOverride : transform;
-                bool instantiated = await candidate.InstantiateMainSceneAsync(target);
+                var rootObject = new GameObject("JASSIM GLB Instance");
+                candidateRoot = rootObject.transform;
+                candidateRoot.SetParent(target, false);
+
+                bool instantiated = await candidate.InstantiateMainSceneAsync(candidateRoot);
                 if (!instantiated)
                 {
                     Debug.LogError("JASSIM_GLB_INSTANTIATE_FAILED: model scene could not be instantiated.", this);
                     return false;
                 }
 
+                // Swap only after the new model has loaded and instantiated successfully.
+                // A failed replacement therefore leaves the currently visible model intact.
                 GltfImport previousImport = activeImport;
+                Transform previousRoot = activeInstanceRoot;
                 activeImport = candidate;
+                activeInstanceRoot = candidateRoot;
                 candidate = null;
+                candidateRoot = null;
+
+                if (previousRoot != null)
+                {
+                    previousRoot.gameObject.SetActive(false);
+                    Destroy(previousRoot.gameObject);
+                }
                 previousImport?.Dispose();
                 Debug.Log("JASSIM_GLB_LOADED: " + normalized, this);
                 return true;
@@ -79,6 +96,8 @@ namespace Jassim.Runtime.Assets
             }
             finally
             {
+                if (candidateRoot != null)
+                    Destroy(candidateRoot.gameObject);
                 candidate?.Dispose();
                 loading = false;
             }
@@ -156,6 +175,9 @@ namespace Jassim.Runtime.Assets
 
         private void OnDestroy()
         {
+            if (activeInstanceRoot != null)
+                Destroy(activeInstanceRoot.gameObject);
+            activeInstanceRoot = null;
             activeImport?.Dispose();
             activeImport = null;
         }
