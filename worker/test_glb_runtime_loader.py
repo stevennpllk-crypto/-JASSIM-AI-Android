@@ -21,6 +21,9 @@ class GlbRuntimeLoaderSourceTests(unittest.TestCase):
         self.assertIn("using GLTFast;", source)
         self.assertIn("new GltfImport()", source)
         self.assertIn("await candidate.Load(normalized)", source)
+        self.assertIn("await target.LoadGltfBinary(data)", source)
+        self.assertIn("UnityWebRequest.Get(path)", source)
+        self.assertIn("Application.streamingAssetsPath", source)
         self.assertIn("await candidate.InstantiateMainSceneAsync(target)", source)
 
     def test_loader_disposes_failed_replaced_and_destroyed_imports(self):
@@ -29,10 +32,12 @@ class GlbRuntimeLoaderSourceTests(unittest.TestCase):
         self.assertIn("previousImport?.Dispose();", source)
         self.assertIn("activeImport?.Dispose();", source)
 
-    def test_loader_rejects_non_https_non_file_uri_schemes(self):
+    def test_loader_accepts_only_safe_packaged_streaming_paths_in_addition_to_https_and_file(self):
         source = (ROOT / "Assets/JASSIM/Runtime/Assets/GlbRuntimeLoader.cs").read_text(encoding="utf-8")
-        self.assertIn("uri.Scheme == Uri.UriSchemeHttps", source)
-        self.assertIn("uri.IsFile", source)
+        self.assertIn('private const string StreamingPrefix = "streamingassets://";', source)
+        self.assertIn("IsSafeStreamingPath(relative)", source)
+        self.assertIn("uri.Scheme == Uri.UriSchemeHttps || uri.IsFile", source)
+        self.assertIn('segment == ".."', source)
         self.assertIn("return false;", source)
 
     def test_unity_scene_generator_wires_glb_models_to_runtime_loader(self):
