@@ -30,9 +30,14 @@ namespace Jassim.Editor
         internal sealed class PrimitiveSpec
         {
             public string type;
+            public string name;
+            public string color_hex = "#B8C7E0";
             public float x;
             public float y;
             public float z;
+            public float rotation_x;
+            public float rotation_y;
+            public float rotation_z;
             public float scale = 1f;
         }
     }
@@ -40,6 +45,8 @@ namespace Jassim.Editor
     public static class EngineJobEntrypoint
     {
         private const int MaxObjects = 128;
+        private const float MaxCoordinate = 1000f;
+        private const float MaxScale = 100f;
 
         public static void Run()
         {
@@ -81,37 +88,64 @@ namespace Jassim.Editor
 
         private static void CreateStarterScene(EngineJobEnvelope job)
         {
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var cameraObject = new GameObject("Main Camera");
-            Camera camera = cameraObject.AddComponent<Camera>();
-            cameraObject.tag = "MainCamera";
-            camera.transform.position = new Vector3(0, 3, -8);
-            camera.transform.LookAt(Vector3.zero);
-            camera.fieldOfView = 60f;
-            var lightObject = new GameObject("Directional Light");
-            var light = lightObject.AddComponent<Light>();
-            light.type = LightType.Directional;
-            light.intensity = 1.2f;
-            light.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
-            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            CreateCamera(Vector3.zero, 8f);
+            CreateDirectionalLight();
+            GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
             floor.name = "Ground";
             floor.transform.localScale = Vector3.one * 4f;
+            ApplyMaterial(floor, "#66758A");
             SaveScene(job.payload != null ? job.payload.scene_name : null);
         }
 
         private static void GenerateScene(EngineJobEnvelope job)
         {
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var specs = job.payload != null ? job.payload.objects : null;
+            PrimitiveSpec[] specs = job.payload != null ? job.payload.objects : null;
+            ValidateSpecs(specs);
+
+            // Validation happens before opening a new scene, preserving the previous scene on bad input.
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            Vector3 minimum = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+            Vector3 maximum = new Vector3(float.MinValue, float.MinValue, float.MinValue);
+
+            for (int i = 0; i < specs.Length; i++)
+            {
+                PrimitiveSpec item = specs[i];
+                PrimitiveType type = (PrimitiveType)Enum.Parse(typeof(PrimitiveType), item.type, true);
+                GameObject created = GameObject.CreatePrimitive(type);
+                created.name = string.IsNullOrWhiteSpace(item.name)
+                    ? type + "_" + i
+                    : item.name.Substring(0, Mathf.Min(item.name.Length, 80));
+                created.transform.position = new Vector3(item.x, item.y, item.z);
+                created.transform.eulerAngles = new Vector3(item.rotation_x, item.rotation_y, item.rotation_z);
+                created.transform.localScale = Vector3.one * item.scale;
+                ApplyMaterial(created, item.color_hex);
+
+                Vector3 extent = Vector3.one * (item.scale * 0.5f);
+                minimum = Vector3.Min(minimum, created.transform.position - extent);
+                maximum = Vector3.Max(maximum, created.transform.position + extent);
+            }
+
+            Vector3 center = specs.Length == 0 ? Vector3.zero : (minimum + maximum) * 0.5f;
+            float radius = specs.Length == 0 ? 5f : Mathf.Max(5f, (maximum - minimum).magnitude * 0.75f);
+            CreateCamera(center, radius);
+            CreateDirectionalLight();
+            SaveScene(job.payload.scene_name);
+        }
+
+        private static void ValidateSpecs(PrimitiveSpec[] specs)
+        {
             if (specs == null || specs.Length > MaxObjects)
                 throw new InvalidOperationException("Scene requires an objects array with at most 128 entries.");
 
             for (int i = 0; i < specs.Length; i++)
             {
-                var item = specs[i];
+                PrimitiveSpec item = specs[i];
                 if (item == null || !Finite(item.x) || !Finite(item.y) || !Finite(item.z) ||
-                    !Finite(item.scale) || Mathf.Abs(item.x) > 1000f || Mathf.Abs(item.y) > 1000f ||
-                    Mathf.Abs(item.z) > 1000f || item.scale <= 0.01f || item.scale > 100f)
+                    !Finite(item.rotation_x) || !Finite(item.rotation_y) || !Finite(item.rotation_z) ||
+                    !Finite(item.scale) || Mathf.Abs(item.x) > MaxCoordinate ||
+                    Mathf.Abs(item.y) > MaxCoordinate || Mathf.Abs(item.z) > MaxCoordinate ||
+                    item.scale <= 0.01f || item.scale > MaxScale)
                     throw new InvalidOperationException("Invalid transform in object " + i);
 
                 PrimitiveType type;
@@ -121,18 +155,62 @@ namespace Jassim.Editor
                      type != PrimitiveType.Plane))
                     throw new InvalidOperationException("Unsupported primitive type in object " + i);
 
-                GameObject created = GameObject.CreatePrimitive(type);
-                created.name = type.ToString() + "_" + i;
-                created.transform.position = new Vector3(item.x, item.y, item.z);
-                created.transform.localScale = Vector3.one * item.scale;
+                Color parsed;
+                if (!ColorUtility.TryParseHtmlString(
+                    string.IsNullOrEmpty(item.color_hex) ? "#B8C7E0" : item.color_hex, out parsed))
+                    throw new InvalidOperationException("Invalid color in object " + i);
             }
-            SaveScene(job.payload.scene_name);
+        }
+
+        private static void CreateCamera(Vector3 target, float distance)
+        {
+            GameObject cameraObject = new GameObject("Main Camera");
+            Camera camera = cameraObject.AddComponent<Camera>();
+            cameraObject.tag = "MainCamera";
+            camera.fieldOfView = 55f;
+            camera.nearClipPlane = 0.1f;
+            camera.farClipPlane = Mathf.Max(1000f, distance * 20f);
+            cameraObject.transform.position = target + new Vector3(distance * 0.8f, distance * 0.65f, -distance * 1.8f);
+            cameraObject.transform.LookAt(target);
+        }
+
+        private static void CreateDirectionalLight()
+        {
+            GameObject lightObject = new GameObject("JASSIM Key Light");
+            Light light = lightObject.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.intensity = 1.15f;
+            light.color = new Color(1f, 0.96f, 0.88f);
+            light.shadows = LightShadows.Soft;
+            lightObject.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.38f, 0.43f, 0.55f);
+            RenderSettings.ambientEquatorColor = new Color(0.22f, 0.24f, 0.29f);
+            RenderSettings.ambientGroundColor = new Color(0.08f, 0.09f, 0.12f);
+        }
+
+        private static void ApplyMaterial(GameObject target, string htmlColor)
+        {
+            Color color;
+            if (!ColorUtility.TryParseHtmlString(
+                string.IsNullOrEmpty(htmlColor) ? "#B8C7E0" : htmlColor, out color))
+                color = new Color(0.72f, 0.78f, 0.88f);
+
+            Renderer renderer = target.GetComponent<Renderer>();
+            if (renderer == null) return;
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit") ??
+                            Shader.Find("Standard") ?? Shader.Find("Unlit/Color");
+            if (shader == null) return;
+            Material material = new Material(shader);
+            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
+            if (material.HasProperty("_Color")) material.SetColor("_Color", color);
+            renderer.sharedMaterial = material;
         }
 
         private static void ValidateProject()
         {
-            if (EditorBuildSettings.scenes == null)
-                throw new InvalidOperationException("Build settings are unavailable.");
+            if (EditorBuildSettings.scenes == null || EditorBuildSettings.scenes.Length == 0)
+                throw new InvalidOperationException("No scenes are configured in Build Settings.");
             Debug.Log("JASSIM project validation passed.");
         }
 
@@ -141,6 +219,11 @@ namespace Jassim.Editor
             string output = Environment.GetEnvironmentVariable("JASSIM_ENGINE_OUTPUT_APK");
             if (string.IsNullOrEmpty(output))
                 throw new InvalidOperationException("Missing APK output path.");
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
+                throw new InvalidOperationException("Android Build Support is not installed in this Unity Editor.");
+            if (!EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android))
+                throw new InvalidOperationException("Could not switch Unity to the Android build target.");
+
             string directory = Path.GetDirectoryName(output);
             if (!string.IsNullOrEmpty(directory))
                 Directory.CreateDirectory(directory);
@@ -152,7 +235,6 @@ namespace Jassim.Editor
             if (enabledScenes.Count == 0)
                 throw new InvalidOperationException("No enabled scenes exist in Build Settings.");
 
-            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
             BuildPlayerOptions options = new BuildPlayerOptions
             {
                 scenes = enabledScenes.ToArray(),
@@ -170,15 +252,13 @@ namespace Jassim.Editor
             string safeName = string.IsNullOrEmpty(requestedName) ? "JASSIM_Generated" : requestedName;
             foreach (char invalid in Path.GetInvalidFileNameChars())
                 safeName = safeName.Replace(invalid, '_');
+            safeName = safeName.Substring(0, Mathf.Min(safeName.Length, 64));
             string folder = "Assets/JASSIMGenerated";
             Directory.CreateDirectory(folder);
             string path = folder + "/" + safeName + ".unity";
             if (!EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), path))
                 throw new InvalidOperationException("Could not save generated scene.");
-            EditorBuildSettings.scenes = new[]
-            {
-                new EditorBuildSettingsScene(path, true)
-            };
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(path, true) };
         }
 
         private static bool Finite(float value)
