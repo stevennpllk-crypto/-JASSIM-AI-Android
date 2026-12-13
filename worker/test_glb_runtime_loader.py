@@ -36,7 +36,11 @@ class GlbRuntimeLoaderSourceTests(unittest.TestCase):
         source = (ROOT / "Assets/JASSIM/Runtime/Assets/GlbRuntimeLoader.cs").read_text(encoding="utf-8")
         self.assertIn('private const string StreamingPrefix = "streamingassets://";', source)
         self.assertIn("IsSafeStreamingPath(relative)", source)
-        self.assertIn("uri.Scheme == Uri.UriSchemeHttps || uri.IsFile", source)
+        self.assertIn("uri.Scheme == Uri.UriSchemeHttps", source)
+        self.assertIn("!string.IsNullOrWhiteSpace(uri.Host)", source)
+        self.assertIn("string.IsNullOrEmpty(uri.UserInfo)", source)
+        self.assertNotIn("uri.IsFile", source)
+        self.assertNotIn("Uri.UriSchemeFile", source)
         self.assertIn('segment == ".."', source)
         self.assertIn("return false;", source)
 
