@@ -110,48 +110,75 @@ namespace Jassim.Editor
                 ? payload.models : Array.Empty<EngineJobEnvelope.ModelSpec>();
             ValidateSpecs(specs, models);
 
-            // Validate every model URI before replacing the active scene.
-            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            Vector3 minimum = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
-            Vector3 maximum = new Vector3(float.MinValue, float.MinValue, float.MinValue);
-
-            for (int i = 0; i < specs.Length; i++)
+            // Generate into an additive scene. Keep the current scene loaded until
+            // the candidate has been fully populated and saved successfully.
+            Scene previousActiveScene = SceneManager.GetActiveScene();
+            Scene candidateScene = EditorSceneManager.NewScene(
+                NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            try
             {
-                EngineJobEnvelope.PrimitiveSpec item = specs[i];
-                PrimitiveType type = (PrimitiveType)Enum.Parse(typeof(PrimitiveType), item.type, true);
-                GameObject created = GameObject.CreatePrimitive(type);
-                created.name = string.IsNullOrWhiteSpace(item.name)
-                    ? type + "_" + i : item.name.Substring(0, Mathf.Min(item.name.Length, 80));
-                created.transform.position = new Vector3(item.x, item.y, item.z);
-                created.transform.eulerAngles = new Vector3(item.rotation_x, item.rotation_y, item.rotation_z);
-                created.transform.localScale = Vector3.one * item.scale;
-                ApplyMaterial(created, item.color_hex);
-                IncludeBounds(created.transform.position, item.scale, ref minimum, ref maximum);
+                if (!SceneManager.SetActiveScene(candidateScene))
+                    throw new InvalidOperationException("Could not activate the generated scene.");
+
+                Vector3 minimum = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+                Vector3 maximum = new Vector3(float.MinValue, float.MinValue, float.MinValue);
+
+                for (int i = 0; i < specs.Length; i++)
+                {
+                    EngineJobEnvelope.PrimitiveSpec item = specs[i];
+                    PrimitiveType type = (PrimitiveType)Enum.Parse(typeof(PrimitiveType), item.type, true);
+                    GameObject created = GameObject.CreatePrimitive(type);
+                    created.name = string.IsNullOrWhiteSpace(item.name)
+                        ? type + "_" + i : item.name.Substring(0, Mathf.Min(item.name.Length, 80));
+                    created.transform.position = new Vector3(item.x, item.y, item.z);
+                    created.transform.eulerAngles = new Vector3(item.rotation_x, item.rotation_y, item.rotation_z);
+                    created.transform.localScale = Vector3.one * item.scale;
+                    ApplyMaterial(created, item.color_hex);
+                    IncludeBounds(created.transform.position, item.scale, ref minimum, ref maximum);
+                }
+
+                for (int i = 0; i < models.Length; i++)
+                {
+                    EngineJobEnvelope.ModelSpec item = models[i];
+                    GameObject anchor = new GameObject(string.IsNullOrWhiteSpace(item.name)
+                        ? "GLB_Model_" + i : item.name.Substring(0, Mathf.Min(item.name.Length, 80)));
+                    anchor.transform.position = new Vector3(item.x, item.y, item.z);
+                    anchor.transform.eulerAngles = new Vector3(item.rotation_x, item.rotation_y, item.rotation_z);
+                    anchor.transform.localScale = Vector3.one * item.scale;
+
+                    GlbRuntimeLoader loader = anchor.AddComponent<GlbRuntimeLoader>();
+                    SerializedObject serializedLoader = new SerializedObject(loader);
+                    serializedLoader.FindProperty("sourceUri").stringValue = item.uri;
+                    serializedLoader.FindProperty("loadOnStart").boolValue = true;
+                    serializedLoader.ApplyModifiedPropertiesWithoutUndo();
+                    IncludeBounds(anchor.transform.position, item.scale, ref minimum, ref maximum);
+                }
+
+                int total = specs.Length + models.Length;
+                Vector3 center = total == 0 ? Vector3.zero : (minimum + maximum) * 0.5f;
+                float radius = total == 0 ? 5f : Mathf.Max(5f, (maximum - minimum).magnitude * 0.75f);
+                CreateCamera(center, radius);
+                CreateDirectionalLight();
+                SaveScene(job.project_id, payload != null ? payload.scene_name : null);
+            }
+            catch
+            {
+                if (candidateScene.IsValid() && candidateScene.isLoaded)
+                    EditorSceneManager.CloseScene(candidateScene, true);
+                if (previousActiveScene.IsValid() && previousActiveScene.isLoaded)
+                    SceneManager.SetActiveScene(previousActiveScene);
+                throw;
             }
 
-            for (int i = 0; i < models.Length; i++)
+            // The saved candidate is now authoritative; only now discard the
+            // previously loaded scenes from this batch-mode editor session.
+            for (int i = SceneManager.sceneCount - 1; i >= 0; i--)
             {
-                EngineJobEnvelope.ModelSpec item = models[i];
-                GameObject anchor = new GameObject(string.IsNullOrWhiteSpace(item.name)
-                    ? "GLB_Model_" + i : item.name.Substring(0, Mathf.Min(item.name.Length, 80)));
-                anchor.transform.position = new Vector3(item.x, item.y, item.z);
-                anchor.transform.eulerAngles = new Vector3(item.rotation_x, item.rotation_y, item.rotation_z);
-                anchor.transform.localScale = Vector3.one * item.scale;
-
-                GlbRuntimeLoader loader = anchor.AddComponent<GlbRuntimeLoader>();
-                SerializedObject serializedLoader = new SerializedObject(loader);
-                serializedLoader.FindProperty("sourceUri").stringValue = item.uri;
-                serializedLoader.FindProperty("loadOnStart").boolValue = true;
-                serializedLoader.ApplyModifiedPropertiesWithoutUndo();
-                IncludeBounds(anchor.transform.position, item.scale, ref minimum, ref maximum);
+                Scene loadedScene = SceneManager.GetSceneAt(i);
+                if (loadedScene.IsValid() && loadedScene.isLoaded && loadedScene != candidateScene)
+                    EditorSceneManager.CloseScene(loadedScene, true);
             }
-
-            int total = specs.Length + models.Length;
-            Vector3 center = total == 0 ? Vector3.zero : (minimum + maximum) * 0.5f;
-            float radius = total == 0 ? 5f : Mathf.Max(5f, (maximum - minimum).magnitude * 0.75f);
-            CreateCamera(center, radius);
-            CreateDirectionalLight();
-            SaveScene(job.project_id, payload != null ? payload.scene_name : null);
+            SceneManager.SetActiveScene(candidateScene);
             Debug.Log("JASSIM_SCENE_CONTENT: primitives=" + specs.Length + ", glb_models=" + models.Length);
         }
 
