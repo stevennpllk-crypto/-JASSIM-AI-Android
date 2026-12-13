@@ -141,7 +141,6 @@ jobs:
       - name: Verify private runtime users
         run: docker run --rm --entrypoint sh jassim-ai:ci -c 'id jassim && id ollama'
       - name: Verify private JASSIM model readiness from connection registry
-        continue-on-error: true
         run: |
           python - <<'PY'
           import json
@@ -150,11 +149,17 @@ jobs:
           from urllib.error import HTTPError
           from urllib.request import urlopen
           registry = json.loads(Path("dashboard/connection.json").read_text(encoding="utf-8"))
-          if registry.get("status") not in ("configured", "online"):
-              raise SystemExit("JASSIM connection registry is not configured")
+          status = registry.get("status")
+          if status not in ("configured", "online"):
+              print(
+                  "JASSIM_PRIVATE_MODEL_PROBE_SKIPPED: "
+                  f"connection registry status={status!r}; no endpoint configured. "
+                  "No Ollama model was downloaded by this CI job."
+              )
+              raise SystemExit(0)
           base_url = str(registry.get("url", "")).strip().rstrip("/")
           if not base_url.startswith("https://"):
-              raise SystemExit("JASSIM connection registry must contain an HTTPS URL")
+              raise SystemExit("Configured JASSIM connection must contain an HTTPS URL")
           for attempt in range(6):
               try:
                   with urlopen(base_url + "/ready", timeout=10) as response:
@@ -164,8 +169,6 @@ jobs:
                   print("JASSIM_PRIVATE_MODEL_READY:", data.get("engine"))
                   break
               except HTTPError as exc:
-                  # A client error (especially 404) is a permanent endpoint/configuration
-                  # problem, not a transient startup delay: fail this optional probe fast.
                   if 400 <= exc.code < 500:
                       raise RuntimeError(f"Non-retryable readiness HTTP {exc.code}") from exc
                   if attempt == 5:
