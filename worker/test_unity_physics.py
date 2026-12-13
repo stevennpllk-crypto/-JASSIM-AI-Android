@@ -29,8 +29,11 @@ class UnityGeneratedPhysicsTests(unittest.TestCase):
         self.assertIn("body.isKinematic = item.is_kinematic;", self.source)
 
     def test_physics_parameters_are_bounded_before_scene_mutation(self):
-        validation = self.source.index("private static void ValidateSpecs")
-        creation = self.source.index("GameObject created = GameObject.CreatePrimitive")
+        generate_scene = self.source.split("private static void GenerateScene", 1)[1].split(
+            "private static void ValidateSpecs", 1
+        )[0]
+        validation = generate_scene.index("ValidateSpecs(specs, models);")
+        creation = generate_scene.index("GameObject created = GameObject.CreatePrimitive")
         self.assertLess(validation, creation)
         self.assertIn("!Finite(item.mass)", self.source)
         self.assertIn("item.mass <= 0.001f", self.source)
