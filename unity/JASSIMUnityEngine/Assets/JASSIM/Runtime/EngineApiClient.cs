@@ -21,6 +21,11 @@ namespace JASSIM.UnityEngine
         public void Submit(EngineCommand command, Action<EngineJob> onAccepted,
             Action<string> onError, CancellationToken cancellationToken)
         {
+            if (!EngineCommandValidator.TryValidate(command, out var validationError))
+            {
+                onError?.Invoke(validationError);
+                return;
+            }
             if (command == null || string.IsNullOrWhiteSpace(command.project_id) ||
                 string.IsNullOrWhiteSpace(command.operation) || command.payload == null)
             {
