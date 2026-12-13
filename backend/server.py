@@ -8,6 +8,7 @@ import agents
 import development_tasks
 import engine_jobs
 import asset_catalog
+import engine_asset_storage
 import auth
 from knowledge import KnowledgeStore, SHARED_KNOWLEDGE_OWNER
 import threading
@@ -718,7 +719,7 @@ class Handler(BaseHTTPRequestHandler):
         # Use an explicit 405 response and advertise the supported methods.
         if code == 501:
             self.send_response(405)
-            self.send_header("Allow", "GET, HEAD, POST, PATCH, DELETE, OPTIONS")
+            self.send_header("Allow", "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS")
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
@@ -755,10 +756,10 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if origin and origin.rstrip("/") in CORS_ORIGINS:
             self.send_header("Access-Control-Allow-Origin", origin)
-        self.send_header("Access-Control-Allow-Methods", "GET, HEAD, POST, PATCH, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Asset-SHA256")
         self.send_header("Vary", "Origin")
         request_id = getattr(self, "request_id", "")
         if request_id:
@@ -823,7 +824,62 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_PUT(self):
-        self._method_not_allowed()
+        parsed = urlparse(self.path)
+        match = re.fullmatch(r"/api/engine/assets/([A-Za-z0-9][A-Za-z0-9._-]{0,63})/content", parsed.path)
+        if not match:
+            self._method_not_allowed()
+            return
+        identity = self.current_identity()
+        if not identity:
+            self.send_json(401, {"error": "unauthorized"})
+            return
+        if self.rate_limited(identity):
+            self.send_json(429, {"error": "rate_limit_exceeded", "retry_after_seconds": 60})
+            return
+        query = parse_qs(parsed.query)
+        project_id = (query.get("project_id") or [""])[0]
+        asset_id = match.group(1)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except (TypeError, ValueError):
+            self.send_json(400, {"error": "invalid_content_length"})
+            return
+        if length < 1 or length > engine_asset_storage.MAX_ASSET_BYTES:
+            self.send_json(413, {"error": "invalid_asset_size", "max_bytes": engine_asset_storage.MAX_ASSET_BYTES})
+            return
+        db = connect_db()
+        try:
+            asset_catalog.ensure_catalog_schema(db)
+            metadata = db.execute(
+                "SELECT sha256,size_bytes FROM engine_assets WHERE user_id=? AND project_id=? AND asset_id=?",
+                (identity["user_id"], project_id, asset_id)
+            ).fetchone()
+            if not metadata:
+                self.send_json(404, {"error": "asset_metadata_not_found"})
+                return
+            if length != metadata[1]:
+                self.send_json(400, {"error": "asset_size_mismatch"})
+                return
+            expected = str(self.headers.get("X-Asset-SHA256", metadata[0])).lower()
+            if expected != metadata[0]:
+                self.send_json(400, {"error": "asset_digest_header_mismatch"})
+                return
+            content = self.rfile.read(length)
+            if len(content) != length:
+                self.send_json(400, {"error": "incomplete_asset_upload"})
+                return
+            result = engine_asset_storage.put_asset(
+                db, identity["user_id"], project_id, asset_id, content, metadata[0]
+            )
+        except engine_asset_storage.AssetStorageError as exc:
+            self.send_json(400, {"error": str(exc)})
+            return
+        except Exception:
+            self.send_json(500, {"error": "asset_storage_failed"})
+            return
+        finally:
+            db.close()
+        self.send_json(201, {"asset": result, "stored": True})
 
     def do_PATCH(self):
         parsed = urlparse(self.path)
@@ -866,6 +922,77 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlparse(self.path)
+        # Trusted Unity workers fetch binary objects through a separate secret.
+        worker_match = re.fullmatch(r"/internal/engine/assets/([A-Za-z0-9_-]{1,64})/([A-Za-z0-9][A-Za-z0-9._-]{0,63})/content", parsed.path)
+        if worker_match:
+            worker_token = os.environ.get("JASSIM_WORKER_TOKEN", "").strip()
+            supplied = self.headers.get("Authorization", "")
+            if not worker_token or not hmac.compare_digest(supplied, "Bearer " + worker_token):
+                self.send_json(401, {"error": "worker_unauthorized"})
+                return
+            project_id, asset_id = worker_match.groups()
+            query = parse_qs(parsed.query)
+            user_id = (query.get("user_id") or [""])[0]
+            db = connect_db()
+            try:
+                stored = engine_asset_storage.get_asset(db, user_id, project_id, asset_id)
+            except engine_asset_storage.AssetStorageError:
+                self.send_json(400, {"error": "invalid_asset_scope"})
+                return
+            finally:
+                db.close()
+            if stored is None:
+                self.send_json(404, {"error": "asset_not_found"})
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "model/gltf-binary")
+            self.send_header("Content-Length", str(stored["size_bytes"]))
+            self.send_header("X-Asset-SHA256", stored["sha256"])
+            self.send_header("Cache-Control", "private, no-store")
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(stored["content"])
+            return
+        # Account-facing download: both metadata and binary must belong to the session owner.
+        asset_match = re.fullmatch(r"/api/engine/assets/([A-Za-z0-9][A-Za-z0-9._-]{0,63})/content", parsed.path)
+        if asset_match:
+            identity = self.current_identity()
+            if not identity:
+                self.send_json(401, {"error": "unauthorized"})
+                return
+            if self.rate_limited(identity):
+                self.send_json(429, {"error": "rate_limit_exceeded", "retry_after_seconds": 60})
+                return
+            project_id = (parse_qs(parsed.query).get("project_id") or [""])[0]
+            asset_id = asset_match.group(1)
+            db = connect_db()
+            try:
+                asset_catalog.ensure_catalog_schema(db)
+                metadata = db.execute(
+                    "SELECT sha256,size_bytes FROM engine_assets WHERE user_id=? AND project_id=? AND asset_id=?",
+                    (identity["user_id"], project_id, asset_id)
+                ).fetchone()
+                stored = engine_asset_storage.get_asset(db, identity["user_id"], project_id, asset_id) if metadata else None
+            except engine_asset_storage.AssetStorageError:
+                self.send_json(400, {"error": "invalid_asset_scope"})
+                return
+            finally:
+                db.close()
+            if not metadata or not stored:
+                self.send_json(404, {"error": "asset_content_not_found"})
+                return
+            if metadata[0] != stored["sha256"] or metadata[1] != stored["size_bytes"]:
+                self.send_json(409, {"error": "asset_metadata_integrity_mismatch"})
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "model/gltf-binary")
+            self.send_header("Content-Length", str(stored["size_bytes"]))
+            self.send_header("X-Asset-SHA256", stored["sha256"])
+            self.send_header("Cache-Control", "private, no-store")
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(stored["content"])
+            return
         if parsed.path == "/":
             self.send_json(200, {
                 "service": "JASSIM AI",
@@ -921,7 +1048,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.send_json(200, {"user": {"id": identity["user_id"], "email": identity["email"], "role": identity["role"]}})
             return
-        if parsed.path in ("/api/models", "/api/history", "/api/conversations", "/api/admin/storage", "/api/knowledge/search", "/api/knowledge/stats", "/api/memory/account", "/api/connectors", "/api/development/tasks", "/api/engine/jobs", "/api/engine/assets") or re.fullmatch(r"/api/engine/jobs/[a-f0-9]{24}", parsed.path):
+        if parsed.path in ("/api/models", "/api/history", "/api/conversations", "/api/admin/storage", "/api/knowledge/search", "/api/knowledge/stats", "/api/memory/account", "/api/connectors", "/api/development/tasks", "/api/engine/jobs", "/api/engine/assets") or re.fullmatch(r"/api/engine/jobs/[a-f0-9]{24}", parsed.path) or re.fullmatch(r"/api/engine/assets/[A-Za-z0-9][A-Za-z0-9._-]{0,63}/content", parsed.path):
             identity = self.current_identity()
             if not identity:
                 self.send_json(401, {"error": "unauthorized"})
