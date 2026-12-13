@@ -82,7 +82,22 @@ jobs:
               text = source.read_text(encoding="utf-8")
               if text.count("{") != text.count("}"):
                   raise SystemExit(f"Unbalanced braces: {source}")
-          print(f"Validated Unity metadata and {len(sources)} C# source files")
+          entry = (root / "Assets/Editor/EngineJobEntrypoint.cs").read_text(encoding="utf-8")
+          editor_class = entry.split("public static class EngineJobEntrypoint", 1)
+          if len(editor_class) != 2:
+              raise SystemExit("Unity editor job entrypoint is missing")
+          editor_body = editor_class[1]
+          for required in (
+              "EngineJobEnvelope.PrimitiveSpec[] specs",
+              "Array.Empty<EngineJobEnvelope.PrimitiveSpec>()",
+              "EngineJobEnvelope.ModelSpec[] models",
+              "Array.Empty<EngineJobEnvelope.ModelSpec>()",
+              "EngineJobEnvelope.PrimitiveSpec item",
+              "EngineJobEnvelope.ModelSpec item",
+          ):
+              if required not in editor_body:
+                  raise SystemExit("Unity entrypoint nested type reference missing: " + required)
+          print(f"Validated Unity metadata, editor entrypoint, and {len(sources)} C# source files")
           PY
       - name: Validate trusted Unity worker Python syntax
         run: python -m py_compile worker/unity_worker.py
