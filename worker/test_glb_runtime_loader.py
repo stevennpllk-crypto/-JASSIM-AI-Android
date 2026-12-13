@@ -190,6 +190,16 @@ class JASSIMSceneEditorTests(unittest.TestCase):
         self.assertIn('Vector3Field("Rotation"', source)
         self.assertIn('Vector3Field("Scale"', source)
 
+    def test_scene_editor_exposes_move_rotate_scale_and_pivot_controls(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMSceneEditorWindow.cs").read_text(encoding="utf-8")
+        self.assertIn('GUILayout.Button("Move"', source)
+        self.assertIn('GUILayout.Button("Rotate"', source)
+        self.assertIn('GUILayout.Button("Scale"', source)
+        self.assertIn('GUILayout.Button("Universal"', source)
+        self.assertIn('Tools.current = tool', source)
+        self.assertIn('Tools.pivotRotation', source)
+        self.assertIn('Selection.activeGameObject', source)
+
     def test_scene_editor_uses_undo_and_marks_scene_dirty(self):
         source = (ROOT / "Assets/JASSIM/Editor/JASSIMSceneEditorWindow.cs").read_text(encoding="utf-8")
         self.assertIn("Undo.RegisterCreatedObjectUndo", source)
