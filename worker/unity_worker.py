@@ -57,6 +57,8 @@ def request_json(path, body):
 
 
 def run_job(job):
+    if not isinstance(job, dict):
+        raise WorkerError("invalid_job_envelope")
     job_id = job.get("job_id")
     operation = job.get("operation")
     allowed = {"project.create", "scene.generate", "project.validate", "build.android"}
@@ -115,7 +117,9 @@ def main():
                 outcome = {"success": True, "message": message, "artifact_url": ""}
             except (WorkerError, subprocess.TimeoutExpired, OSError) as exc:
                 outcome = {"success": False, "message": str(exc)[:950], "artifact_url": ""}
-            request_json("/internal/engine/jobs/" + job_id + "/complete", outcome)
+            completion = request_json("/internal/engine/jobs/" + job_id + "/complete", outcome)
+            if not isinstance(completion, dict) or completion.get("job", {}).get("updated") is not True:
+                raise WorkerError("job_completion_was_not_accepted")
             print("JASSIM job", job_id, "=>", "succeeded" if outcome["success"] else "failed")
         except KeyboardInterrupt:
             print("JASSIM worker stopping")
