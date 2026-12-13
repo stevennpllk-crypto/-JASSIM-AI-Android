@@ -72,10 +72,6 @@ class AssetCatalogTests(unittest.TestCase):
         self.assertTrue(verify_sha256(data, digest))
         self.assertFalse(verify_sha256(data, "0" * 64))
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_catalog_persists_assets_per_account_and_project(self):
         import sqlite3
         db = sqlite3.connect(":memory:")
@@ -95,3 +91,7 @@ if __name__ == "__main__":
         with self.assertRaises(sqlite3.IntegrityError):
             register_asset(db, "user-a", "project-a", sample_asset())
         db.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
