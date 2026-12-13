@@ -73,6 +73,29 @@ class UnityWorkerTests(unittest.TestCase):
         self.assertEqual(kwargs["cwd"], str(self.project))
         self.assertEqual(result, "Unity operation completed: project.create")
 
+
+    def test_prepare_job_assets_resolves_registered_glb_reference(self):
+        cached = self.root / "earth.glb"
+        cached.write_bytes(b"verified")
+        job = {
+            "user_id": "user-a",
+            "project_id": "project-a",
+            "payload": {"models": [{"name": "Earth", "asset_id": "earth-v1", "sha256": "a" * 64}]},
+        }
+        with patch.object(unity_worker, "download_glb_asset", return_value=cached) as download:
+            prepared = unity_worker.prepare_job_assets(job)
+        download.assert_called_once_with("user-a", "project-a", "earth-v1", "a" * 64)
+        model = prepared["payload"]["models"][0]
+        self.assertEqual(model["uri"], cached.as_uri())
+        self.assertNotIn("asset_id", model)
+        self.assertNotIn("sha256", model)
+        self.assertIn("asset_id", job["payload"]["models"][0])
+
+    def test_prepare_job_assets_rejects_non_array_models(self):
+        with self.assertRaisesRegex(unity_worker.WorkerError, "invalid_models_payload"):
+            unity_worker.prepare_job_assets({"payload": {"models": {}}})
+
+
     def test_android_preflight_rejects_missing_build_support(self):
         with self.assertRaisesRegex(RuntimeError, "Android Build Support is missing"):
             validate_android_support(self.editor)
