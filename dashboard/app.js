@@ -642,5 +642,6 @@
   }
   bootDashboard();
   // Refresh server and private Ollama health while the dashboard remains visible.
-  window.setInterval(()=>{if(document.visibilityState==="visible"){checkHealth();if(document.getElementById("engine")?.classList.contains("active"))loadEngineJobs()}},30000);
+  window.setInterval(()=>{if(document.visibilityState==="visible")checkHealth()},30000);
+  window.setInterval(()=>{if(document.visibilityState==="visible"&&document.getElementById("engine")?.classList.contains("active"))loadEngineJobs()},10000);
 })();
