@@ -57,7 +57,10 @@ namespace Jassim.Runtime.Assets
                     return false;
                 }
 
+                GltfImport previousImport = activeImport;
                 activeImport = candidate;
+                candidate = null;
+                previousImport?.Dispose();
                 Debug.Log("JASSIM_GLB_LOADED: " + normalized, this);
                 return true;
             }
@@ -68,6 +71,7 @@ namespace Jassim.Runtime.Assets
             }
             finally
             {
+                candidate?.Dispose();
                 loading = false;
             }
         }
@@ -98,6 +102,7 @@ namespace Jassim.Runtime.Assets
 
         private void OnDestroy()
         {
+            activeImport?.Dispose();
             activeImport = null;
         }
     }
