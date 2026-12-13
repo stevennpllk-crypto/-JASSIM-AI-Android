@@ -149,13 +149,16 @@ def start_local_ollama():
                 group=account.pw_gid,
                 extra_groups=(),
     )
-    model_setup_thread = threading.Thread(
-        target=ensure_private_model,
-        args=(ollama_env,),
-        name="jassim-private-model-setup",
-        daemon=True,
-    )
-    model_setup_thread.start()
+    # A previous setup worker may still be waiting for Ollama to recover.
+    # Reuse it rather than starting concurrent model-pull workers.
+    if model_setup_thread is None or not model_setup_thread.is_alive():
+        model_setup_thread = threading.Thread(
+            target=ensure_private_model,
+            args=(ollama_env,),
+            name="jassim-private-model-setup",
+            daemon=True,
+        )
+        model_setup_thread.start()
 
 
 def main():
@@ -197,12 +200,16 @@ def main():
     api_started_at = time.monotonic()
     api_probe_failures = 0
     last_api_probe = 0.0
+    ollama_started_at = time.monotonic() if LOCAL_OLLAMA else 0.0
+    ollama_probe_failures = 0
+    last_ollama_probe = 0.0
 
     def publish_status():
         # The API runs as the unprivileged jassim user and must be able to read
         # this diagnostic file. Keep its contents non-secret.
         snapshot = supervisor.snapshot()
         snapshot["api_probe_failures"] = api_probe_failures
+        snapshot["ollama_probe_failures"] = ollama_probe_failures
         write_status(status_path, snapshot)
         os.chmod(status_path, 0o644)
 
@@ -254,22 +261,42 @@ def main():
                         continue
                 publish_status()
 
-            # Local Ollama is a child we own, so it can be restarted safely.
-            # A remote Ollama endpoint is deliberately not restarted here.
-            if LOCAL_OLLAMA and ollama_process is not None and ollama_process.poll() is not None:
-                code = ollama_process.returncode
-                delay = supervisor.record_failure("ollama", "process_exit:" + str(code))
-                publish_status()
-                print("[JASSIM] Local Ollama stopped; retrying in " + str(delay) + "s.", flush=True)
-                if shutdown_event.wait(delay):
-                    break
-                try:
-                    start_local_ollama()
-                    supervisor.record_restart("ollama")
+            # Local Ollama is a child we own, so restart it after either a
+            # process exit or repeated HTTP failures. Remote endpoints remain
+            # externally managed and are never restarted by this container.
+            if LOCAL_OLLAMA and ollama_process is not None:
+                ollama_code = ollama_process.poll()
+                if ollama_code is not None:
+                    ollama_reason = "process_exit:" + str(ollama_code)
+                else:
+                    ollama_reason = ""
+                    if now - ollama_started_at >= 20 and now - last_ollama_probe >= 5:
+                        last_ollama_probe = now
+                        try:
+                            ollama_json("/api/tags", timeout=3)
+                            ollama_probe_failures = 0
+                        except Exception:
+                            ollama_probe_failures += 1
+                            if ollama_probe_failures >= 3:
+                                ollama_reason = "health_probe_failed_3_times"
+                        publish_status()
+
+                if ollama_reason:
+                    delay = supervisor.record_failure("ollama", ollama_reason)
                     publish_status()
-                    print("[JASSIM] Local Ollama restart requested; model readiness will be checked asynchronously.", flush=True)
-                except Exception as exc:
-                    print("[JASSIM] Ollama recovery attempt failed: " + type(exc).__name__, flush=True)
+                    print("[JASSIM] Local Ollama unhealthy (" + ollama_reason + "); retrying in " + str(delay) + "s.", flush=True)
+                    stop_process(ollama_process, "unhealthy private Ollama")
+                    if shutdown_event.wait(delay):
+                        break
+                    try:
+                        start_local_ollama()
+                        ollama_started_at = time.monotonic()
+                        ollama_probe_failures = 0
+                        supervisor.record_restart("ollama")
+                        publish_status()
+                        print("[JASSIM] Local Ollama restart requested; model readiness will be checked asynchronously.", flush=True)
+                    except Exception as exc:
+                        print("[JASSIM] Ollama recovery attempt failed: " + type(exc).__name__, flush=True)
     finally:
         shutdown_event.set()
         stop_process(api_process, "API")
