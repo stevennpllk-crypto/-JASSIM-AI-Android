@@ -196,6 +196,12 @@ def run_job(job):
     if not isinstance(job_id, str) or len(job_id) != 24:
         raise WorkerError("invalid_job_id")
 
+    if operation in {"project.create", "scene.generate", "build.android"}:
+        project_id = job.get("project_id")
+        import re
+        if not isinstance(project_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", project_id):
+            raise WorkerError("invalid_project_id")
+
     if operation == "build.android":
         try:
             module_path = validate_android_support(UNITY_EDITOR)
