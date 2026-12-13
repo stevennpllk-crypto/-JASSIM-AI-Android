@@ -18,7 +18,7 @@ RUN pip install --no-cache-dir 'psycopg[binary]>=3.2,<4' \
 COPY backend/ /app/
 RUN chown -R jassim:jassim /app
 
-USER root
+USER jassim
 EXPOSE 8787
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
