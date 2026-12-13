@@ -1,6 +1,5 @@
 #if UNITY_EDITOR
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -10,6 +9,7 @@ namespace JASSIM.UnityEngine.Editor
     {
         private Camera previewCamera;
         private bool frameSelectionOnOpen = true;
+        private float sceneViewDistance = 10f;
         private string status = "Preview controls Unity Editor Play Mode. Runtime changes are discarded when Play Mode stops.";
 
         [MenuItem("JASSIM/Scene Preview")]
@@ -23,14 +23,12 @@ namespace JASSIM.UnityEngine.Editor
         private void OnEnable()
         {
             EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
-            EditorApplication.update += OnEditorUpdate;
             ResolveMainCamera();
         }
 
         private void OnDisable()
         {
             EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
-            EditorApplication.update -= OnEditorUpdate;
         }
 
         private void OnGUI()
@@ -42,6 +40,7 @@ namespace JASSIM.UnityEngine.Editor
             EditorGUILayout.LabelField("Camera & View", EditorStyles.boldLabel);
             previewCamera = (Camera)EditorGUILayout.ObjectField("Scene Camera", previewCamera, typeof(Camera), true);
             frameSelectionOnOpen = EditorGUILayout.Toggle("Frame Selection", frameSelectionOnOpen);
+            DrawSceneViewControls();
 
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -105,6 +104,52 @@ namespace JASSIM.UnityEngine.Editor
             }
         }
 
+        private void DrawSceneViewControls()
+        {
+            EditorGUILayout.LabelField("Scene View Navigation", EditorStyles.boldLabel);
+            SceneView view = SceneView.lastActiveSceneView;
+            sceneViewDistance = EditorGUILayout.Slider("View Distance", sceneViewDistance, 1f, 100f);
+            using (new EditorGUI.DisabledScope(view == null))
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    if (GUILayout.Button("Top"))
+                        SetSceneView(view, Quaternion.Euler(90f, 0f, 0f));
+                    if (GUILayout.Button("Front"))
+                        SetSceneView(view, Quaternion.identity);
+                    if (GUILayout.Button("Right"))
+                        SetSceneView(view, Quaternion.Euler(0f, 90f, 0f));
+                    if (GUILayout.Button("Reset"))
+                    {
+                        view.rotation = Quaternion.Euler(30f, -30f, 0f);
+                        view.size = sceneViewDistance;
+                        view.Repaint();
+                        status = "Scene View navigation reset.";
+                    }
+                }
+                if (GUILayout.Button("Focus Selected"))
+                {
+                    if (Selection.activeTransform != null)
+                    {
+                        view.LookAt(Selection.activeTransform.position, view.rotation, sceneViewDistance);
+                        status = "Focused " + Selection.activeTransform.name + ".";
+                    }
+                    else status = "Select an object before focusing the view.";
+                }
+            }
+        }
+
+        private void SetSceneView(SceneView view, Quaternion rotation)
+        {
+            if (view == null) return;
+            view.rotation = rotation;
+            view.size = sceneViewDistance;
+            if (Selection.activeTransform != null)
+                view.pivot = Selection.activeTransform.position;
+            view.Repaint();
+            status = "Scene View orientation updated.";
+        }
+
         private string GetPlayStateText()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isPlaying)
@@ -128,10 +173,6 @@ namespace JASSIM.UnityEngine.Editor
             Repaint();
         }
 
-        private void OnEditorUpdate()
-        {
-            Repaint();
-        }
     }
 }
 #endif
