@@ -5,13 +5,15 @@ Unity builds; API requests never execute shell commands or invoke Unity directly
 """
 import json
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 ALLOWED_OPERATIONS = frozenset({
     "project.create", "scene.generate", "project.validate", "build.android"
 })
 MAX_PAYLOAD_CHARS = 32768
 MAX_JOBS_PER_ACCOUNT = 100
+# A worker may spend up to two hours in Unity; recover only after a wider safety window.
+STALE_RUNNING_JOB_SECONDS = 3 * 60 * 60
 
 
 def ensure_schema(db):
@@ -113,9 +115,29 @@ def list_jobs(db, user_id, limit=50):
     return [_row_to_job(row) for row in rows]
 
 
-def claim_next_job(db):
-    """Atomically claim the oldest queued job for a trusted worker."""
+def recover_stale_jobs(db, stale_after_seconds=STALE_RUNNING_JOB_SECONDS):
+    """Return abandoned running jobs to the queue after the worker safety window."""
     ensure_schema(db)
+    try:
+        timeout = max(60, min(int(stale_after_seconds), 24 * 60 * 60))
+    except (TypeError, ValueError):
+        raise ValueError("invalid_stale_job_timeout")
+    cutoff = (datetime.now(timezone.utc) - timedelta(seconds=timeout)).isoformat()
+    now = datetime.now(timezone.utc).isoformat()
+    cursor = db.execute(
+        """UPDATE engine_jobs SET status='queued',progress=0,
+                  message='Worker lease expired; job returned to queue.',updated_at=?
+           WHERE status='running' AND updated_at < ?""",
+        (now, cutoff),
+    )
+    db.commit()
+    return cursor.rowcount
+
+
+def claim_next_job(db):
+    """Atomically recover abandoned work, then claim the oldest queued job."""
+    ensure_schema(db)
+    recover_stale_jobs(db)
     row = db.execute(
         """SELECT job_id,user_id,project_id,operation,payload_json
            FROM engine_jobs WHERE status='queued'
