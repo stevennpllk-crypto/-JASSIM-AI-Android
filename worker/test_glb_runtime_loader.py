@@ -111,5 +111,28 @@ class ProjectCatalogSourceTests(unittest.TestCase):
         self.assertIn("updatedAt.Length > 64", source)
 
 
+
+class ProjectManagerEditorSourceTests(unittest.TestCase):
+    def test_project_manager_exposes_create_select_update_delete_and_scene_open_actions(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMProjectWindow.cs").read_text(encoding="utf-8")
+        for token in ("CreateProject()", "UpdateProject()", "DeleteProject()", "OpenStarterScene()"):
+            self.assertIn(token, source)
+        self.assertIn('MenuItem("JASSIM/Projects/Project Manager")', source)
+        self.assertIn("EditorSceneManager.OpenScene", source)
+
+    def test_project_manager_persists_catalog_asset_and_records_undo(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMProjectWindow.cs").read_text(encoding="utf-8")
+        self.assertIn('Assets/JASSIM/Projects/ProjectCatalog.asset', source)
+        self.assertIn("AssetDatabase.CreateAsset(catalog, CatalogPath)", source)
+        self.assertIn("AssetDatabase.SaveAssets()", source)
+        self.assertIn("Undo.RecordObject(catalog", source)
+        self.assertIn("EditorUtility.SetDirty(catalog)", source)
+
+    def test_project_manager_delete_does_not_claim_to_delete_external_files(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMProjectWindow.cs").read_text(encoding="utf-8")
+        self.assertIn("This does not delete external project files.", source)
+        self.assertIn("catalog.TryRemove(selectedProjectId", source)
+
+
 if __name__ == "__main__":
     unittest.main()
