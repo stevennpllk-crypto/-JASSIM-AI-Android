@@ -149,7 +149,7 @@ class UnityWorkerTests(unittest.TestCase):
     def test_android_build_requires_real_unity_player_apk(self):
         module = self.editor.parent / "Data" / "PlaybackEngines" / "AndroidPlayer"
         module.mkdir(parents=True)
-        job = {"job_id": "c" * 24, "operation": "build.android", "payload": {}}
+        job = {"job_id": "c" * 24, "project_id": "project-c", "operation": "build.android", "payload": {"scene_name": "Main"}}
 
         def successful_editor(args, **kwargs):
             output_path = Path(kwargs["env"]["JASSIM_ENGINE_OUTPUT_APK"])
@@ -169,7 +169,7 @@ class UnityWorkerTests(unittest.TestCase):
     def test_android_build_rejects_webview_shell_before_upload(self):
         module = self.editor.parent / "Data" / "PlaybackEngines" / "AndroidPlayer"
         module.mkdir(parents=True)
-        job = {"job_id": "e" * 24, "operation": "build.android", "payload": {}}
+        job = {"job_id": "e" * 24, "project_id": "project-e", "operation": "build.android", "payload": {"scene_name": "Main"}}
 
         def shell_editor(args, **kwargs):
             output_path = Path(kwargs["env"]["JASSIM_ENGINE_OUTPUT_APK"])
@@ -186,7 +186,7 @@ class UnityWorkerTests(unittest.TestCase):
     def test_android_build_fails_if_editor_does_not_produce_apk(self):
         module = self.editor.parent / "Data" / "PlaybackEngines" / "AndroidPlayer"
         module.mkdir(parents=True)
-        job = {"job_id": "d" * 24, "operation": "build.android", "payload": {}}
+        job = {"job_id": "d" * 24, "project_id": "project-d", "operation": "build.android", "payload": {"scene_name": "Main"}}
         with patch.object(
             unity_worker.subprocess, "run",
             return_value=SimpleNamespace(returncode=0, stdout="no output"),
