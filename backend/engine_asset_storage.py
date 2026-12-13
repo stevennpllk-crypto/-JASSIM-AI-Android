@@ -34,7 +34,7 @@ def ensure_schema(db):
 
 
 def _validate_scope(user_id, project_id, asset_id):
-    if not isinstance(user_id, str) or not user_id or len(user_id) > 200:
+    if not isinstance(user_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,200}", user_id):
         raise AssetStorageError("invalid_user")
     if not isinstance(project_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", project_id):
         raise AssetStorageError("invalid_project_id")
