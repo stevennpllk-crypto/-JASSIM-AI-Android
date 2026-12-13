@@ -14,7 +14,7 @@ Optional: `JASSIM_WORKER_POLL_SECONDS` (default 5), `JASSIM_UNITY_TIMEOUT_SECOND
 
 Run from the repository root with Python 3.10+: `python3 -m worker.unity_worker`. For a repeatable dedicated Linux host installation, follow [host deployment](host/README.md).
 
-The worker processes one job at a time and uses a fixed Unity executable argument list; it never invokes a shell or executes user-provided commands. It supports the allow-listed engine operations: starter project creation, bounded scene generation, project validation, and Android player builds.
+The worker processes one job at a time and uses a fixed Unity executable argument list; it never invokes a shell or executes user-provided commands. It supports the allow-listed engine operations: starter project creation, bounded scene generation, project validation, and Android player builds. Generated scenes are stored under a sanitized per-project directory (`Assets/JASSIMGenerated/<project_id>/`), and Android build jobs select that project's named scene instead of relying on whichever scene a previous account last opened. This prevents one queued project's build from accidentally packaging another project's most recently generated scene.
 
 ## Unity Player package gate
 
