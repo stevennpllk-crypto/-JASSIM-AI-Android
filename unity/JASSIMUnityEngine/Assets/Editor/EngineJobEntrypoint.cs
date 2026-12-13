@@ -37,6 +37,10 @@ namespace Jassim.Editor
             public float x, y, z;
             public float rotation_x, rotation_y, rotation_z;
             public float scale = 1f;
+            public bool physics_enabled;
+            public bool use_gravity = true;
+            public bool is_kinematic;
+            public float mass = 1f;
         }
 
         [Serializable]
@@ -134,6 +138,18 @@ namespace Jassim.Editor
                     created.transform.eulerAngles = new Vector3(item.rotation_x, item.rotation_y, item.rotation_z);
                     created.transform.localScale = Vector3.one * item.scale;
                     ApplyMaterial(created, item.color_hex);
+                    if (item.physics_enabled)
+                    {
+                        Collider primitiveCollider = created.GetComponent<Collider>();
+                        if (primitiveCollider == null)
+                            throw new InvalidOperationException("Physics requires a collider on object " + i);
+                        Rigidbody body = created.AddComponent<Rigidbody>();
+                        body.mass = item.mass;
+                        body.useGravity = item.use_gravity;
+                        body.isKinematic = item.is_kinematic;
+                        body.interpolation = RigidbodyInterpolation.Interpolate;
+                        body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+                    }
                     IncludeBounds(created.transform.position, item.scale, ref minimum, ref maximum);
                 }
 
@@ -194,8 +210,10 @@ namespace Jassim.Editor
                     !Finite(item.rotation_x) || !Finite(item.rotation_y) || !Finite(item.rotation_z) ||
                     !Finite(item.scale) || Mathf.Abs(item.x) > MaxCoordinate ||
                     Mathf.Abs(item.y) > MaxCoordinate || Mathf.Abs(item.z) > MaxCoordinate ||
-                    item.scale <= 0.01f || item.scale > MaxScale)
-                    throw new InvalidOperationException("Invalid transform in object " + i);
+                    item.scale <= 0.01f || item.scale > MaxScale ||
+                    !Finite(item.mass) || item.mass <= 0.001f || item.mass > 10000f ||
+                    (!item.physics_enabled && (item.is_kinematic || !item.use_gravity)))
+                    throw new InvalidOperationException("Invalid transform or physics settings in object " + i);
 
                 PrimitiveType type;
                 if (!Enum.TryParse(item.type, true, out type) ||
