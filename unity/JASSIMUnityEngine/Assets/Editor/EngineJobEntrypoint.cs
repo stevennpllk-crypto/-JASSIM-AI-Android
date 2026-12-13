@@ -1,0 +1,190 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Jassim.Editor
+{
+    [Serializable]
+    internal sealed class EngineJobEnvelope
+    {
+        public string job_id;
+        public string project_id;
+        public string operation;
+        public Payload payload;
+
+        [Serializable]
+        internal sealed class Payload
+        {
+            public string scene_name;
+            public string target;
+            public PrimitiveSpec[] objects;
+        }
+
+        [Serializable]
+        internal sealed class PrimitiveSpec
+        {
+            public string type;
+            public float x;
+            public float y;
+            public float z;
+            public float scale = 1f;
+        }
+    }
+
+    public static class EngineJobEntrypoint
+    {
+        private const int MaxObjects = 128;
+
+        public static void Run()
+        {
+            try
+            {
+                string raw = Environment.GetEnvironmentVariable("JASSIM_ENGINE_JOB_JSON");
+                if (string.IsNullOrEmpty(raw))
+                    throw new InvalidOperationException("Missing JASSIM_ENGINE_JOB_JSON.");
+
+                EngineJobEnvelope job = JsonUtility.FromJson<EngineJobEnvelope>(raw);
+                if (job == null || string.IsNullOrEmpty(job.job_id))
+                    throw new InvalidOperationException("Invalid engine job envelope.");
+
+                switch (job.operation)
+                {
+                    case "project.create":
+                        CreateStarterScene(job);
+                        break;
+                    case "scene.generate":
+                        GenerateScene(job);
+                        break;
+                    case "project.validate":
+                        ValidateProject();
+                        break;
+                    case "build.android":
+                        BuildAndroid();
+                        break;
+                    default:
+                        throw new InvalidOperationException("Unsupported engine operation.");
+                }
+                Debug.Log("JASSIM_ENGINE_JOB_SUCCEEDED:" + job.job_id);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                EditorApplication.Exit(1);
+            }
+        }
+
+        private static void CreateStarterScene(EngineJobEnvelope job)
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var cameraObject = new GameObject("Main Camera");
+            Camera camera = cameraObject.AddComponent<Camera>();
+            cameraObject.tag = "MainCamera";
+            camera.transform.position = new Vector3(0, 3, -8);
+            camera.transform.LookAt(Vector3.zero);
+            camera.fieldOfView = 60f;
+            var lightObject = new GameObject("Directional Light");
+            var light = lightObject.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.intensity = 1.2f;
+            light.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            floor.name = "Ground";
+            floor.transform.localScale = Vector3.one * 4f;
+            SaveScene(job.payload != null ? job.payload.scene_name : null);
+        }
+
+        private static void GenerateScene(EngineJobEnvelope job)
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var specs = job.payload != null ? job.payload.objects : null;
+            if (specs == null || specs.Length > MaxObjects)
+                throw new InvalidOperationException("Scene requires an objects array with at most 128 entries.");
+
+            for (int i = 0; i < specs.Length; i++)
+            {
+                var item = specs[i];
+                if (item == null || !Finite(item.x) || !Finite(item.y) || !Finite(item.z) ||
+                    !Finite(item.scale) || Mathf.Abs(item.x) > 1000f || Mathf.Abs(item.y) > 1000f ||
+                    Mathf.Abs(item.z) > 1000f || item.scale <= 0.01f || item.scale > 100f)
+                    throw new InvalidOperationException("Invalid transform in object " + i);
+
+                PrimitiveType type;
+                if (!Enum.TryParse(item.type, true, out type) ||
+                    (type != PrimitiveType.Cube && type != PrimitiveType.Sphere &&
+                     type != PrimitiveType.Capsule && type != PrimitiveType.Cylinder &&
+                     type != PrimitiveType.Plane))
+                    throw new InvalidOperationException("Unsupported primitive type in object " + i);
+
+                GameObject created = GameObject.CreatePrimitive(type);
+                created.name = type.ToString() + "_" + i;
+                created.transform.position = new Vector3(item.x, item.y, item.z);
+                created.transform.localScale = Vector3.one * item.scale;
+            }
+            SaveScene(job.payload.scene_name);
+        }
+
+        private static void ValidateProject()
+        {
+            if (EditorBuildSettings.scenes == null)
+                throw new InvalidOperationException("Build settings are unavailable.");
+            Debug.Log("JASSIM project validation passed.");
+        }
+
+        private static void BuildAndroid()
+        {
+            string output = Environment.GetEnvironmentVariable("JASSIM_ENGINE_OUTPUT_APK");
+            if (string.IsNullOrEmpty(output))
+                throw new InvalidOperationException("Missing APK output path.");
+            string directory = Path.GetDirectoryName(output);
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+
+            var enabledScenes = new List<string>();
+            foreach (EditorBuildSettingsScene scene in EditorBuildSettings.scenes)
+                if (scene.enabled && File.Exists(scene.path))
+                    enabledScenes.Add(scene.path);
+            if (enabledScenes.Count == 0)
+                throw new InvalidOperationException("No enabled scenes exist in Build Settings.");
+
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+            BuildPlayerOptions options = new BuildPlayerOptions
+            {
+                scenes = enabledScenes.ToArray(),
+                locationPathName = output,
+                target = BuildTarget.Android,
+                options = BuildOptions.None
+            };
+            BuildReport report = BuildPipeline.BuildPlayer(options);
+            if (report.summary.result != BuildResult.Succeeded)
+                throw new InvalidOperationException("Android build failed: " + report.summary.result);
+        }
+
+        private static void SaveScene(string requestedName)
+        {
+            string safeName = string.IsNullOrEmpty(requestedName) ? "JASSIM_Generated" : requestedName;
+            foreach (char invalid in Path.GetInvalidFileNameChars())
+                safeName = safeName.Replace(invalid, '_');
+            string folder = "Assets/JASSIMGenerated";
+            Directory.CreateDirectory(folder);
+            string path = folder + "/" + safeName + ".unity";
+            if (!EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), path))
+                throw new InvalidOperationException("Could not save generated scene.");
+            EditorBuildSettings.scenes = new[]
+            {
+                new EditorBuildSettingsScene(path, true)
+            };
+        }
+
+        private static bool Finite(float value)
+        {
+            return !float.IsNaN(value) && !float.IsInfinity(value);
+        }
+    }
+}
+#endif
