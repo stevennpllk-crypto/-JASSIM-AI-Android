@@ -31,9 +31,12 @@ A trusted server-side worker can claim work through
 the separate `JASSIM_WORKER_TOKEN` environment secret and must only be called
 over HTTPS. Never put that worker token in the Android app or Unity project.
 
-The queue and worker protocol are implemented, but an actual Unity Editor worker
-is not yet installed or licensed in the cloud. Until that worker exists, accepted
-jobs remain queued; no generated scene or APK should be represented as complete.
+The queue protocol, trusted Python worker, and Unity Editor batch entrypoint are implemented.
+The worker is not hosted or activated yet: it requires a machine with Unity 6 and Android
+Build Support, a valid Unity activation, and the HTTPS API plus worker secret configured.
+Until that machine is online, accepted jobs remain queued. APKs are currently written to
+the worker's local artifact directory; a secure artifact upload/download endpoint is still
+needed before the Android app can provide a downloadable APK.
 
 ## Procedural scene foundation
 
