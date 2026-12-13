@@ -1,4 +1,4 @@
-name: Build JASSIM AI APK
+name: Build JASSIM Unity Super Engine and JASSIM AI
 
 on:
   push:
@@ -36,11 +36,15 @@ jobs:
               - 'backend/**'
             ui:
               - 'app/**'
+              - 'engine-app/**'
+              - 'settings.gradle'
               - 'dashboard/**'
               - '.github/scripts/emulator-smoke.sh'
               - '.github/workflows/android.yml'
             android:
               - 'app/**'
+              - 'engine-app/**'
+              - 'settings.gradle'
               - 'dashboard/**'
               - 'gradle/**'
               - 'gradlew'
@@ -247,8 +251,8 @@ jobs:
         with:
           gradle-version: '8.9'
           cache-disabled: false
-      - name: Build debug APK
-        run: gradle --no-daemon --parallel assembleDebug
+      - name: Build Android applications
+        run: gradle --no-daemon --parallel :app:assembleDebug :engine-app:assembleDebug
       - name: Run JASSIM deep post-build diagnostics
         if: always()
         run: python scripts/deep_diagnostics.py --phase postbuild
@@ -272,15 +276,15 @@ jobs:
       - name: Upload APK for emulator job
         uses: actions/upload-artifact@v4
         with:
-          name: JASSIM-AI-debug-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: JASSIM-UNITY-SUPER-ENGINE-debug-APK
+          path: engine-app/build/outputs/apk/debug/engine-app-debug.apk
           if-no-files-found: error
           retention-days: 3
       - name: Upload build diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: JASSIM-Android-build-diagnostics
+          name: JASSIM-UNITY-ENGINE-build-diagnostics
           path: diagnostics-reports/
           if-no-files-found: warn
           retention-days: 14
