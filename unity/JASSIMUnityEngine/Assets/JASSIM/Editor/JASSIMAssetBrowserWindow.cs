@@ -122,6 +122,18 @@ namespace JASSIM.UnityEngine.Editor
                 return;
             }
 
+            string activeScenePath = SceneManager.GetActiveScene().path;
+            string expectedScenePrefix = "Assets/JASSIM/Projects/" + projectId + "/Scenes/";
+            if (string.IsNullOrEmpty(activeScenePath) ||
+                !activeScenePath.StartsWith(expectedScenePrefix, StringComparison.Ordinal))
+            {
+                EditorUtility.DisplayDialog(
+                    "JASSIM Assets",
+                    "Open this project's scene from Project Manager before adding its GLB model.",
+                    "OK");
+                return;
+            }
+
             const string streamingRoot = "Assets/StreamingAssets";
             EnsureFolder(streamingRoot);
             EnsureFolder(streamingRoot + "/JASSIM");
@@ -145,13 +157,23 @@ namespace JASSIM.UnityEngine.Editor
             }
 
             var instance = new GameObject("JASSIM GLB - " + Path.GetFileNameWithoutExtension(fileName));
-            Undo.RegisterCreatedObjectUndo(instance, "Add JASSIM GLB to Scene");
             var loader = instance.AddComponent<GlbRuntimeLoader>();
             var serialized = new SerializedObject(loader);
-            serialized.FindProperty("sourceUri").stringValue =
+            SerializedProperty sourceProperty = serialized.FindProperty("sourceUri");
+            SerializedProperty loadProperty = serialized.FindProperty("loadOnStart");
+            if (sourceProperty == null || loadProperty == null)
+            {
+                DestroyImmediate(instance);
+                AssetDatabase.DeleteAsset(targetPath);
+                EditorUtility.DisplayDialog("JASSIM Assets", "The GLB runtime loader is missing required settings.", "OK");
+                return;
+            }
+
+            sourceProperty.stringValue =
                 "streamingassets://JASSIM/Projects/" + projectId + "/Models/" + Path.GetFileName(targetPath);
-            serialized.FindProperty("loadOnStart").boolValue = true;
+            loadProperty.boolValue = true;
             serialized.ApplyModifiedPropertiesWithoutUndo();
+            Undo.RegisterCreatedObjectUndo(instance, "Add JASSIM GLB to Scene");
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
             Selection.activeGameObject = instance;
             EditorGUIUtility.PingObject(instance);
