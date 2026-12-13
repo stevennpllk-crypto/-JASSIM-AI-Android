@@ -2,15 +2,18 @@ using System;
 using System.Threading.Tasks;
 using GLTFast;
 using UnityEngine;
+using UnityEngine.Networking;
 
 namespace Jassim.Runtime.Assets
 {
     /// <summary>
-    /// Loads a glTF 2.0 binary model through the project's pinned glTFast package.
-    /// Sources must be HTTPS URLs or explicit file:// URIs; arbitrary schemes are rejected.
+    /// Loads GLB files from HTTPS, explicit file URIs, or packaged StreamingAssets.
+    /// StreamingAssets are fetched with UnityWebRequest so Android jar:file paths work.
     /// </summary>
     public sealed class GlbRuntimeLoader : MonoBehaviour
     {
+        private const string StreamingPrefix = "streamingassets://";
+
         [SerializeField] private string sourceUri;
         [SerializeField] private Transform parentOverride;
         [SerializeField] private bool loadOnStart;
@@ -34,7 +37,7 @@ namespace Jassim.Runtime.Assets
 
             if (!IsAllowedUri(uri, out string normalized))
             {
-                Debug.LogError("JASSIM_GLB_INVALID_URI: only HTTPS and file URIs are accepted.", this);
+                Debug.LogError("JASSIM_GLB_INVALID_URI: source URI is not allowed.", this);
                 return false;
             }
 
@@ -42,7 +45,12 @@ namespace Jassim.Runtime.Assets
             GltfImport candidate = new GltfImport();
             try
             {
-                bool loaded = await candidate.Load(normalized);
+                bool loaded;
+                if (normalized.StartsWith(StreamingPrefix, StringComparison.Ordinal))
+                    loaded = await LoadPackagedGlb(candidate, normalized.Substring(StreamingPrefix.Length));
+                else
+                    loaded = await candidate.Load(normalized);
+
                 if (!loaded)
                 {
                     Debug.LogError("JASSIM_GLB_PARSE_FAILED: glTFast could not load the model.", this);
@@ -76,27 +84,72 @@ namespace Jassim.Runtime.Assets
             }
         }
 
+        private static async Task<bool> LoadPackagedGlb(GltfImport target, string relativePath)
+        {
+            if (!IsSafeStreamingPath(relativePath))
+                throw new InvalidOperationException("Invalid packaged GLB path.");
+
+            string path = Application.streamingAssetsPath + "/" + relativePath;
+            using (UnityWebRequest request = UnityWebRequest.Get(path))
+            {
+                UnityWebRequestAsyncOperation operation = request.SendWebRequest();
+                while (!operation.isDone)
+                    await Task.Yield();
+
+                if (request.result != UnityWebRequest.Result.Success)
+                    throw new InvalidOperationException("StreamingAssets read failed: " + request.error);
+
+                byte[] data = request.downloadHandler != null ? request.downloadHandler.data : null;
+                if (data == null || data.Length < 20)
+                    throw new InvalidOperationException("Packaged GLB is empty or truncated.");
+
+                return await target.LoadGltfBinary(data);
+            }
+        }
+
+        private static bool IsSafeStreamingPath(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path) || path.Length > 240 ||
+                path.StartsWith("/", StringComparison.Ordinal) ||
+                path.IndexOf('\\') >= 0 || path.IndexOf(':') >= 0)
+                return false;
+
+            string[] segments = path.Split('/');
+            foreach (string segment in segments)
+            {
+                if (segment.Length == 0 || segment == "." || segment == "..")
+                    return false;
+                foreach (char character in segment)
+                    if (!(char.IsLetterOrDigit(character) || character == '-' ||
+                          character == '_' || character == '.'))
+                        return false;
+            }
+            return true;
+        }
+
         private static bool IsAllowedUri(string value, out string normalized)
         {
             normalized = null;
             if (string.IsNullOrWhiteSpace(value) || value.Length > 2048)
                 return false;
 
+            if (value.StartsWith(StreamingPrefix, StringComparison.Ordinal))
+            {
+                string relative = value.Substring(StreamingPrefix.Length);
+                if (!IsSafeStreamingPath(relative))
+                    return false;
+                normalized = StreamingPrefix + relative;
+                return true;
+            }
+
             if (!Uri.TryCreate(value, UriKind.Absolute, out Uri uri))
                 return false;
 
-            if (uri.Scheme == Uri.UriSchemeHttps)
+            if (uri.Scheme == Uri.UriSchemeHttps || uri.IsFile)
             {
                 normalized = uri.AbsoluteUri;
                 return true;
             }
-
-            if (uri.IsFile)
-            {
-                normalized = uri.AbsoluteUri;
-                return true;
-            }
-
             return false;
         }
 
