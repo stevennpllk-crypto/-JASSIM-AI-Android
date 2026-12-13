@@ -86,5 +86,30 @@ class GlbRuntimeLoaderSourceTests(unittest.TestCase):
         self.assertIn("item.scale <= 0.01f || item.scale > MaxScale", source)
 
 
+
+class ProjectCatalogSourceTests(unittest.TestCase):
+    def test_project_catalog_handles_null_serialized_list_and_null_entries(self):
+        source = (ROOT / "Assets/JASSIM/Runtime/Projects/ProjectCatalog.cs").read_text(encoding="utf-8")
+        self.assertIn("private void EnsureProjects()", source)
+        self.assertIn("if (projects == null)", source)
+        self.assertIn("existing != null", source)
+        self.assertIn("candidate != null", source)
+
+    def test_project_catalog_supports_add_get_update_and_remove(self):
+        source = (ROOT / "Assets/JASSIM/Runtime/Projects/ProjectCatalog.cs").read_text(encoding="utf-8")
+        for method in ("TryAdd(", "TryGet(", "TryUpdate(", "TryRemove("):
+            self.assertIn(method, source)
+        self.assertIn("StringComparison.OrdinalIgnoreCase", source)
+        self.assertIn("project.name = name.Trim();", source)
+        self.assertIn("projects.RemoveAt(i);", source)
+
+    def test_project_catalog_validates_metadata_before_mutation(self):
+        source = (ROOT / "Assets/JASSIM/Runtime/Projects/ProjectCatalog.cs").read_text(encoding="utf-8")
+        self.assertIn("!EngineValidation.IsValidId(id)", source)
+        self.assertIn("name.Length > 128", source)
+        self.assertIn("!EngineValidation.IsValidId(template)", source)
+        self.assertIn("updatedAt.Length > 64", source)
+
+
 if __name__ == "__main__":
     unittest.main()
