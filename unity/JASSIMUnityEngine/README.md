@@ -43,3 +43,17 @@ limits a scene to 128 objects, bounds transforms, and rejects invalid input befo
 changing the current generated scene. This is a deterministic starter generator;
 it is not yet an AI asset generator and does not create photorealistic imported
 models or textures.
+
+## Unity job runner
+
+Attach `EngineApiClient` and `EngineJobRunner` to a scene object, assign the
+client reference, then configure the client with the JASSIM HTTPS API URL and
+the signed-in user's bearer session token. Call `EngineJobRunner.Submit` with
+a project ID, one of the allow-listed operations, and an `EnginePayload`.
+Subscribe to `OnJobUpdated` for queued/running/succeeded/failed updates and
+`OnError` for transport or timeout errors. The runner polls sequentially,
+stops on terminal status, and disposes its cancellation resources.
+
+This client-side runner only submits and monitors jobs. It does not execute Unity
+Editor builds on the server. A separately deployed trusted worker with Unity
+Editor and Android Build Support is still required to claim and execute jobs.
