@@ -7,7 +7,7 @@ using UnityEngine.Networking;
 namespace Jassim.Runtime.Assets
 {
     /// <summary>
-    /// Loads GLB files from HTTPS, explicit file URIs, or packaged StreamingAssets.
+    /// Loads GLB files from HTTPS or packaged StreamingAssets only.
     /// StreamingAssets are fetched with UnityWebRequest so Android jar:file paths work.
     /// </summary>
     public sealed class GlbRuntimeLoader : MonoBehaviour
@@ -145,7 +145,8 @@ namespace Jassim.Runtime.Assets
             if (!Uri.TryCreate(value, UriKind.Absolute, out Uri uri))
                 return false;
 
-            if (uri.Scheme == Uri.UriSchemeHttps || uri.IsFile)
+            if (uri.Scheme == Uri.UriSchemeHttps && !string.IsNullOrWhiteSpace(uri.Host) &&
+                string.IsNullOrEmpty(uri.UserInfo))
             {
                 normalized = uri.AbsoluteUri;
                 return true;
