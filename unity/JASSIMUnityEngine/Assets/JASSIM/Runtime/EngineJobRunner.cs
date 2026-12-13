@@ -60,19 +60,39 @@ namespace JASSIM.UnityEngine
         private System.Collections.IEnumerator Poll(string jobId, CancellationToken token)
         {
             float elapsed = 0f;
-            while (!token.IsCancellationRequested && elapsed < maxWaitSeconds)
+            while (busy && !token.IsCancellationRequested && elapsed < maxWaitSeconds)
             {
-                yield return new WaitForSeconds(Mathf.Max(1f, pollIntervalSeconds));
-                elapsed += Mathf.Max(1f, pollIntervalSeconds);
-                if (token.IsCancellationRequested) break;
+                bool received = false;
                 api.GetJob(jobId, job =>
                 {
+                    received = true;
                     if (job == null) { Fail("empty_job_status"); return; }
                     OnJobUpdated.Invoke(job);
                     if (job.status == "succeeded" || job.status == "failed" ||
                         job.status == "cancelled") Finish();
-                }, Fail, token);
-                // GetJob is asynchronous; the next iteration is delayed by the normal poll interval.
+                }, message =>
+                {
+                    received = true;
+                    Fail(message);
+                }, token);
+
+                float requestWait = 0f;
+                while (!received && busy && !token.IsCancellationRequested && requestWait < 60f)
+                {
+                    yield return null;
+                    requestWait += Time.deltaTime;
+                    elapsed += Time.deltaTime;
+                }
+                if (!received && busy)
+                {
+                    Fail("job_status_request_timeout");
+                    yield break;
+                }
+                if (!busy || token.IsCancellationRequested) yield break;
+
+                float delay = Mathf.Max(1f, pollIntervalSeconds);
+                yield return new WaitForSeconds(delay);
+                elapsed += delay;
             }
             if (!token.IsCancellationRequested && busy)
                 Fail("job_monitor_timeout");
