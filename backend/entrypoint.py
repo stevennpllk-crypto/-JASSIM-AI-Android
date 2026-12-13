@@ -160,41 +160,82 @@ def start_local_ollama():
 
 def main():
     global api_process
+    from supervisor import RecoverySupervisor, write_status
+
     signal.signal(signal.SIGTERM, stop_children)
     signal.signal(signal.SIGINT, stop_children)
+    supervisor = RecoverySupervisor()
+    status_path = DATA_DIR / "supervisor-status.json"
 
     if LOCAL_OLLAMA:
         try:
             start_local_ollama()
         except Exception as exc:
-            # Keep liveness available so the health endpoint can report the real
-            # model state instead of making the platform restart-loop the API.
             print("[JASSIM] Could not start local Ollama: " + str(exc), flush=True)
     else:
-        print("[JASSIM] Using configured remote HTTPS Ollama endpoint.", flush=True)
+        print("[JASSIM] Using configured remote HTTPS Ollama endpoint; remote recovery is external.", flush=True)
 
     try:
         os.chown(DATA_DIR, 10001, 10001)
     except PermissionError:
         raise SystemExit("JASSIM_DATA_DIR is not writable by the application user")
 
-    print("[JASSIM] Starting private API before model initialization completes.", flush=True)
     account = pwd.getpwnam("jassim")
-    api_process = subprocess.Popen(
-        [sys.executable, "/app/server.py"],
-        env=os.environ.copy(),
-        stdout=sys.stdout,
-        stderr=sys.stderr,
-        user=account.pw_uid,
-        group=account.pw_gid,
-        extra_groups=(),
-    )
+
+    def start_api():
+        return subprocess.Popen(
+            [sys.executable, "/app/server.py"],
+            env=os.environ.copy(),
+            stdout=sys.stdout,
+            stderr=sys.stderr,
+            user=account.pw_uid,
+            group=account.pw_gid,
+            extra_groups=(),
+        )
+
+    print("[JASSIM] AI Supervisor active: API and local Ollama watchdog enabled.", flush=True)
+    api_process = start_api()
+    write_status(status_path, supervisor.snapshot())
+
     try:
-        return api_process.wait()
+        while not shutdown_event.wait(2):
+            # Recover the API process if it exits unexpectedly. Exponential
+            # backoff prevents a tight crash loop while keeping retries alive.
+            api_code = api_process.poll()
+            if api_code is not None:
+                delay = supervisor.record_failure("api", "process_exit:" + str(api_code))
+                write_status(status_path, supervisor.snapshot())
+                print("[JASSIM] API stopped (exit " + str(api_code) + "); retrying in " + str(delay) + "s.", flush=True)
+                if shutdown_event.wait(delay):
+                    break
+                api_process = start_api()
+                supervisor.record_restart("api")
+                write_status(status_path, supervisor.snapshot())
+                print("[JASSIM] API process restarted.", flush=True)
+
+            # Local Ollama is a child we own, so it can be restarted safely.
+            # A remote Ollama endpoint is deliberately not restarted here.
+            if LOCAL_OLLAMA and ollama_process is not None and ollama_process.poll() is not None:
+                code = ollama_process.returncode
+                delay = supervisor.record_failure("ollama", "process_exit:" + str(code))
+                write_status(status_path, supervisor.snapshot())
+                print("[JASSIM] Local Ollama stopped; retrying in " + str(delay) + "s.", flush=True)
+                if shutdown_event.wait(delay):
+                    break
+                try:
+                    start_local_ollama()
+                    supervisor.record_restart("ollama")
+                    write_status(status_path, supervisor.snapshot())
+                    print("[JASSIM] Local Ollama restart requested; model readiness will be checked asynchronously.", flush=True)
+                except Exception as exc:
+                    print("[JASSIM] Ollama recovery attempt failed: " + type(exc).__name__, flush=True)
     finally:
         shutdown_event.set()
+        stop_process(api_process, "API")
         stop_process(ollama_pull_process, "private model setup")
         stop_process(ollama_process, "private Ollama")
+        write_status(status_path, supervisor.snapshot())
+    return 0
 
 
 if __name__ == "__main__":
