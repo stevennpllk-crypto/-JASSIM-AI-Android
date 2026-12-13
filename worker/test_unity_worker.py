@@ -86,7 +86,10 @@ class UnityWorkerTests(unittest.TestCase):
             prepared = unity_worker.prepare_job_assets(job)
         download.assert_called_once_with("user-a", "project-a", "earth-v1", "a" * 64)
         model = prepared["payload"]["models"][0]
-        self.assertEqual(model["uri"], cached.as_uri())
+        self.assertTrue(model["uri"].startswith("streamingassets://JASSIMModels/"))
+        packaged = self.project / "Assets" / "StreamingAssets" / model["uri"].removeprefix("streamingassets://")
+        self.assertEqual(packaged.read_bytes(), b"verified")
+        self.assertNotIn("file://", model["uri"])
         self.assertNotIn("asset_id", model)
         self.assertNotIn("sha256", model)
         self.assertIn("asset_id", job["payload"]["models"][0])
