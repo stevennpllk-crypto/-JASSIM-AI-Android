@@ -37,7 +37,7 @@ The installer creates the unprivileged `jassim-worker` account, copies only the 
 
 ## 3. Configure the secret
 
-Create `/etc/jassim-unity-worker/worker.env` as root (mode 0600) with these values:
+Create `/etc/jassim-unity-worker/worker.env` as root with these values. Use mode `0640` and group `jassim-worker` so the service can read it while other users cannot:
 
 ```ini
 JASSIM_API_URL=https://YOUR-JASSIM-API-HOST
