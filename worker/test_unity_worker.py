@@ -107,9 +107,14 @@ class UnityWorkerTests(unittest.TestCase):
         def successful_editor(args, **kwargs):
             Path(kwargs["env"]["JASSIM_ENGINE_OUTPUT_APK"]).write_bytes(b"x" * 12000)
             return SimpleNamespace(returncode=0, stdout="build complete")
-        with patch.object(unity_worker.subprocess, "run", side_effect=successful_editor):
+        with patch.object(unity_worker.subprocess, "run", side_effect=successful_editor), patch.object(
+            unity_worker, "upload_android_artifact",
+            return_value="https://api.example/api/engine/jobs/" + ("c" * 24) + "/artifact",
+        ) as upload:
             result = unity_worker.run_job(job)
-        self.assertIn("built locally", result)
+        self.assertIn("built and stored", result)
+        self.assertIn("/artifact", result)
+        upload.assert_called_once()
         self.assertEqual((self.artifacts / ("c" * 24 + ".apk")).stat().st_size, 12000)
 
     def test_android_build_fails_if_editor_does_not_produce_apk(self):
