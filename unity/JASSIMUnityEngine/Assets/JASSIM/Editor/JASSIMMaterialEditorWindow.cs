@@ -56,14 +56,9 @@ namespace JASSIM.UnityEngine.Editor
             material = (Material)EditorGUILayout.ObjectField(
                 "Material", material, typeof(Material), false);
 
-            if (material != null)
-                ReadMaterial(material);
-
-            EditorGUI.BeginChangeCheck();
             baseColor = EditorGUILayout.ColorField("Base Color", baseColor);
             metallic = EditorGUILayout.Slider("Metallic", metallic, 0f, 1f);
             smoothness = EditorGUILayout.Slider("Smoothness", smoothness, 0f, 1f);
-            bool changed = EditorGUI.EndChangeCheck();
 
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -71,7 +66,9 @@ namespace JASSIM.UnityEngine.Editor
                     CreateProjectMaterial();
                 using (new EditorGUI.DisabledScope(material == null))
                 {
-                    if (GUILayout.Button("Apply Changes") || changed && Event.current.type == EventType.MouseUp)
+                    if (GUILayout.Button("Load Material Values"))
+                        ReadMaterial(material);
+                    if (GUILayout.Button("Apply Changes"))
                         ApplyMaterialChanges();
                 }
             }
