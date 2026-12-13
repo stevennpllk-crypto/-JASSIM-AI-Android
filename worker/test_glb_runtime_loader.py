@@ -204,7 +204,7 @@ class JASSIMAssetBrowserSourceTests(unittest.TestCase):
         self.assertIn('MenuItem("JASSIM/Asset Browser")', source)
         self.assertIn('Assets/JASSIM/Projects/ProjectCatalog.asset', source)
         self.assertIn('"Models", "Materials", "Textures"', source)
-        self.assertIn('"Assets/" + projectId + "/Assets/"', source)
+        self.assertIn('"Assets/JASSIM/Projects/" + projectId + "/Assets/"', source)
         self.assertIn("EngineValidation.IsValidId(project.projectId)", source)
 
     def test_asset_browser_validates_extensions_and_imports_into_project_folder(self):
