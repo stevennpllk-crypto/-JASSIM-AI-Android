@@ -293,5 +293,29 @@ class JASSIMGlbSceneBridgeTests(unittest.TestCase):
         self.assertIn("Undo.RegisterCreatedObjectUndo(instance", source)
 
 
+class JASSIMScenePreviewTests(unittest.TestCase):
+    def test_scene_preview_exposes_play_pause_resume_and_stop_controls(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMScenePreviewWindow.cs").read_text(encoding="utf-8")
+        self.assertIn('MenuItem("JASSIM/Scene Preview")', source)
+        self.assertIn('EditorApplication.isPlaying = true', source)
+        self.assertIn('EditorApplication.isPaused = !EditorApplication.isPaused', source)
+        self.assertIn('EditorApplication.isPlaying = false', source)
+        self.assertIn('EditorApplication.isPlayingOrWillChangePlaymode', source)
+
+    def test_scene_preview_supports_main_camera_alignment_and_selection_framing(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMScenePreviewWindow.cs").read_text(encoding="utf-8")
+        self.assertIn('Camera.main', source)
+        self.assertIn('AlignViewToObject(previewCamera.transform)', source)
+        self.assertIn('FrameSelected()', source)
+        self.assertIn('EditorApplication.playModeStateChanged += OnPlayModeStateChanged', source)
+        self.assertIn('EditorApplication.playModeStateChanged -= OnPlayModeStateChanged', source)
+
+    def test_scene_preview_discloses_edit_mode_runtime_change_behavior(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMScenePreviewWindow.cs").read_text(encoding="utf-8")
+        self.assertIn('Runtime changes are discarded when Play Mode stops.', source)
+        self.assertIn('State: Paused', source)
+        self.assertIn('State: Playing', source)
+
+
 if __name__ == "__main__":
     unittest.main()
