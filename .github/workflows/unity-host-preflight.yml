@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   inspect-host:
-    name: Inspect ephemeral Unity build host
+    name: Inspect Unity build prerequisites
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -34,21 +34,11 @@ jobs:
           echo "=== Architecture ==="
           uname -m
           test "$(uname -m)" = "x86_64"
-          echo "=== CPU ==="
+          echo "=== CPU and memory ==="
           nproc
-          lscpu | grep -E 'Model name|CPU\\(s\\)' | head -5 || true
-          echo "=== Memory ==="
           free -h
           echo "=== Disk before cleanup ==="
           df -h /
-          echo "=== Unity project version ==="
-          cat unity/JASSIMUnityEngine/ProjectSettings/ProjectVersion.txt
-          echo "=== Android SDK presence ==="
-          if [ -d "${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}" ]; then
-            echo "Android SDK directory present"
-          else
-            echo "Android SDK directory not found at default location"
-          fi
 
       - name: Reclaim safe temporary runner space
         shell: bash
@@ -63,31 +53,50 @@ jobs:
           echo "Available bytes: $AVAILABLE_BYTES"
           MINIMUM_BYTES=$((80 * 1024 * 1024 * 1024))
           if [ "$AVAILABLE_BYTES" -lt "$MINIMUM_BYTES" ]; then
-            echo "::error::Unity host rejected: at least 80 GiB free disk is required; this runner has insufficient capacity."
+            echo "::error::Host rejected: at least 80 GiB free disk is required."
             exit 1
           fi
 
-      - name: Verify Unity installation and license prerequisites
+      - name: Verify Unity installation, Android module, and activation
         shell: bash
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EDITOR: ${{ vars.UNITY_EDITOR_PATH }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           PROJECT_VERSION="$(sed -n 's/^m_EditorVersion: //p' unity/JASSIMUnityEngine/ProjectSettings/ProjectVersion.txt)"
           echo "Required Unity Editor: $PROJECT_VERSION"
+          ERRORS=0
+
+          if [ -z "${UNITY_EDITOR:-}" ]; then
+            echo "::error::UNITY_EDITOR_PATH repository variable is not configured."
+            ERRORS=1
+          elif [ ! -x "$UNITY_EDITOR" ]; then
+            echo "::error::UNITY_EDITOR_PATH does not point to an executable Unity Editor."
+            ERRORS=1
+          else
+            ACTUAL_VERSION="$("$UNITY_EDITOR" -version 2>&1 | tail -1)"
+            echo "Detected Unity Editor: $ACTUAL_VERSION"
+            if [ "$ACTUAL_VERSION" != "$PROJECT_VERSION" ]; then
+              echo "::error::Unity Editor version does not match the project."
+              ERRORS=1
+            fi
+            EDITOR_DIR="$(dirname "$UNITY_EDITOR")"
+            if [ ! -d "$EDITOR_DIR/PlaybackEngines/AndroidPlayer" ]; then
+              echo "::error::Unity Android Build Support module is missing."
+              ERRORS=1
+            fi
+          fi
+
           if [ -z "${UNITY_LICENSE:-}" ]; then
-            echo "::error::UNITY_LICENSE secret is not configured. No Unity activation or Player build can run."
-            exit 1
+            echo "::error::UNITY_LICENSE secret is not configured; licensed Unity batchmode cannot run."
+            ERRORS=1
+          else
+            echo "UNITY_LICENSE secret is configured (value withheld)."
           fi
-          echo "UNITY_LICENSE secret is configured (value withheld)."
-          if [ -z "${UNITY_EDITOR:-}" ] || [ ! -x "$UNITY_EDITOR" ]; then
-            echo "::error::UNITY_EDITOR must point to an installed, executable Unity Editor."
-            exit 1
-          fi
-          ACTUAL_VERSION="$("$UNITY_EDITOR" -version 2>&1 | tail -1)"
-          echo "Detected Unity Editor: $ACTUAL_VERSION"
-          if [ "$ACTUAL_VERSION" != "$PROJECT_VERSION" ]; then
-            echo "::error::Unity Editor version does not match the project."
+
+          if [ "$ERRORS" -ne 0 ]; then
+            echo "::error::Unity build prerequisites are incomplete. This standard GitHub runner is not a provisioned Unity host."
             exit 1
           fi
           echo "Unity host prerequisites passed. This preflight does not itself build a Player APK."
