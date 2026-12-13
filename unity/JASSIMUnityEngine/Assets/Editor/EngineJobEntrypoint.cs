@@ -191,7 +191,7 @@ namespace Jassim.Editor
                     throw new InvalidOperationException("Invalid transform in GLB model " + i);
 
                 if (!IsAllowedModelUri(item.uri))
-                    throw new InvalidOperationException("GLB model URI must use HTTPS, file URI, or a safe packaged StreamingAssets path: " + i);
+                    throw new InvalidOperationException("GLB model URI must use HTTPS or a safe packaged StreamingAssets path: " + i);
             }
         }
 
@@ -224,7 +224,7 @@ namespace Jassim.Editor
 
             if (!Uri.TryCreate(value, UriKind.Absolute, out Uri uri))
                 return false;
-            return uri.Scheme == Uri.UriSchemeHttps || uri.IsFile;
+            return uri.Scheme == Uri.UriSchemeHttps;
         }
 
         private static void IncludeBounds(Vector3 position, float scale, ref Vector3 minimum, ref Vector3 maximum)
