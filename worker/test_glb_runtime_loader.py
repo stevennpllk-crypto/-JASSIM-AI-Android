@@ -223,5 +223,23 @@ class JASSIMAssetBrowserSourceTests(unittest.TestCase):
         self.assertIn("EditorUtility.RevealInFinder", source)
 
 
+class JASSIMGlbSceneBridgeTests(unittest.TestCase):
+    def test_asset_browser_packages_project_glb_into_streaming_assets(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMAssetBrowserWindow.cs").read_text(encoding="utf-8")
+        self.assertIn('".glb"', source)
+        self.assertIn('"Assets/StreamingAssets"', source)
+        self.assertIn('AssetDatabase.CopyAsset(assetPath, targetPath)', source)
+        self.assertIn('EngineValidation.IsValidId(projectId)', source)
+        self.assertIn('assetPath.StartsWith("Assets/JASSIM/Projects/" + projectId + "/"', source)
+
+    def test_asset_browser_creates_runtime_loader_with_safe_packaged_uri(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMAssetBrowserWindow.cs").read_text(encoding="utf-8")
+        self.assertIn("instance.AddComponent<GlbRuntimeLoader>()", source)
+        self.assertIn('"sourceUri"', source)
+        self.assertIn('"loadOnStart"', source)
+        self.assertIn('"streamingassets://JASSIM/Projects/" + projectId + "/Models/"', source)
+        self.assertIn("EditorSceneManager.MarkSceneDirty", source)
+
+
 if __name__ == "__main__":
     unittest.main()
