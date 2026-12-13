@@ -63,11 +63,11 @@ sudo chmod 0640 /etc/jassim-unity-worker/worker.env
 
 Before starting the service, verify:
 
-- `UNITY_EDITOR` exists and reports the expected Unity 6 version.
-- `JASSIM_UNITY_PROJECT/ProjectSettings/ProjectVersion.txt` matches that Editor.
+- `UNITY_EDITOR` exists and can run in batch mode under the `jassim-worker` account.
+- The worker startup preflight runs `Unity -version` and requires an exact match with `ProjectSettings/ProjectVersion.txt` (`6000.0.0f1` in the current project).
 - `JASSIM_UNITY_PROJECT/Assets` exists.
-- `Data/PlaybackEngines/AndroidPlayer` exists beside the Editor installation.
-- Unity Hub shows the license as activated on this host.
+- `Data/PlaybackEngines/AndroidPlayer` exists beside the Editor installation; the worker refuses to start polling if this module is absent.
+- Unity Hub shows a valid license activated for the same host identity that runs the service. The version probe does not activate or transfer a license.
 - The API URL is HTTPS and the backend has the matching worker token.
 
 Then run:
