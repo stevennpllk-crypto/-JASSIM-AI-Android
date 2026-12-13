@@ -1,0 +1,113 @@
+"""Persistent account-scoped queue for Unity engine jobs.
+
+This module only accepts and records work. A separate trusted worker must execute
+Unity builds; API requests never execute shell commands or invoke Unity directly.
+"""
+import json
+import secrets
+from datetime import datetime, timezone
+
+ALLOWED_OPERATIONS = frozenset({
+    "project.create", "scene.generate", "project.validate", "build.android"
+})
+MAX_PAYLOAD_CHARS = 32768
+MAX_JOBS_PER_ACCOUNT = 100
+
+
+def ensure_schema(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS engine_jobs (
+        job_id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        project_id TEXT NOT NULL,
+        operation TEXT NOT NULL,
+        payload_json TEXT NOT NULL,
+        status TEXT NOT NULL,
+        progress INTEGER NOT NULL DEFAULT 0,
+        message TEXT NOT NULL DEFAULT '',
+        artifact_url TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )""")
+    db.execute("CREATE INDEX IF NOT EXISTS idx_engine_jobs_user_created ON engine_jobs(user_id, created_at)")
+    db.commit()
+
+
+def _valid_id(value, field):
+    if not isinstance(value, str) or not value or len(value) > 64:
+        raise ValueError("invalid_" + field)
+    if any(not (c.isalnum() or c in "-_") for c in value):
+        raise ValueError("invalid_" + field)
+    return value
+
+
+def normalize(payload):
+    if not isinstance(payload, dict):
+        raise ValueError("json_object_required")
+    if set(payload) - {"project_id", "operation", "payload"}:
+        raise ValueError("unknown_engine_job_fields")
+    project_id = _valid_id(payload.get("project_id"), "project_id")
+    operation = payload.get("operation")
+    if not isinstance(operation, str) or operation not in ALLOWED_OPERATIONS:
+        raise ValueError("unsupported_engine_operation")
+    data = payload.get("payload", {})
+    if not isinstance(data, dict):
+        raise ValueError("engine_payload_must_be_object")
+    encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    if len(encoded) > MAX_PAYLOAD_CHARS:
+        raise ValueError("engine_payload_too_large")
+    return project_id, operation, encoded
+
+
+def create_job(db, user_id, payload):
+    ensure_schema(db)
+    if not isinstance(user_id, str) or not user_id or len(user_id) > 200:
+        raise ValueError("invalid_user")
+    project_id, operation, encoded = normalize(payload)
+    count = db.execute("SELECT COUNT(*) FROM engine_jobs WHERE user_id=?", (user_id,)).fetchone()[0]
+    if count >= MAX_JOBS_PER_ACCOUNT:
+        raise ValueError("engine_job_limit_reached")
+    now = datetime.now(timezone.utc).isoformat()
+    job_id = secrets.token_hex(12)
+    db.execute(
+        """INSERT INTO engine_jobs
+           (job_id,user_id,project_id,operation,payload_json,status,progress,message,artifact_url,created_at,updated_at)
+           VALUES(?,?,?,?,?,'queued',0,'Waiting for a Unity worker.','',?,?)""",
+        (job_id, user_id, project_id, operation, encoded, now, now),
+    )
+    db.commit()
+    return get_job(db, user_id, job_id)
+
+
+def _row_to_job(row):
+    if not row:
+        return None
+    keys = ("job_id", "project_id", "operation", "payload", "status", "progress",
+            "message", "artifact_url", "created_at", "updated_at")
+    values = list(row)
+    try:
+        values[3] = json.loads(values[3])
+    except (TypeError, ValueError):
+        values[3] = {}
+    return dict(zip(keys, values))
+
+
+def get_job(db, user_id, job_id):
+    ensure_schema(db)
+    row = db.execute(
+        """SELECT job_id,project_id,operation,payload_json,status,progress,message,
+                  artifact_url,created_at,updated_at
+           FROM engine_jobs WHERE job_id=? AND user_id=?""",
+        (job_id, user_id),
+    ).fetchone()
+    return _row_to_job(row)
+
+
+def list_jobs(db, user_id, limit=50):
+    ensure_schema(db)
+    rows = db.execute(
+        """SELECT job_id,project_id,operation,payload_json,status,progress,message,
+                  artifact_url,created_at,updated_at
+           FROM engine_jobs WHERE user_id=? ORDER BY created_at DESC,job_id DESC LIMIT ?""",
+        (user_id, max(1, min(int(limit), 100))),
+    ).fetchall()
+    return [_row_to_job(row) for row in rows]
