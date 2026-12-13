@@ -28,6 +28,11 @@ MAX_JOB_SECONDS = max(60, min(int(os.environ.get("JASSIM_UNITY_TIMEOUT_SECONDS",
 class WorkerError(RuntimeError):
     pass
 
+def is_valid_job_id(value):
+    """Return whether an opaque backend job ID is safe for paths and API routes."""
+    import re
+    return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{24}", value) is not None
+
 
 def validate_config():
     if not API_URL.startswith("https://"):
@@ -195,8 +200,7 @@ def run_job(job):
         raise WorkerError("unsupported_operation")
     # Job IDs become local artifact filenames and API path segments. Enforce
     # the backend's opaque 24-character identifier alphabet before either use.
-    import re
-    if not isinstance(job_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{24}", job_id):
+    if not is_valid_job_id(job_id):
         raise WorkerError("invalid_job_id")
 
     if operation in {"project.create", "scene.generate", "build.android"}:
@@ -278,6 +282,12 @@ def main():
                 time.sleep(POLL_SECONDS)
                 continue
             job_id = job.get("job_id", "")
+            # Never interpolate an untrusted claimed ID into the completion URL.
+            # Invalid envelopes cannot be safely acknowledged through this route.
+            if not is_valid_job_id(job_id):
+                print("JASSIM worker rejected claimed job with invalid ID", file=sys.stderr)
+                time.sleep(POLL_SECONDS)
+                continue
             try:
                 message = run_job(job)
                 artifact_url = API_URL + "/api/engine/jobs/" + job_id + "/artifact" if message.startswith("Unity Android Player APK built and stored ") else ""
