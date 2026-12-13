@@ -366,3 +366,28 @@ class SceneTemplateBuilderSafetyTests(unittest.TestCase):
         self.assertNotIn("renderer.sharedMaterials", source)
         self.assertIn("DestroyGeneratedRoot(previousRoot, ownedMaterials);", source)
 
+
+
+
+class EditorSceneGenerationTransactionTests(unittest.TestCase):
+    def test_scene_generation_builds_in_additive_scene_before_replacing_previous(self):
+        source = (ROOT / "Assets/Editor/EngineJobEntrypoint.cs").read_text(encoding="utf-8")
+        generation = source.split("private static void GenerateScene(", 1)[1].split(
+            "private static void ValidateSpecs(", 1
+        )[0]
+        self.assertIn("Scene previousActiveScene = SceneManager.GetActiveScene();", generation)
+        self.assertIn("NewSceneMode.Additive", generation)
+        self.assertIn("SceneManager.SetActiveScene(candidateScene)", generation)
+        self.assertLess(generation.index("SaveScene(job.project_id"),
+                        generation.index("EditorSceneManager.CloseScene(loadedScene, true)"))
+
+    def test_scene_generation_restores_previous_scene_when_candidate_fails(self):
+        source = (ROOT / "Assets/Editor/EngineJobEntrypoint.cs").read_text(encoding="utf-8")
+        generation = source.split("private static void GenerateScene(", 1)[1].split(
+            "private static void ValidateSpecs(", 1
+        )[0]
+        self.assertIn("catch", generation)
+        self.assertIn("EditorSceneManager.CloseScene(candidateScene, true)", generation)
+        self.assertIn("SceneManager.SetActiveScene(previousActiveScene)", generation)
+        self.assertIn("throw;", generation)
+
