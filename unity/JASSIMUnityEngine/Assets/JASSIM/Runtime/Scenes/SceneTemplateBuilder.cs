@@ -58,70 +58,90 @@ namespace JASSIM.UnityEngine
                 }
             }
 
-            if (generatedRoot == null)
+            // Build off to the side. The current scene remains intact until every
+            // requested object and material has been created successfully.
+            GameObject candidateObject = new GameObject("JASSIM Generated Objects (Staging)");
+            Transform candidateRoot = candidateObject.transform;
+            candidateRoot.SetParent(transform, false);
+            try
             {
-                var root = new GameObject("JASSIM Generated Objects");
-                generatedRoot = root.transform;
-                generatedRoot.SetParent(transform, false);
-            }
+                candidateRoot.name = string.IsNullOrWhiteSpace(spec.sceneName)
+                    ? "JASSIM Generated Objects" : spec.sceneName.Substring(0, Mathf.Min(spec.sceneName.Length, 80));
 
-            generatedRoot.name = string.IsNullOrWhiteSpace(spec.sceneName)
-                ? "JASSIM Generated Objects" : spec.sceneName.Substring(0, Mathf.Min(spec.sceneName.Length, 80));
-            ClearGenerated();
-            foreach (var item in spec.objects)
-            {
-                var primitive = (PrimitiveType)Enum.Parse(typeof(PrimitiveType), item.shape);
-                var gameObject = GameObject.CreatePrimitive(primitive);
-                gameObject.name = string.IsNullOrWhiteSpace(item.name)
-                    ? item.shape : item.name.Substring(0, Mathf.Min(item.name.Length, 80));
-                gameObject.transform.SetParent(generatedRoot, false);
-                gameObject.transform.localPosition = item.position;
-                gameObject.transform.localEulerAngles = item.rotation;
-                gameObject.transform.localScale = item.scale;
-
-                var renderer = gameObject.GetComponent<Renderer>();
-                if (renderer != null)
+                foreach (var item in spec.objects)
                 {
-                    var shader = Shader.Find("Universal Render Pipeline/Lit") ??
-                                 Shader.Find("Standard") ?? Shader.Find("Sprites/Default");
-                    if (shader != null)
+                    var primitive = (PrimitiveType)Enum.Parse(typeof(PrimitiveType), item.shape);
+                    var gameObject = GameObject.CreatePrimitive(primitive);
+                    gameObject.name = string.IsNullOrWhiteSpace(item.name)
+                        ? item.shape : item.name.Substring(0, Mathf.Min(item.name.Length, 80));
+                    gameObject.transform.SetParent(candidateRoot, false);
+                    gameObject.transform.localPosition = item.position;
+                    gameObject.transform.localEulerAngles = item.rotation;
+                    gameObject.transform.localScale = item.scale;
+
+                    var renderer = gameObject.GetComponent<Renderer>();
+                    if (renderer != null)
                     {
-                        var material = new Material(shader);
-                        material.color = item.color;
-                        renderer.material = material;
+                        var shader = Shader.Find("Universal Render Pipeline/Lit") ??
+                                     Shader.Find("Standard") ?? Shader.Find("Sprites/Default");
+                        if (shader != null)
+                        {
+                            var material = new Material(shader);
+                            material.color = item.color;
+                            renderer.material = material;
+                        }
                     }
                 }
             }
+            catch (Exception exception)
+            {
+                DestroyGeneratedRoot(candidateRoot);
+                error = "Scene generation failed; the previous scene was preserved. " + exception.Message;
+                return false;
+            }
+
+            Transform previousRoot = generatedRoot;
+            generatedRoot = candidateRoot;
+            generatedRoot.name = string.IsNullOrWhiteSpace(spec.sceneName)
+                ? "JASSIM Generated Objects" : spec.sceneName.Substring(0, Mathf.Min(spec.sceneName.Length, 80));
+            if (previousRoot != null && previousRoot != generatedRoot)
+                DestroyGeneratedRoot(previousRoot);
+
             return true;
         }
 
         public void ClearGenerated()
         {
             if (generatedRoot == null) return;
-
-            // Primitive renderers own runtime-created materials. Destroy those
-            // instances explicitly when replacing a scene to avoid leaking them.
-            var ownedMaterials = new HashSet<Material>();
-            for (int i = generatedRoot.childCount - 1; i >= 0; i--)
-            {
-                var child = generatedRoot.GetChild(i);
-                var renderers = child.GetComponentsInChildren<Renderer>(true);
-                foreach (var renderer in renderers)
-                {
-                    var materials = renderer.sharedMaterials;
-                    foreach (var material in materials)
-                    {
-                        if (material != null && ownedMaterials.Add(material))
-                            Destroy(material);
-                    }
-                }
-                Destroy(child.gameObject);
-            }
+            Transform previousRoot = generatedRoot;
+            generatedRoot = null;
+            DestroyGeneratedRoot(previousRoot);
         }
 
         private void OnDestroy()
         {
             ClearGenerated();
+        }
+
+        private static void DestroyGeneratedRoot(Transform root)
+        {
+            if (root == null) return;
+
+            // Primitive renderers own runtime-created material instances. Destroy
+            // them explicitly before destroying the generated hierarchy.
+            var ownedMaterials = new HashSet<Material>();
+            var renderers = root.GetComponentsInChildren<Renderer>(true);
+            foreach (var renderer in renderers)
+            {
+                var materials = renderer.sharedMaterials;
+                foreach (var material in materials)
+                {
+                    if (material != null && ownedMaterials.Add(material))
+                        Destroy(material);
+                }
+            }
+
+            Destroy(root.gameObject);
         }
 
         private static bool AllowedShape(string shape)
