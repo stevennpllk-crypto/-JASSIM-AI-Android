@@ -13,6 +13,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from worker.unity_preflight import validate_android_support
+
 API_URL = os.environ.get("JASSIM_API_URL", "").rstrip("/")
 WORKER_TOKEN = os.environ.get("JASSIM_WORKER_TOKEN", "")
 UNITY_EDITOR = os.environ.get("UNITY_EDITOR", "")
@@ -66,6 +68,13 @@ def run_job(job):
         raise WorkerError("unsupported_operation")
     if not isinstance(job_id, str) or len(job_id) != 24:
         raise WorkerError("invalid_job_id")
+
+    if operation == "build.android":
+        try:
+            module_path = validate_android_support(UNITY_EDITOR)
+        except RuntimeError as exc:
+            raise WorkerError(str(exc)) from exc
+        print("JASSIM_ANDROID_BUILD_SUPPORT:", module_path)
 
     ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
     output_apk = ARTIFACT_DIR / (job_id + ".apk")
