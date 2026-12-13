@@ -920,7 +920,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.send_json(200, {"user": {"id": identity["user_id"], "email": identity["email"], "role": identity["role"]}})
             return
-        if parsed.path in ("/api/models", "/api/history", "/api/conversations", "/api/admin/storage", "/api/knowledge/search", "/api/knowledge/stats", "/api/memory/account", "/api/connectors", "/api/development/tasks", "/api/engine/jobs"):
+        if parsed.path in ("/api/models", "/api/history", "/api/conversations", "/api/admin/storage", "/api/knowledge/search", "/api/knowledge/stats", "/api/memory/account", "/api/connectors", "/api/development/tasks", "/api/engine/jobs") or re.fullmatch(r"/api/engine/jobs/[a-f0-9]{24}", parsed.path):
             identity = self.current_identity()
             if not identity:
                 self.send_json(401, {"error": "unauthorized"})
@@ -1132,7 +1132,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": "bad_request"})
             return
         streaming = request_path == "/api/chat/stream"
-        if request_path not in ("/api/chat", "/api/chat/stream", "/api/knowledge/documents", "/api/memory/account", "/api/connectors/run", "/api/development/tasks", "/api/auth/register", "/api/auth/login", "/api/auth/google", "/api/auth/logout"):
+        if request_path not in ("/api/chat", "/api/chat/stream", "/api/knowledge/documents", "/api/memory/account", "/api/connectors/run", "/api/development/tasks", "/api/engine/jobs", "/api/auth/register", "/api/auth/login", "/api/auth/google", "/api/auth/logout"):
             self.send_json(404, {"error": "not_found"})
             return
         if request_path == "/api/auth/google":
