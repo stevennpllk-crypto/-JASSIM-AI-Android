@@ -7,6 +7,8 @@ from asset_catalog import (
     validate_https_url,
     validate_manifest,
     verify_sha256,
+    register_asset,
+    list_assets,
 )
 
 
@@ -73,3 +75,23 @@ class AssetCatalogTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_catalog_persists_assets_per_account_and_project(self):
+        import sqlite3
+        db = sqlite3.connect(":memory:")
+        asset = sample_asset()
+        register_asset(db, "user-a", "project-a", asset)
+        register_asset(db, "user-b", "project-a", sample_asset(asset_id="mars-v1", name="Mars"))
+        self.assertEqual(len(list_assets(db, "user-a", "project-a")), 1)
+        self.assertEqual(list_assets(db, "user-a", "project-a")[0]["asset_id"], "earth-v1")
+        self.assertEqual(list_assets(db, "user-b", "project-a")[0]["asset_id"], "mars-v1")
+        self.assertEqual(list_assets(db, "user-a", "project-b"), [])
+        db.close()
+
+    def test_catalog_rejects_duplicate_asset_for_same_account(self):
+        import sqlite3
+        db = sqlite3.connect(":memory:")
+        register_asset(db, "user-a", "project-a", sample_asset())
+        with self.assertRaises(sqlite3.IntegrityError):
+            register_asset(db, "user-a", "project-a", sample_asset())
+        db.close()
