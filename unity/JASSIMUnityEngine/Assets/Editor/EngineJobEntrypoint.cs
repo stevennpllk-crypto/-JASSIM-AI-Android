@@ -68,6 +68,9 @@ namespace Jassim.Editor
                 EngineJobEnvelope job = JsonUtility.FromJson<EngineJobEnvelope>(raw);
                 if (job == null || string.IsNullOrEmpty(job.job_id))
                     throw new InvalidOperationException("Invalid engine job envelope.");
+                if ((job.operation == "project.create" || job.operation == "scene.generate" ||
+                     job.operation == "build.android") && !IsValidProjectId(job.project_id))
+                    throw new InvalidOperationException("A valid project_id is required for this operation.");
 
                 switch (job.operation)
                 {
@@ -287,7 +290,7 @@ namespace Jassim.Editor
 
         private static void BuildAndroid(EngineJobEnvelope job)
         {
-            string projectFolder = SafePathSegment(job.project_id, "project_id");
+            string projectFolder = SafeProjectId(job.project_id);
             string sceneName = SafePathSegment(
                 job.payload != null ? job.payload.scene_name : null, "JASSIM_Generated");
             string projectScene = "Assets/JASSIMGenerated/" + projectFolder + "/" + sceneName + ".unity";
@@ -319,7 +322,7 @@ namespace Jassim.Editor
 
         private static void SaveScene(string projectId, string requestedName)
         {
-            string projectFolder = SafePathSegment(projectId, "project_id");
+            string projectFolder = SafeProjectId(projectId);
             string safeName = SafePathSegment(requestedName, "JASSIM_Generated");
             string folder = "Assets/JASSIMGenerated/" + projectFolder;
             Directory.CreateDirectory(folder);
@@ -327,6 +330,21 @@ namespace Jassim.Editor
             if (!EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), path))
                 throw new InvalidOperationException("Could not save generated scene.");
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(path, true) };
+        }
+
+        private static bool IsValidProjectId(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value) || value.Length > 64) return false;
+            foreach (char ch in value)
+                if (!(char.IsLetterOrDigit(ch) || ch == '-' || ch == '_')) return false;
+            return true;
+        }
+
+        private static string SafeProjectId(string value)
+        {
+            if (!IsValidProjectId(value))
+                throw new InvalidOperationException("Invalid project_id.");
+            return value;
         }
 
         private static string SafePathSegment(string value, string fallback)
