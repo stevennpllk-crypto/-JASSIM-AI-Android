@@ -51,6 +51,12 @@ namespace JASSIM.UnityEngine.Editor
 
             if (GUILayout.Button("Open Starter Scene"))
                 OpenStarterScene();
+
+            using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(selectedProjectId)))
+            {
+                if (GUILayout.Button("Create / Open Selected Project Scene"))
+                    CreateOrOpenProjectScene();
+            }
         }
 
         private void DrawProjectList()
@@ -204,6 +210,55 @@ namespace JASSIM.UnityEngine.Editor
         {
             EditorUtility.SetDirty(catalog);
             AssetDatabase.SaveAssets();
+        }
+
+        private void CreateOrOpenProjectScene()
+        {
+            if (!EnsureCatalog() || !catalog.TryGet(selectedProjectId, out EngineProject project))
+            {
+                EditorUtility.DisplayDialog("JASSIM Projects", "Select a valid project first.", "OK");
+                return;
+            }
+
+            if (!EngineValidation.IsValidId(project.projectId))
+            {
+                EditorUtility.DisplayDialog("JASSIM Projects", "The selected project ID is invalid.", "OK");
+                return;
+            }
+
+            string projectFolder = "Assets/JASSIM/Projects/" + project.projectId;
+            string scenesFolder = projectFolder + "/Scenes";
+            EnsureFolder("Assets/JASSIM/Projects");
+            EnsureFolder(projectFolder);
+            EnsureFolder(scenesFolder);
+
+            string scenePath = scenesFolder + "/Main.unity";
+            if (AssetDatabase.LoadAssetAtPath<UnityEngine.SceneAsset>(scenePath) != null)
+            {
+                EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+                return;
+            }
+
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            scene.name = project.name + " - Main";
+            var camera = Camera.main;
+            Light sceneLight = UnityEngine.Object.FindObjectOfType<Light>();
+            var bootstrapObject = new GameObject("JASSIM Scene Bootstrap");
+            var bootstrap = bootstrapObject.AddComponent<SceneBootstrap>();
+            var serializedBootstrap = new SerializedObject(bootstrap);
+            serializedBootstrap.FindProperty("targetCamera").objectReferenceValue = camera;
+            serializedBootstrap.FindProperty("keyLight").objectReferenceValue = sceneLight;
+            serializedBootstrap.ApplyModifiedPropertiesWithoutUndo();
+
+            if (!EditorSceneManager.SaveScene(scene, scenePath))
+            {
+                EditorUtility.DisplayDialog("JASSIM Projects", "The project scene could not be saved.", "OK");
+                return;
+            }
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
         }
 
         private static void OpenStarterScene()
