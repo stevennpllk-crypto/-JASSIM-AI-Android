@@ -86,6 +86,8 @@ jobs:
           PY
       - name: Validate trusted Unity worker Python syntax
         run: python -m py_compile worker/unity_worker.py
+      - name: Test trusted Unity worker behavior
+        run: python -m unittest worker.test_unity_worker -v
       - name: Validate curated GLB asset catalog
         run: |
           python worker/validate_asset_catalog.py
