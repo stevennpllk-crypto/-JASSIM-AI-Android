@@ -64,6 +64,8 @@ namespace JASSIM.UnityEngine
                 generatedRoot.SetParent(transform, false);
             }
 
+            generatedRoot.name = string.IsNullOrWhiteSpace(spec.sceneName)
+                ? "JASSIM Generated Objects" : spec.sceneName.Substring(0, Mathf.Min(spec.sceneName.Length, 80));
             ClearGenerated();
             foreach (var item in spec.objects)
             {
@@ -79,9 +81,14 @@ namespace JASSIM.UnityEngine
                 var renderer = gameObject.GetComponent<Renderer>();
                 if (renderer != null)
                 {
-                    var material = new Material(Shader.Find("Standard"));
-                    material.color = item.color;
-                    renderer.material = material;
+                    var shader = Shader.Find("Universal Render Pipeline/Lit") ??
+                                 Shader.Find("Standard") ?? Shader.Find("Sprites/Default");
+                    if (shader != null)
+                    {
+                        var material = new Material(shader);
+                        material.color = item.color;
+                        renderer.material = material;
+                    }
                 }
             }
             return true;
