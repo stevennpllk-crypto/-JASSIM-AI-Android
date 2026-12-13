@@ -150,7 +150,7 @@ jobs:
                       self.ids.add(value)
           parser = Markup()
           parser.feed(source)
-          modules = re.findall(r'<script type="module">([\\s\\S]*?)</script>', source)
+          modules = re.findall(r'<script type="module">([\s\S]*?)</script>', source)
           if len(modules) != 1:
               raise SystemExit("Expected exactly one executable engine module")
           required = {"view", "addPlanet", "importModel", "importProject", "deleteObject", "saveProject", "engineStatus"}
