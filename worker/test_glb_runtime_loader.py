@@ -179,5 +179,24 @@ class ProjectCatalogMetadataValidationTests(unittest.TestCase):
         self.assertIn("!IsValidTimestamp(updatedAt)", source[validation:mutation])
 
 
+
+class JASSIMSceneEditorTests(unittest.TestCase):
+    def test_scene_editor_has_hierarchy_primitive_creation_and_transform_inspector(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMSceneEditorWindow.cs").read_text(encoding="utf-8")
+        self.assertIn('MenuItem("JASSIM/Scene Editor")', source)
+        self.assertIn("DrawObjectTree", source)
+        self.assertIn("GameObject.CreatePrimitive(type)", source)
+        self.assertIn('Vector3Field("Position"', source)
+        self.assertIn('Vector3Field("Rotation"', source)
+        self.assertIn('Vector3Field("Scale"', source)
+
+    def test_scene_editor_uses_undo_and_marks_scene_dirty(self):
+        source = (ROOT / "Assets/JASSIM/Editor/JASSIMSceneEditorWindow.cs").read_text(encoding="utf-8")
+        self.assertIn("Undo.RegisterCreatedObjectUndo", source)
+        self.assertIn("Undo.RecordObject", source)
+        self.assertIn("Undo.DestroyObjectImmediate", source)
+        self.assertIn("EditorSceneManager.MarkSceneDirty", source)
+
+
 if __name__ == "__main__":
     unittest.main()
