@@ -16,6 +16,10 @@ Run from the repository root with Python 3.10+: `python3 -m worker.unity_worker`
 
 The worker processes one job at a time and uses a fixed Unity executable argument list; it never invokes a shell or executes user-provided commands. It supports the allow-listed engine operations: starter project creation, bounded scene generation, project validation, and Android player builds.
 
+## Unity Player package gate
+
+Before upload, every `build.android` result is opened as an APK/ZIP and checked for intact entries, `AndroidManifest.xml`, `classes.dex`, at least one ABI-specific `libunity.so`, and Unity player data under `assets/bin/Data/` (`globalgamemanagers` or `boot.config`). A generic Android/WebView editor-shell APK is rejected and is never accepted as a successful Unity game build. The editor-shell APK built by the Android Gradle workflow is a separate test artifact, named `JASSIM-UNITY-SUPER-ENGINE-editor-shell-APK`.
+
 ## Artifact transfer
 
 For Android builds, the worker verifies the resulting APK is present and within the configured size limit, uploads it over HTTPS to the authenticated internal artifact endpoint, and only then reports success. The backend stores the APK with a SHA-256 digest and restricts downloads to the account that owns the completed job. A local APK without a confirmed upload is not a successful downloadable build.
