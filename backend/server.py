@@ -6,6 +6,7 @@ import storage
 import connectors
 import agents
 import development_tasks
+import engine_jobs
 import auth
 from knowledge import KnowledgeStore, SHARED_KNOWLEDGE_OWNER
 import threading
@@ -919,7 +920,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.send_json(200, {"user": {"id": identity["user_id"], "email": identity["email"], "role": identity["role"]}})
             return
-        if parsed.path in ("/api/models", "/api/history", "/api/conversations", "/api/admin/storage", "/api/knowledge/search", "/api/knowledge/stats", "/api/memory/account", "/api/connectors", "/api/development/tasks"):
+        if parsed.path in ("/api/models", "/api/history", "/api/conversations", "/api/admin/storage", "/api/knowledge/search", "/api/knowledge/stats", "/api/memory/account", "/api/connectors", "/api/development/tasks", "/api/engine/jobs"):
             identity = self.current_identity()
             if not identity:
                 self.send_json(401, {"error": "unauthorized"})
@@ -952,6 +953,26 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if parsed.path == "/api/connectors":
                 self.send_json(200, {"connectors": connectors.CATALOG, "inference_engine": "private-ollama-only"})
+                return
+            if parsed.path == "/api/engine/jobs":
+                db = connect_db()
+                try:
+                    jobs = engine_jobs.list_jobs(db, identity["user_id"])
+                finally:
+                    db.close()
+                self.send_json(200, {"jobs": jobs, "count": len(jobs)})
+                return
+            job_match = re.fullmatch(r"/api/engine/jobs/([a-f0-9]{24})", parsed.path)
+            if job_match:
+                db = connect_db()
+                try:
+                    job = engine_jobs.get_job(db, identity["user_id"], job_match.group(1))
+                finally:
+                    db.close()
+                if job is None:
+                    self.send_json(404, {"error": "engine_job_not_found"})
+                else:
+                    self.send_json(200, {"job": job})
                 return
             if parsed.path == "/api/development/tasks":
                 db = connect_db()
@@ -1207,6 +1228,14 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length).decode("utf-8"))
             if not isinstance(body, dict):
                 self.send_json(400, {"error": "json_object_required"})
+                return
+            if request_path == "/api/engine/jobs":
+                db = connect_db()
+                try:
+                    job = engine_jobs.create_job(db, identity["user_id"], body)
+                finally:
+                    db.close()
+                self.send_json(202, {"job": job})
                 return
             if request_path == "/api/development/tasks":
                 db = connect_db()
