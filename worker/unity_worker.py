@@ -111,8 +111,11 @@ def download_glb_asset(user_id, project_id, asset_id, expected_sha256=""):
 
 
 def prepare_job_assets(job):
-    """Resolve asset_id model references to verified local GLB files before Unity starts."""
+    """Verify GLBs and package them inside Unity StreamingAssets for the final player."""
     import copy
+    import hashlib
+    import re
+    import shutil
 
     prepared = copy.deepcopy(job)
     payload = prepared.get("payload")
@@ -121,18 +124,34 @@ def prepare_job_assets(job):
     models = payload.get("models", [])
     if not isinstance(models, list):
         raise WorkerError("invalid_models_payload")
+
     for model in models:
         if not isinstance(model, dict) or not model.get("asset_id"):
             continue
+        user_id = prepared.get("user_id", "")
+        project_id = prepared.get("project_id", "")
+        asset_id = model["asset_id"]
+        if not isinstance(asset_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", asset_id):
+            raise WorkerError("invalid_asset_id")
         local_path = download_glb_asset(
-            prepared.get("user_id", ""),
-            prepared.get("project_id", ""),
-            model["asset_id"],
-            model.get("sha256", ""),
+            user_id, project_id, asset_id, model.get("sha256", "")
         )
+
+        # Isolate account/project assets without exposing user IDs in Unity paths.
+        scope = hashlib.sha256((str(user_id) + "/" + str(project_id)).encode("utf-8")).hexdigest()[:24]
+        relative = Path("JASSIMModels") / scope / (asset_id + ".glb")
+        streaming_root = (UNITY_PROJECT / "Assets" / "StreamingAssets").resolve()
+        target = (streaming_root / relative).resolve()
+        if streaming_root not in target.parents:
+            raise WorkerError("invalid_streaming_asset_path")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = target.with_suffix(".glb.tmp")
+        shutil.copyfile(local_path, temporary)
+        temporary.replace(target)
+
         model.pop("asset_id", None)
         model.pop("sha256", None)
-        model["uri"] = local_path.as_uri()
+        model["uri"] = "streamingassets://" + relative.as_posix()
     return prepared
 
 def upload_android_artifact(job_id, apk_path):
