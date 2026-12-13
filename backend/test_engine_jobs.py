@@ -86,6 +86,31 @@ class EngineJobQueueTests(unittest.TestCase):
         self.assertEqual(reclaimed["job_id"], created["job_id"])
         self.assertEqual(reclaimed["status"], "running")
 
+    def test_android_artifact_is_stored_with_integrity_and_account_scope(self):
+        created = engine_jobs.create_job(self.db, "user-a", {
+            "project_id": "demo", "operation": "build.android", "payload": {}
+        })
+        engine_jobs.claim_next_job(self.db)
+        apk = b"PK\x03\x04" + b"sample-apk-content"
+        stored = engine_jobs.store_artifact(self.db, created["job_id"], apk)
+        self.assertEqual(stored["size_bytes"], len(apk))
+        self.assertEqual(len(stored["sha256"]), 64)
+        self.assertIsNone(engine_jobs.get_artifact(self.db, "user-b", created["job_id"]))
+        self.assertIsNone(engine_jobs.get_artifact(self.db, "user-a", created["job_id"]))
+        self.assertTrue(engine_jobs.finish_job(self.db, created["job_id"], True, "built"))
+        fetched = engine_jobs.get_artifact(self.db, "user-a", created["job_id"])
+        self.assertEqual(fetched["content"], apk)
+        self.assertEqual(fetched["sha256"], stored["sha256"])
+
+    def test_artifact_rejects_non_zip_and_unclaimed_jobs(self):
+        created = engine_jobs.create_job(self.db, "user-a", {
+            "project_id": "demo", "operation": "build.android", "payload": {}
+        })
+        with self.assertRaisesRegex(ValueError, "artifact_not_a_zip_package"):
+            engine_jobs.store_artifact(self.db, created["job_id"], b"not-an-apk")
+        with self.assertRaisesRegex(ValueError, "build_job_not_running"):
+            engine_jobs.store_artifact(self.db, "a" * 24, b"PK\x03\x04" + b"test")
+
     def test_worker_rejects_non_https_artifact(self):
         created = engine_jobs.create_job(self.db, "user-a", {
             "project_id": "demo", "operation": "project.create", "payload": {}
