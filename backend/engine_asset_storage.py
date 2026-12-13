@@ -69,7 +69,8 @@ def _validate_glb_container(content):
                 document = json.loads(content[chunk_start:chunk_end].decode("utf-8"))
             except (UnicodeDecodeError, ValueError) as exc:
                 raise AssetStorageError("invalid_glb_json") from exc
-            if not isinstance(document, dict) or (document.get("asset") or {}).get("version") != "2.0":
+            asset_header = document.get("asset") if isinstance(document, dict) else None
+            if not isinstance(asset_header, dict) or asset_header.get("version") != "2.0":
                 raise AssetStorageError("invalid_glb_json")
         offset = chunk_end
         chunk_index += 1
