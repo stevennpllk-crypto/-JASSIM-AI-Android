@@ -58,6 +58,83 @@ def request_json(path, body):
         raise WorkerError(f"Worker API returned HTTP {exc.code}: {detail}") from exc
 
 
+def download_glb_asset(user_id, project_id, asset_id, expected_sha256=""):
+    """Fetch one account-scoped GLB through the trusted worker endpoint and verify it."""
+    import hashlib
+    import re
+    import struct
+    from urllib.parse import quote
+
+    for value, pattern, label in (
+        (user_id, r"[A-Za-z0-9_-]{1,200}", "user_id"),
+        (project_id, r"[A-Za-z0-9_-]{1,64}", "project_id"),
+        (asset_id, r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", "asset_id"),
+    ):
+        if not isinstance(value, str) or not re.fullmatch(pattern, value):
+            raise WorkerError("invalid_" + label)
+    if expected_sha256 and not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
+        raise WorkerError("invalid_asset_sha256")
+
+    cache_root = (ARTIFACT_DIR / ".glb-cache").resolve()
+    target_dir = (cache_root / user_id / project_id).resolve()
+    if cache_root not in target_dir.parents:
+        raise WorkerError("invalid_asset_cache_path")
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target = target_dir / (asset_id + ".glb")
+
+    url = (API_URL + "/internal/engine/assets/" + quote(project_id, safe="") +
+           "/" + quote(asset_id, safe="") + "/content?user_id=" + quote(user_id, safe=""))
+    request = urllib.request.Request(url, headers={"Authorization": "Bearer " + WORKER_TOKEN})
+    try:
+        with urllib.request.urlopen(request, timeout=90) as response:
+            raw = response.read(100 * 1024 * 1024 + 1)
+            header_digest = response.headers.get("X-Asset-SHA256", "")
+    except urllib.error.HTTPError as exc:
+        raise WorkerError("asset_download_http_" + str(exc.code)) from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise WorkerError("asset_download_failed: " + str(exc)[:160]) from exc
+
+    if not 20 <= len(raw) <= 100 * 1024 * 1024:
+        raise WorkerError("asset_size_out_of_range")
+    digest = hashlib.sha256(raw).hexdigest()
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", header_digest) or digest.lower() != header_digest.lower():
+        raise WorkerError("asset_server_digest_mismatch")
+    if expected_sha256 and digest.lower() != expected_sha256.lower():
+        raise WorkerError("asset_expected_digest_mismatch")
+    magic, version, declared_length = struct.unpack("<III", raw[:12])
+    if magic != 0x46546C67 or version != 2 or declared_length != len(raw):
+        raise WorkerError("asset_is_not_valid_glb_2")
+    temporary = target.with_suffix(".glb.tmp")
+    temporary.write_bytes(raw)
+    temporary.replace(target)
+    return target
+
+
+def prepare_job_assets(job):
+    """Resolve asset_id model references to verified local GLB files before Unity starts."""
+    import copy
+
+    prepared = copy.deepcopy(job)
+    payload = prepared.get("payload")
+    if not isinstance(payload, dict):
+        return prepared
+    models = payload.get("models", [])
+    if not isinstance(models, list):
+        raise WorkerError("invalid_models_payload")
+    for model in models:
+        if not isinstance(model, dict) or not model.get("asset_id"):
+            continue
+        local_path = download_glb_asset(
+            prepared.get("user_id", ""),
+            prepared.get("project_id", ""),
+            model["asset_id"],
+            model.get("sha256", ""),
+        )
+        model.pop("asset_id", None)
+        model.pop("sha256", None)
+        model["uri"] = local_path.as_uri()
+    return prepared
+
 def run_job(job):
     if not isinstance(job, dict):
         raise WorkerError("invalid_job_envelope")
@@ -78,6 +155,7 @@ def run_job(job):
 
     ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
     output_apk = ARTIFACT_DIR / (job_id + ".apk")
+    job = prepare_job_assets(job)
     env = os.environ.copy()
     env["JASSIM_ENGINE_JOB_JSON"] = json.dumps(job, separators=(",", ":"))
     env["JASSIM_ENGINE_OUTPUT_APK"] = str(output_apk)
