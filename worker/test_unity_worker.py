@@ -1,0 +1,96 @@
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from worker import unity_worker
+
+
+class UnityWorkerTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.project = self.root / "UnityProject"
+        (self.project / "Assets").mkdir(parents=True)
+        (self.project / "ProjectSettings").mkdir()
+        (self.project / "ProjectSettings" / "ProjectVersion.txt").write_text(
+            "m_EditorVersion: 6000.0.0f1\n", encoding="utf-8"
+        )
+        self.editor = self.root / "Unity"
+        self.editor.write_text("test executable placeholder", encoding="utf-8")
+        self.artifacts = self.root / "artifacts"
+        self.patches = [
+            patch.object(unity_worker, "API_URL", "https://api.example.test"),
+            patch.object(unity_worker, "WORKER_TOKEN", "test-worker-secret"),
+            patch.object(unity_worker, "UNITY_EDITOR", str(self.editor)),
+            patch.object(unity_worker, "UNITY_PROJECT", self.project),
+            patch.object(unity_worker, "ARTIFACT_DIR", self.artifacts),
+        ]
+        for item in self.patches:
+            item.start()
+
+    def tearDown(self):
+        for item in reversed(self.patches):
+            item.stop()
+        self.temp.cleanup()
+
+    def test_config_requires_https_secret_and_unity_project(self):
+        unity_worker.validate_config()
+        with patch.object(unity_worker, "API_URL", "http://api.example.test"):
+            with self.assertRaisesRegex(unity_worker.WorkerError, "HTTPS"):
+                unity_worker.validate_config()
+
+    def test_rejects_unknown_operation_before_launch(self):
+        job = {"job_id": "a" * 24, "operation": "shell.exec", "payload": {}}
+        with patch.object(unity_worker.subprocess, "run") as run:
+            with self.assertRaisesRegex(unity_worker.WorkerError, "unsupported_operation"):
+                unity_worker.run_job(job)
+            run.assert_not_called()
+
+    def test_rejects_malformed_job_id(self):
+        with self.assertRaisesRegex(unity_worker.WorkerError, "invalid_job_id"):
+            unity_worker.run_job({"job_id": "../bad", "operation": "project.create"})
+
+    def test_editor_is_invoked_with_fixed_arguments_without_shell(self):
+        job = {
+            "job_id": "b" * 24,
+            "project_id": "demo",
+            "operation": "project.create",
+            "payload": {"scene_name": "Main"},
+        }
+        with patch.object(
+            unity_worker.subprocess, "run",
+            return_value=SimpleNamespace(returncode=0, stdout="ok"),
+        ) as run:
+            result = unity_worker.run_job(job)
+        args, kwargs = run.call_args
+        self.assertEqual(args[0][0], str(self.editor))
+        self.assertIn("-batchmode", args[0])
+        self.assertIn("Jassim.Editor.EngineJobEntrypoint.Run", args[0])
+        self.assertNotIn("shell", kwargs)
+        self.assertEqual(kwargs["cwd"], str(self.project))
+        self.assertEqual(result, "Unity operation completed: project.create")
+
+    def test_android_build_requires_real_apk_output(self):
+        job = {"job_id": "c" * 24, "operation": "build.android", "payload": {}}
+        def successful_editor(args, **kwargs):
+            Path(kwargs["env"]["JASSIM_ENGINE_OUTPUT_APK"]).write_bytes(b"x" * 12000)
+            return SimpleNamespace(returncode=0, stdout="build complete")
+        with patch.object(unity_worker.subprocess, "run", side_effect=successful_editor):
+            result = unity_worker.run_job(job)
+        self.assertIn("built locally", result)
+        self.assertEqual((self.artifacts / ("c" * 24 + ".apk")).stat().st_size, 12000)
+
+    def test_android_build_fails_if_editor_does_not_produce_apk(self):
+        job = {"job_id": "d" * 24, "operation": "build.android", "payload": {}}
+        with patch.object(
+            unity_worker.subprocess, "run",
+            return_value=SimpleNamespace(returncode=0, stdout="no output"),
+        ):
+            with self.assertRaisesRegex(unity_worker.WorkerError, "APK is missing"):
+                unity_worker.run_job(job)
+
+
+if __name__ == "__main__":
+    unittest.main()
