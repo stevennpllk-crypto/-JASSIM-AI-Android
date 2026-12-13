@@ -12,6 +12,10 @@ class GlbRuntimeLoaderSourceTests(unittest.TestCase):
         self.assertIn("com.unity.cloud.gltfast", manifest["dependencies"])
         self.assertEqual(manifest["dependencies"]["com.unity.cloud.gltfast"], "6.21.0")
 
+    def test_runtime_assembly_references_gltfast_package_assembly(self):
+        asmdef = json.loads((ROOT / "Assets/JASSIM/Runtime/JASSIMUnityEngine.asmdef").read_text(encoding="utf-8"))
+        self.assertIn("glTFast", asmdef["references"])
+
     def test_runtime_loader_uses_gltfast_and_instantiates_main_scene(self):
         source = (ROOT / "Assets/JASSIM/Runtime/Assets/GlbRuntimeLoader.cs").read_text(encoding="utf-8")
         self.assertIn("using GLTFast;", source)
