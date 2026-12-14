@@ -114,7 +114,7 @@ for n in $(seq 1 40); do
   sleep .5
 done
 [[ -n "$probe" ]] || fail "Native renderer probe was not captured"
-printf '%s\\n' "$probe" | python -c '
+printf '%s\n' "$probe" | python -c '
 import json,sys
 line=sys.stdin.read().strip()
 raw=line.split("renderer_probe=",1)[-1]
