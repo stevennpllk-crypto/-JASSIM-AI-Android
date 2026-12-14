@@ -88,6 +88,17 @@ jobs:
               text = source.read_text(encoding="utf-8")
               if text.count("{") != text.count("}"):
                   raise SystemExit(f"Unbalanced braces: {source}")
+          import re
+          for type_name in ("EngineCommand", "EngineJob", "EngineApiClient"):
+              definitions = [
+                  source for source in sources
+                  if re.search(r"\\b(?:class|struct|interface|enum)\\s+" + type_name + r"\\b",
+                               source.read_text(encoding="utf-8"))
+              ]
+              if len(definitions) != 1:
+                  raise SystemExit(
+                      f"Expected one active {type_name} definition, found {len(definitions)}: {definitions}"
+                  )
           entry = (root / "Assets/Editor/EngineJobEntrypoint.cs").read_text(encoding="utf-8")
           editor_class = entry.split("public static class EngineJobEntrypoint", 1)
           if len(editor_class) != 2:
