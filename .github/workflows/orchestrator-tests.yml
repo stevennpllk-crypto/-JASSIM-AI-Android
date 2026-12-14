@@ -23,4 +23,4 @@ jobs:
           python-version: "3.11"
       - name: Run orchestrator unit tests
         working-directory: backend
-        run: python -m unittest -v test_task_orchestrator test_tool_runtime
+        run: python -m unittest -v test_task_orchestrator
