@@ -25,7 +25,7 @@ finish() {
   [[ "$code" -eq 0 && "$STATUS" == "running" ]] && STATUS="passed"
   [[ "$STATUS" == "running" ]] && STATUS="failed"
   python - "$RESULT" "$STATUS" "$code" "${TESTS[@]}" <<'PY'
-import json,sys,time
+import json,os,sys,time
 from pathlib import Path
 p=Path(sys.argv[1]); p.parent.mkdir(parents=True,exist_ok=True)
 tests=sys.argv[4:]
