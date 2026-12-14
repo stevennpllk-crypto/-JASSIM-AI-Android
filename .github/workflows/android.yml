@@ -59,6 +59,15 @@ jobs:
           from urllib.parse import urlparse
 
           root = Path("dashboard")
+          registry = json.loads((root / "connection.json").read_text(encoding="utf-8"))
+          status = registry.get("status")
+          endpoint = str(registry.get("url", "")).strip()
+          if status == "offline" and endpoint:
+              raise SystemExit("Offline JASSIM registry must not publish an endpoint URL")
+          if status in ("configured", "online") and not endpoint.startswith("https://"):
+              raise SystemExit("Configured JASSIM registry must publish an HTTPS endpoint")
+          if status not in ("offline", "configured", "online"):
+              raise SystemExit("JASSIM registry has an unsupported status")
           class Assets(HTMLParser):
               def __init__(self):
                   super().__init__()
