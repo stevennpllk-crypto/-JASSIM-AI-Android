@@ -71,6 +71,26 @@ public class MainActivity extends Activity {
                 return !ASSET_HOST.equalsIgnoreCase(uri.getHost())
                     && !"https".equalsIgnoreCase(uri.getScheme());
             }
+            @Override public void onReceivedError(WebView view,
+                    android.webkit.WebResourceRequest request,
+                    android.webkit.WebResourceError error) {
+                Log.e("JASSIM_WEBVIEW", "resource_error code=" + error.getErrorCode()
+                    + " description=" + error.getDescription()
+                    + " url=" + request.getUrl()
+                    + " mainFrame=" + request.isForMainFrame());
+            }
+            @Override public void onReceivedHttpError(WebView view,
+                    android.webkit.WebResourceRequest request,
+                    android.webkit.WebResourceResponse response) {
+                Log.e("JASSIM_WEBVIEW", "http_error status=" + response.getStatusCode()
+                    + " reason=" + response.getReasonPhrase()
+                    + " url=" + request.getUrl()
+                    + " mainFrame=" + request.isForMainFrame());
+            }
+            @Override public void onPageFinished(WebView view, String url) {
+                Log.i("JASSIM_WEBVIEW", "page_finished url=" + url
+                    + " title=" + view.getTitle());
+            }
         });
         webView.addJavascriptInterface(new NativeVoiceBridge(), "JASSIMNative");
         webView.setWebChromeClient(new WebChromeClient() {
