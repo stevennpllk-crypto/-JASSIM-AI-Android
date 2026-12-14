@@ -180,6 +180,15 @@ jobs:
         if: always()
         run: bash .github/scripts/emulator-diagnostics.sh
 
+      - name: Upload emulator video preview
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: JASSIM-Android-emulator-video-preview
+          path: ${{ runner.temp }}/jassim-emulator-preview.mp4
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload emulator diagnostics
         if: always()
         uses: actions/upload-artifact@v4
