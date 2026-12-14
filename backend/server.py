@@ -10,7 +10,6 @@ import engine_jobs
 import asset_catalog
 import engine_asset_storage
 import task_orchestrator
-import tool_runtime
 import auth
 from knowledge import KnowledgeStore, SHARED_KNOWLEDGE_OWNER
 import threading
@@ -1109,7 +1108,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.send_json(200, {"user": {"id": identity["user_id"], "email": identity["email"], "role": identity["role"]}})
             return
-        if parsed.path in ("/api/models", "/api/history", "/api/conversations", "/api/admin/storage", "/api/knowledge/search", "/api/knowledge/stats", "/api/memory/account", "/api/connectors", "/api/development/tasks", "/api/tools", "/api/engine/jobs", "/api/engine/assets") or re.fullmatch(r"/api/engine/jobs/[a-f0-9]{24}", parsed.path) or re.fullmatch(r"/api/engine/assets/[A-Za-z0-9][A-Za-z0-9._-]{0,63}/content", parsed.path):
+        if parsed.path in ("/api/models", "/api/history", "/api/conversations", "/api/admin/storage", "/api/knowledge/search", "/api/knowledge/stats", "/api/memory/account", "/api/connectors", "/api/development/tasks", "/api/engine/jobs", "/api/engine/assets") or re.fullmatch(r"/api/engine/jobs/[a-f0-9]{24}", parsed.path) or re.fullmatch(r"/api/engine/assets/[A-Za-z0-9][A-Za-z0-9._-]{0,63}/content", parsed.path):
             identity = self.current_identity()
             if not identity:
                 self.send_json(401, {"error": "unauthorized"})
@@ -1142,13 +1141,6 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if parsed.path == "/api/connectors":
                 self.send_json(200, {"connectors": connectors.CATALOG, "inference_engine": "private-ollama-only"})
-                return
-            if parsed.path == "/api/tools":
-                self.send_json(200, {
-                    "tools": tool_runtime.list_tools(),
-                    "execution_policy": "allow-listed-read-only",
-                    "inference_engine": "private-ollama-only"
-                })
                 return
             if parsed.path == "/api/engine/jobs":
                 db = connect_db()
@@ -1513,22 +1505,6 @@ class Handler(BaseHTTPRequestHandler):
                     "plan": plan,
                     "engine": "private-ollama-only",
                     "execution_state": "planned"
-                })
-                return
-            if request_path == "/api/tools/execute":
-                tool_id = body.get("tool")
-                arguments = body.get("arguments", {})
-                try:
-                    result = tool_runtime.execute_tool(tool_id, arguments)
-                except ValueError as exc:
-                    self.send_json(400, {"error": str(exc)})
-                    return
-                except RuntimeError as exc:
-                    self.send_json(502, {"error": "tool_temporarily_unavailable", "detail": str(exc)[:160]})
-                    return
-                self.send_json(200, {
-                    "execution": result,
-                    "engine": "private-ollama-only"
                 })
                 return
             if request_path == "/api/engine/jobs":
