@@ -352,7 +352,9 @@ jobs:
   spawndroid-ci:
     name: SpawnDroid cloud Android smoke test
     needs: [detect-runtime-changes, android-build]
-    if: needs.detect-runtime-changes.outputs.android == 'true'
+    # SpawnDroid CI sessions consume metered cloud-device minutes. Keep disabled
+    # unless the repository owner explicitly enables the ENABLE_SPAWNDROID_CI variable.
+    if: needs.detect-runtime-changes.outputs.android == 'true' && vars.ENABLE_SPAWNDROID_CI == 'true'
     runs-on: ubuntu-latest
     continue-on-error: true
     timeout-minutes: 20
