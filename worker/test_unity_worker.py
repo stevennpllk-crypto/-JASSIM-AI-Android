@@ -204,6 +204,9 @@ class UnityWorkerTests(unittest.TestCase):
         module = self.editor.parent / "Data" / "PlaybackEngines" / "AndroidPlayer"
         module.mkdir(parents=True)
         job = {"job_id": "d" * 24, "project_id": "project-d", "operation": "build.android", "payload": {"scene_name": "Main"}}
+        self.artifacts.mkdir(parents=True, exist_ok=True)
+        stale_apk = self.artifacts / ("d" * 24 + ".apk")
+        self.write_unity_player_apk(stale_apk)
         with patch.object(
             unity_worker.subprocess, "run",
             return_value=SimpleNamespace(returncode=0, stdout="no output"),
