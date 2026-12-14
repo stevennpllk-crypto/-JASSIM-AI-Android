@@ -70,7 +70,9 @@ input[type=range]{width:100%;accent-color:var(--cyan)}.console{grid-column:1/4;b
 </main>
 <script>
 window.__jassimModuleStarted=false;
+window.__jassimDiagnostics=[];
 function jassimRenderDiagnostic(message){
+  window.__jassimDiagnostics.push(String(message).slice(0,500));
   const status=document.getElementById('engineStatus');
   if(status)status.textContent='● VIEWPORT ERROR';
   const log=document.getElementById('log');
