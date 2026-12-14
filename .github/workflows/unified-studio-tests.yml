@@ -32,7 +32,7 @@ jobs:
           from pathlib import Path
           import re
           source = Path("engine-app/src/main/assets/index.html").read_text(encoding="utf-8")
-          match = re.search(r'<script type="module">([\\s\\S]*?)</script>', source)
+          match = re.search(r'<script type="module">([\s\S]*?)</script>', source)
           if not match:
               raise SystemExit("module script not found")
           Path("/tmp/jassim-engine.mjs").write_text(match.group(1), encoding="utf-8")
