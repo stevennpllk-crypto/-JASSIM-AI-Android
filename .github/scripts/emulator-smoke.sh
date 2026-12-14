@@ -15,7 +15,7 @@ diagnostics() {
   echo "::group::Android diagnostics"
   adb devices -l || true
   adb -s "$SERIAL" logcat -b crash -d -v threadtime || true
-  adb -s "$SERIAL" logcat -d -v threadtime -s AndroidRuntime ActivityManager ActivityTaskManager chromium WebViewConsole || true
+  adb -s "$SERIAL" logcat -d -v threadtime -s AndroidRuntime ActivityManager ActivityTaskManager chromium WebViewConsole JASSIM_WEBVIEW || true
   adb -s "$SERIAL" shell dumpsys meminfo "$PACKAGE" || true
   adb -s "$SERIAL" shell dumpsys activity activities | tail -n 80 || true
   echo "::endgroup::"
