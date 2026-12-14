@@ -92,7 +92,7 @@ jobs:
           for type_name in ("EngineCommand", "EngineJob", "EngineApiClient"):
               definitions = [
                   source for source in sources
-                  if re.search(r"\\b(?:class|struct|interface|enum)\\s+" + type_name + r"\\b",
+                  if re.search(r"\b(?:class|struct|interface|enum)\s+" + type_name + r"\b",
                                source.read_text(encoding="utf-8"))
               ]
               if len(definitions) != 1:
