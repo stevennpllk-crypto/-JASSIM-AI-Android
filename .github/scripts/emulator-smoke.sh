@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-SERIAL="\${ANDROID_SERIAL:-emulator-5554}"
+SERIAL="${ANDROID_SERIAL:-emulator-5554}"
 PACKAGE="com.jassim.ai"
 ACTIVITY="$PACKAGE/.MainActivity"
 APK="$GITHUB_WORKSPACE/app/build/outputs/apk/debug/app-debug.apk"
 SCREEN_DIR="$RUNNER_TEMP/jassim-screenshots"
 UI_XML="$SCREEN_DIR/jassim-ui.xml"
+export SCREEN_DIR UI_XML
 RESULT="diagnostics-reports/emulator-smoke.json"
 mkdir -p "$SCREEN_DIR" "$(dirname "$RESULT")"
 STATUS="running"
@@ -23,7 +24,7 @@ finish() {
   code=$?
   [[ "$code" -eq 0 && "$STATUS" == "running" ]] && STATUS="passed"
   [[ "$STATUS" == "running" ]] && STATUS="failed"
-  python - "$RESULT" "$STATUS" "$code" "\${TESTS[@]}" <<'PY'
+  python - "$RESULT" "$STATUS" "$code" "${TESTS[@]}" <<'PY'
 import json,sys,time
 from pathlib import Path
 p=Path(sys.argv[1]); p.parent.mkdir(parents=True,exist_ok=True)
@@ -31,9 +32,11 @@ tests=sys.argv[4:]
 data={"schema_version":1,"status":sys.argv[2],"passed":sys.argv[2]=="passed",
 "exit_code":int(sys.argv[3]),"created_at_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),
 "tests":tests,"evidence":{"screenshot_present":Path(sys.argv[1]).parent.parent.joinpath("unused").exists()}}
-data["evidence"]={"screenshot_present":Path("$SCREEN_DIR/jassim-launch.png").is_file(),
-"dashboard_screenshot_present":Path("$SCREEN_DIR/jassim-dashboard.png").is_file(),
-"ui_hierarchy_present":Path("$UI_XML").is_file()}
+screen=Path(os.environ["SCREEN_DIR"])
+ui=Path(os.environ["UI_XML"])
+data["evidence"]={"screenshot_present":(screen/"jassim-launch.png").is_file(),
+"dashboard_screenshot_present":(screen/"jassim-dashboard.png").is_file(),
+"ui_hierarchy_present":ui.is_file()}
 p.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 print("Structured emulator result:",data["status"])
 PY
