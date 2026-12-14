@@ -1096,6 +1096,21 @@ class Handler(BaseHTTPRequestHandler):
                 "image_generation_ready": False
             })
             return
+        if parsed.path == "/supervisor":
+            status_file = DATA_DIR / "supervisor-status.json"
+            try:
+                with status_file.open("r", encoding="utf-8") as stream:
+                    status = json.load(stream)
+                if not isinstance(status, dict):
+                    raise ValueError("invalid_supervisor_status")
+                self.send_json(200, status)
+            except (OSError, ValueError, json.JSONDecodeError):
+                self.send_json(200, {
+                    "supervisor": "starting",
+                    "mode": "deterministic_watchdog",
+                    "message": "Supervisor status has not been published yet."
+                })
+            return
         if parsed.path == "/api/auth/config":
             self.send_json(200, {"google_client_id": os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "").strip(),
                                  "google_enabled": bool(os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "").strip())})
