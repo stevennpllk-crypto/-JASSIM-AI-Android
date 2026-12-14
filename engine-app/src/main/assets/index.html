@@ -193,7 +193,7 @@ cloudEl('cloudLogout').addEventListener('click',()=>{updateCloudSession('');clou
 
 const aiEl=id=>document.getElementById(id);
 let aiConversationId='jassim-unified-'+crypto.randomUUID().replace(/-/g,'').slice(0,24);
-let aiLastSceneName=localStorage.getItem('jassim_last_scene_name')||'';
+let aiLastSceneName=localStorage.getItem('jassim_last_scene_name_'+cloudState.project)||'';
 function aiAddMessage(role,text){
   const node=document.createElement('div');node.className='ai-message '+role;
   const tag=document.createElement('span');tag.className='tag';tag.textContent=role==='user'?'أنت':'JASSIM AI';
@@ -237,7 +237,7 @@ async function aiQueueEngineJob(){
       if(!planned.plan||planned.execution_state!=='planned')throw new Error('لم يتم اعتماد مواصفات المشهد.');
       payload=planned.plan;
       aiLastSceneName=payload.scene_name;
-      localStorage.setItem('jassim_last_scene_name',aiLastSceneName);
+      localStorage.setItem('jassim_last_scene_name_'+cloudState.project,aiLastSceneName);
     }else if(operation==='project.create'){
       aiLastSceneName='Main';
       localStorage.setItem('jassim_last_scene_name',aiLastSceneName);
