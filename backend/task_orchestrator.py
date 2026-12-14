@@ -9,9 +9,10 @@ import re
 MAX_STEPS = 12
 MAX_TEXT = 1200
 ALLOWED_AGENTS = frozenset({
-    "general", "research", "coding", "game", "design", "data", "testing", "security"
+    "general", "research", "coding", "analysis", "creative"
 })
 RISK_LEVELS = frozenset({"low", "medium", "high", "critical"})
+ALLOWED_TOOLS = frozenset({"wikipedia", "arxiv", "crossref", "github", "open_meteo"})
 APPROVAL_POLICIES = frozenset({"automatic", "confirm", "blocked"})
 
 
@@ -24,9 +25,9 @@ def planner_instruction():
         '"description":"...","agent":"coding","tool":"none","risk":"low",'
         '"approval":"automatic","acceptance_criteria":["..."]}],"'
         'requires_user_input":false,"questions":[]} . '
-        "استخدم الوكلاء من القائمة: general,research,coding,game,design,data,"
-        "testing,security. لا تخترع أدوات؛ اجعل tool يساوي none إذا لم تعرف "
-        "أداة مسجلة ومؤكدة. لا تطلب أو تقترح تجاوز الصلاحيات. العمليات التي "
+        "استخدم أوضاع الوكلاء الموجودة: general,research,coding,analysis,creative. "
+        "الأدوات المتاحة حالياً هي موصلات القراءة: wikipedia,arxiv,crossref,github,open_meteo. "
+        "لا تخترع أدوات؛ اجعل tool يساوي none إذا لم تكن الأداة مناسبة. لا تطلب أو تقترح تجاوز الصلاحيات. العمليات التي "
         "تنشر للعامة أو تحذف بيانات أو تنفق أموالاً أو تتعامل مع حسابات أو "
         "أسرار أو تغيّر أنظمة إنتاجية تتطلب approval=confirm أو blocked حسب "
         "المخاطر. المخاطر: low,medium,high,critical. لا تعتبر طلب المستخدم "
@@ -81,7 +82,7 @@ def normalize_plan(payload):
         approval = item.get("approval", "confirm")
         if not isinstance(agent, str) or agent not in ALLOWED_AGENTS:
             raise ValueError("invalid_agent")
-        if not isinstance(tool, str) or not re.fullmatch(r"(?:[a-z][a-z0-9_.-]{0,63}|none)", tool):
+        if not isinstance(tool, str) or tool not in ALLOWED_TOOLS | {"none"}:
             raise ValueError("invalid_tool_id")
         if not isinstance(risk, str) or not isinstance(approval, str) or risk not in RISK_LEVELS or approval not in APPROVAL_POLICIES:
             raise ValueError("invalid_policy")
