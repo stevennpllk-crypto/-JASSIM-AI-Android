@@ -32,7 +32,7 @@ input[type=range]{width:100%;accent-color:var(--cyan)}.console{grid-column:1/4;b
 .ai-message.user{align-self:flex-end;background:#16365a;border-color:#285786}.ai-message.assistant{align-self:flex-start}
 .ai-message .tag{display:block;color:#8fa7c8;font-size:9px;margin-bottom:4px;letter-spacing:.08em}
 .ai-compose{padding:10px;border-top:1px solid #263752;background:#0c1729}
-#aiPrompt{width:100%;min-height:76px;max-height:150px;resize:vertical;background:#080f1c;color:#edf4ff;border:1px solid #2a3d5c;border-radius:10px;padding:10px;font:12px inherit;outline:none}
+#aiPrompt{width:100%;min-height:76px;max-height:150px;resize:vertical;background:#080f1c;color:#edf4ff;border:1px solid #2a3d5c;border-radius:10px;padding:10px;font:inherit;font-size:12px;outline:none}
 .ai-controls{display:flex;align-items:center;gap:7px;margin-top:8px}.ai-controls select,.ai-engine select{min-width:0;flex:1;background:#101e34;color:#eaf2ff;border:1px solid #2a3d5c;border-radius:8px;padding:9px;font-size:11px}
 .ai-engine{padding:10px;border-top:1px solid #263752;background:#0a1322}.ai-engine-title{font-size:10px;color:#9bb0cc;margin-bottom:7px;letter-spacing:.08em}
 .ai-engine-row{display:flex;gap:7px}.ai-engine-status{font-size:10px;color:#a6b6cd;min-height:16px;margin-top:7px}
@@ -56,7 +56,7 @@ input[type=range]{width:100%;accent-color:var(--cyan)}.console{grid-column:1/4;b
     <div class="ai-engine">
       <div class="ai-engine-title">UNITY SUPER ENGINE · TASK QUEUE</div>
       <div class="ai-engine-row"><select id="aiOperation"><option value="scene.generate">إنشاء مشهد</option><option value="project.create">إنشاء مشروع</option><option value="project.validate">التحقق من المشروع</option><option value="build.android">بناء Android</option></select><button class="btn primary" id="aiQueueJob">إرسال إلى المحرك</button></div>
-      <div class="ai-engine-status" id="aiEngineStatus">المهام تُسجّل في الطابور؛ يلزم عامل Unity موثوق لتنفيذها.</div>
+      <div class="ai-engine-status" id="aiEngineStatus">المهام تُسجّل في الطابور؛ يلزم عامل Unity موثوق لتنفيذها.</div><div style="display:flex;justify-content:flex-end;margin-top:5px"><button class="btn" id="aiOpenLogin">تسجيل الدخول / الحساب</button></div>
       <div id="aiJobs"></div>
       <div style="display:flex;justify-content:flex-end;margin-top:6px"><button class="btn" id="aiRefreshJobs">تحديث حالة المهام</button></div>
     </div>
@@ -248,6 +248,7 @@ async function aiRefreshJobs(){
   }catch(error){aiStatus('تعذر تحديث المهام: '+error.message,true)}
 }
 aiEl('openAIWorkspace').addEventListener('click',openAIWorkspace);
+aiEl('aiOpenLogin').addEventListener('click',()=>aiEl('cloudDialog').showModal());
 aiEl('closeAIWorkspace').addEventListener('click',()=>aiEl('aiWorkspace').close());
 aiEl('aiSend').addEventListener('click',aiSendMessage);
 aiEl('aiPrompt').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();aiSendMessage()}});
