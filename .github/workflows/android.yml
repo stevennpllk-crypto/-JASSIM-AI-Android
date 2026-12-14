@@ -118,6 +118,8 @@ jobs:
           PY
       - name: Validate trusted Unity worker Python syntax
         run: python -m py_compile worker/unity_worker.py
+      - name: Test Unity runtime API contract consistency
+        run: python -m unittest worker.test_unity_source_contracts -v
       - name: Test trusted Unity worker behavior
         run: python -m unittest worker.test_unity_worker -v
       - name: Test generated Unity scene physics integration
