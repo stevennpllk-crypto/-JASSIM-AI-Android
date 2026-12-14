@@ -103,7 +103,36 @@ tap_text() {
 # The main com.jassim.ai package must now show the integrated Unity editor.
 assert_text "SCENE EDITOR"
 assert_text "Untitled Space Scene"
-assert_text "3D renderer ready"
+# The status label is a stable accessibility-visible signal set only after
+# Three.js creates its renderer and starts the animation loop.
+assert_text "WEBGL VIEWPORT ONLINE"
+# Require the delayed native probe to confirm a live WebGL context and viewport.
+probe=""
+for n in $(seq 1 40); do
+  probe="$(adb -s "$SERIAL" logcat -d -v raw -s JASSIM_WEBVIEW 2>/dev/null | grep 'renderer_probe=' | tail -n 1 || true)"
+  [[ -n "$probe" ]] && break
+  sleep .5
+done
+[[ -n "$probe" ]] || fail "Native renderer probe was not captured"
+printf '%s\\n' "$probe" | python -c '
+import json,sys
+line=sys.stdin.read().strip()
+raw=line.split("renderer_probe=",1)[-1]
+try:
+    value=json.loads(raw)
+    if isinstance(value,str): value=json.loads(value)
+except Exception as exc:
+    raise SystemExit("Could not decode renderer probe: "+str(exc))
+canvas=value.get("canvas") or {}
+checks={"module_ready":value.get("ready") is True,"webgl_api":value.get("webgl") is True,
+        "webgl_context":value.get("context") is True,
+        "canvas_width":isinstance(canvas.get("width"),int) and canvas["width"]>0,
+        "canvas_height":isinstance(canvas.get("height"),int) and canvas["height"]>0}
+print("Renderer probe:",json.dumps(value,ensure_ascii=False))
+failed=[name for name,ok in checks.items() if not ok]
+if failed: raise SystemExit("Renderer probe failed: "+", ".join(failed))
+'
+record "native probe confirms a live WebGL context and non-zero canvas"
 record "single JASSIM AI package renders the Unity 3D editor"
 record "embedded WebGL renderer becomes ready"
 tap_text "JASSIM AI"
