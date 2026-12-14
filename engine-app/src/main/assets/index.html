@@ -193,6 +193,7 @@ cloudEl('cloudLogout').addEventListener('click',()=>{updateCloudSession('');clou
 
 const aiEl=id=>document.getElementById(id);
 let aiConversationId='jassim-unified-'+crypto.randomUUID().replace(/-/g,'').slice(0,24);
+let aiLastSceneName=localStorage.getItem('jassim_last_scene_name')||'';
 function aiAddMessage(role,text){
   const node=document.createElement('div');node.className='ai-message '+role;
   const tag=document.createElement('span');tag.className='tag';tag.textContent=role==='user'?'أنت':'JASSIM AI';
@@ -222,16 +223,34 @@ async function aiQueueEngineJob(){
   const prompt=aiEl('aiPrompt').value.trim();
   const lastUser=[...aiEl('aiMessages').querySelectorAll('.ai-message.user div')].slice(-1)[0]?.textContent||'';
   const task=prompt||lastUser;
-  if(!task){aiStatus('اكتب وصف المهمة أولاً في مربع المحادثة.',true);return}
-  if(!cloudState.endpoint||!cloudState.token){aiStatus('سجّل الدخول إلى حساب JASSIM أولاً.',true);return}
   const operation=aiEl('aiOperation').value;
-  if(operation==='build.android'&&!confirm('سيُسجّل طلب بناء Android في طابور Unity. لا يبدأ البناء إلا إذا كان عامل Unity متصلاً. هل تريد المتابعة؟'))return;
+  if(operation==='scene.generate'&&!task){aiStatus('اكتب وصف المشهد أولاً.',true);return}
+  if(!cloudState.endpoint||!cloudState.token){aiStatus('سجّل الدخول إلى حساب JASSIM أولاً.',true);return}
+  if(operation==='build.android'&&!aiLastSceneName){aiStatus('أنشئ مشهداً أولاً قبل طلب بناء Android.',true);return}
+  if(operation==='build.android'&&!confirm('سيُسجّل طلب بناء Android. يحتاج التنفيذ إلى عامل Unity متصل مع Unity 6 وAndroid Build Support. هل تريد المتابعة؟'))return;
   aiEl('aiQueueJob').disabled=true;
   try{
-    const result=await cloudRequest('/api/engine/jobs',{method:'POST',body:JSON.stringify({project_id:cloudState.project,operation,payload:{prompt:task,conversation_id:aiConversationId,source:'jassim-ai-unified-workspace'}})});
-    const job=result.job||{};aiStatus('تم تسجيل المهمة '+(job.job_id||'')+'؛ الحالة: '+(job.status||'queued')+'. لم يُؤكد التنفيذ بعد.');
+    let payload={};
+    if(operation==='scene.generate'){
+      aiStatus('JASSIM AI يحوّل وصفك إلى مواصفات Unity منظمة…');
+      const planned=await cloudRequest('/api/unified/scene-plan',{method:'POST',body:JSON.stringify({prompt:task})});
+      if(!planned.plan||planned.execution_state!=='planned')throw new Error('لم يتم اعتماد مواصفات المشهد.');
+      payload=planned.plan;
+      aiLastSceneName=payload.scene_name;
+      localStorage.setItem('jassim_last_scene_name',aiLastSceneName);
+    }else if(operation==='project.create'){
+      aiLastSceneName='Main';
+      localStorage.setItem('jassim_last_scene_name',aiLastSceneName);
+      payload={scene_name:aiLastSceneName};
+    }else if(operation==='build.android'){
+      payload={scene_name:aiLastSceneName};
+    }
+    aiStatus('إرسال مواصفات المهمة إلى طابور Unity…');
+    const result=await cloudRequest('/api/engine/jobs',{method:'POST',body:JSON.stringify({project_id:cloudState.project,operation,payload})});
+    const job=result.job||{};
+    aiStatus('تم تسجيل المهمة '+(job.job_id||'')+'؛ الحالة: '+(job.status||'queued')+'. التنفيذ ينتظر عامل Unity.');
     await aiRefreshJobs();
-  }catch(error){aiStatus('تعذر تسجيل مهمة Unity: '+error.message,true)}
+  }catch(error){aiStatus('تعذر إنشاء مهمة المحرك: '+error.message,true)}
   finally{aiEl('aiQueueJob').disabled=false}
 }
 async function aiRefreshJobs(){
