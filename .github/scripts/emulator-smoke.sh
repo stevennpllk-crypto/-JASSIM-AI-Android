@@ -103,9 +103,9 @@ tap_text() {
 # The main com.jassim.ai package must now show the integrated Unity editor.
 assert_text "SCENE EDITOR"
 assert_text "Untitled Space Scene"
-# The status label is a stable accessibility-visible signal set only after
-# Three.js creates its renderer and starts the animation loop.
-assert_text "WEBGL VIEWPORT ONLINE"
+# WebView DOM status labels are not consistently exposed through Android
+# UIAutomator. Use the native WebView probe below as the authoritative signal:
+# it reads module readiness, WebGL context state, and the actual canvas size.
 # Require the delayed native probe to confirm a live WebGL context and viewport.
 probe=""
 for n in $(seq 1 40); do
