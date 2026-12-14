@@ -23,6 +23,22 @@ class OllamaTransportSecurityTests(unittest.TestCase):
             with self.subTest(url=url):
                 self.assertEqual(validate_ollama_url(url).scheme, "http")
 
+    def test_private_docker_compose_ollama_service_is_allowed(self):
+        parsed = validate_ollama_url("http://ollama:11434")
+        self.assertEqual(parsed.scheme, "http")
+        self.assertEqual(parsed.hostname, "ollama")
+        self.assertEqual(parsed.port, 11434)
+
+    def test_other_http_hosts_and_ports_are_rejected(self):
+        for url in (
+            "http://ollama.example:11434",
+            "http://ollama:11435",
+            "http://ollama",
+        ):
+            with self.subTest(url=url):
+                with self.assertRaisesRegex(ValueError, "must use HTTPS"):
+                    validate_ollama_url(url)
+
     def test_remote_http_is_rejected(self):
         for url in (
             "http://ollama.example:11434",
