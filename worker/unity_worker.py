@@ -218,6 +218,12 @@ def run_job(job):
 
     ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
     output_apk = ARTIFACT_DIR / (job_id + ".apk")
+    # A retried job may reuse its opaque ID. Never let a previous APK satisfy
+    # the current build attempt if Unity exits without producing a fresh file.
+    if output_apk.is_symlink() or output_apk.exists():
+        if output_apk.is_symlink() or not output_apk.is_file():
+            raise WorkerError("android_apk_output_path_is_not_a_regular_file")
+        output_apk.unlink()
     job = prepare_job_assets(job)
     env = os.environ.copy()
     env["JASSIM_ENGINE_JOB_JSON"] = json.dumps(job, separators=(",", ":"))
