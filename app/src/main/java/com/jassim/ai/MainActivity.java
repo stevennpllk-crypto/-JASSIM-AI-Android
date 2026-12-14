@@ -90,6 +90,25 @@ public class MainActivity extends Activity {
             @Override public void onPageFinished(WebView view, String url) {
                 Log.i("JASSIM_WEBVIEW", "page_finished url=" + url
                     + " title=" + view.getTitle());
+                // Capture the module/WebGL state after the asynchronous CDN imports
+                // have had time to resolve. This is diagnostic only; it does not
+                // change renderer behavior or send page data outside the device.
+                view.postDelayed(() -> {
+                    if (webView == null || isFinishing() || isDestroyed()) return;
+                    String probe = "(function(){"
+                        + "var c=document.querySelector('#view');"
+                        + "var r=c?c.getBoundingClientRect():null;"
+                        + "var resources=performance.getEntriesByType('resource')"
+                        + ".filter(function(x){return /jsdelivr|three\\.module|OrbitControls|GLTFLoader/.test(x.name);})"
+                        + ".map(function(x){return {name:x.name,duration:Math.round(x.duration),size:x.transferSize||0};});"
+                        + "return JSON.stringify({url:location.href,ready:window.__jassimModuleStarted===true,"
+                        + "webgl:typeof WebGLRenderingContext!=='undefined',"
+                        + "canvas:r?{width:Math.round(r.width),height:Math.round(r.height)}:null,"
+                        + "diagnostics:window.__jassimDiagnostics||[],resources:resources});"
+                        + "})()";
+                    webView.evaluateJavascript(probe, value ->
+                        Log.i("JASSIM_WEBVIEW", "renderer_probe=" + value));
+                }, 15000);
             }
         });
         webView.addJavascriptInterface(new NativeVoiceBridge(), "JASSIMNative");
