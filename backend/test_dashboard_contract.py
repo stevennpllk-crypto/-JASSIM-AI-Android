@@ -169,10 +169,17 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('window.JASSIMNative.startVoiceRecognition()', self.js)
         self.assertIn('window.jassimNativeVoiceResult=text=>', self.js)
 
-    def test_emulator_smoke_uses_accessible_composer_label(self):
+    def test_emulator_smoke_targets_the_unified_single_package_editor(self):
         smoke = (ROOT / ".github" / "scripts" / "emulator-smoke.sh").read_text(encoding="utf-8")
-        self.assertIn('tap_visible_text "إضافة مرفق أو أداة"', smoke)
-        self.assertNotIn('tap_visible_text "＋"', smoke)
+        for marker in (
+            'assert_text "SCENE EDITOR"',
+            'tap_text "JASSIM AI"',
+            'assert_text "JASSIM AI WORKSPACE"',
+            'tap_text "Import GLB"',
+            'JASSIM_UNIFIED_APP_SMOKE_OK',
+        ):
+            self.assertIn(marker, smoke)
+        self.assertNotIn('tap_visible_text "إضافة مرفق أو أداة"', smoke)
 
 
 
