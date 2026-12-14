@@ -152,14 +152,20 @@ public class MainActivity extends Activity {
                     ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (filePathCallback != null) filePathCallback.onReceiveValue(null);
                 filePathCallback = callback;
-                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("*/*");
-                intent.putExtra(Intent.EXTRA_MIME_TYPES,
-                    new String[] {"text/plain", "text/markdown", "text/csv", "application/json", "application/octet-stream"});
                 try {
+                    // Let WebView derive the native picker intent from the HTML
+                    // accept attribute and use the platform document-provider flow.
+                    Intent intent = params.createIntent();
+                    if (intent.getType() == null || "*/*".equals(intent.getType())) {
+                        intent.addCategory(Intent.CATEGORY_OPENABLE);
+                        intent.setType("*/*");
+                        intent.putExtra(Intent.EXTRA_MIME_TYPES,
+                            new String[] {"model/gltf-binary", "application/octet-stream",
+                                "application/json", "text/plain"});
+                    }
                     startActivityForResult(intent, FILE_CHOOSER_REQUEST);
                 } catch (Exception error) {
+                    Log.e("JASSIM_WEBVIEW", "file_picker_launch_failed", error);
                     filePathCallback = null;
                     callback.onReceiveValue(null);
                     return false;
