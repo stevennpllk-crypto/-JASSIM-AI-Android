@@ -161,7 +161,7 @@ public class MainActivity extends Activity {
                         intent.setType("*/*");
                         intent.putExtra(Intent.EXTRA_MIME_TYPES,
                             new String[] {"model/gltf-binary", "application/octet-stream",
-                                "application/json", "text/plain"});
+                                "application/json", "text/csv", "text/markdown", "text/plain"});
                     }
                     startActivityForResult(intent, FILE_CHOOSER_REQUEST);
                 } catch (Exception error) {
