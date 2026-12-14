@@ -54,6 +54,7 @@ jobs:
               - 'gradle.properties'
               - '.github/scripts/emulator-smoke.sh'
               - '.github/workflows/android.yml'
+              - '.github/workflows/spawndroid.yml'
 
   validate:
     name: Backend, dashboard and source validation
