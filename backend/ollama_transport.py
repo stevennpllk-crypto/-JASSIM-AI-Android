@@ -26,14 +26,21 @@ def validate_ollama_url(url):
     if port is not None and not (1 <= port <= 65535):
         raise ValueError("JASSIM_OLLAMA_URL port is outside the valid range")
 
-    loopback = hostname.lower().rstrip(".") == "localhost"
+    normalized_host = hostname.lower().rstrip(".")
+    loopback = normalized_host == "localhost"
     if not loopback:
         try:
             loopback = ipaddress.ip_address(hostname).is_loopback
         except ValueError:
             loopback = False
-    if parsed.scheme == "http" and not loopback:
-        raise ValueError("Remote Ollama endpoints must use HTTPS; HTTP is allowed only for loopback")
+    # Docker Compose keeps the Ollama service on a private bridge network. Permit
+    # its exact service DNS name and port, but do not permit arbitrary cleartext hosts.
+    docker_ollama = normalized_host == "ollama" and port == 11434
+    if parsed.scheme == "http" and not (loopback or docker_ollama):
+        raise ValueError(
+            "Remote Ollama endpoints must use HTTPS; HTTP is allowed only for loopback "
+            "or the private Docker Compose ollama:11434 service"
+        )
     return parsed
 
 
