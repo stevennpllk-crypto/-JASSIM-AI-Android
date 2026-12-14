@@ -41,6 +41,7 @@ jobs:
               - 'dashboard/**'
               - '.github/scripts/emulator-smoke.sh'
               - '.github/workflows/android.yml'
+              - '.github/workflows/spawndroid.yml'
             android:
               - 'app/**'
               - 'engine-app/**'
