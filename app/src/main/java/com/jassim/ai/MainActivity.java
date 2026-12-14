@@ -13,6 +13,8 @@ import android.os.Bundle;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.ConsoleMessage;
+import android.util.Log;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -72,6 +74,14 @@ public class MainActivity extends Activity {
         });
         webView.addJavascriptInterface(new NativeVoiceBridge(), "JASSIMNative");
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onConsoleMessage(ConsoleMessage message) {
+                int priority = message.messageLevel() == ConsoleMessage.MessageLevel.ERROR
+                    ? Log.ERROR : Log.INFO;
+                Log.println(priority, "JASSIM_WEBVIEW",
+                    message.message() + " -- " + message.sourceId() + ":" + message.lineNumber());
+                return true;
+            }
+
             @Override public void onPermissionRequest(PermissionRequest request) {
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()
