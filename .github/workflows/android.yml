@@ -54,6 +54,7 @@ jobs:
         run: |
           node --check dashboard/app.js
           python - <<'PY'
+          import json
           from html.parser import HTMLParser
           from pathlib import Path
           from urllib.parse import urlparse
