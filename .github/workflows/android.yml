@@ -376,10 +376,23 @@ jobs:
           timeout: 600
           YAML
 
-      - name: Upload, install, launch and smoke-test on SpawnDroid
-        uses: spawndroid/cli@v0.3.3
+      - name: Set up Node.js for SpawnDroid CLI
+        uses: actions/setup-node@v4
         with:
-          api-key: ${{ secrets.SPAWNDROID_API_KEY }}
+          node-version: '20'
+
+      - name: Validate SpawnDroid API key and CLI configuration
+        env:
+          SPAWNDROID_API_KEY: ${{ secrets.SPAWNDROID_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$SPAWNDROID_API_KEY" || { echo "::error::SPAWNDROID_API_KEY secret is missing"; exit 1; }
+          npx --yes spawndroid@latest check
+
+      - name: Upload, boot Android 15, install and smoke-test JASSIM AI
+        env:
+          SPAWNDROID_API_KEY: ${{ secrets.SPAWNDROID_API_KEY }}
+        run: npx --yes spawndroid@latest run --config spawndroid.yaml
 
   android-emulator:
     name: Android emulator UI smoke tests
