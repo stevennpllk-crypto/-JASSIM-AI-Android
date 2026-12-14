@@ -144,11 +144,11 @@ tap_text "CLOSE"
 tap_text "Import GLB"
 sleep 2
 PICKER_STATE="$(adb -s "$SERIAL" shell dumpsys activity activities 2>/dev/null; adb -s "$SERIAL" shell dumpsys window 2>/dev/null)" || fail "Could not inspect Android activity state"
-if printf '%s' "$PICKER_STATE" | grep -Eiq 'com\\.android\\.documentsui/.+PickActivity|com\\.google\\.android\\.documentsui/.+PickActivity'; then
+if printf '%s' "$PICKER_STATE" | grep -Eiq 'com\.android\.documentsui/.+PickActivity|com\.google\.android\.documentsui/.+PickActivity'; then
   record "GLB import opens Android native DocumentsUI picker activity"
 else
   dump_ui || true
-  printf '%s\\n' "$PICKER_STATE" | grep -Ei 'mResumedActivity|topResumedActivity|mCurrentFocus|mFocusedApp|documentsui|PickActivity' | tail -30 || true
+  printf '%s\n' "$PICKER_STATE" | grep -Ei 'mResumedActivity|topResumedActivity|mCurrentFocus|mFocusedApp|documentsui|PickActivity' | tail -30 || true
   fail "GLB import did not open the Android native file picker activity"
 fi
 adb -s "$SERIAL" shell input keyevent 4 || fail "Could not close file picker"
