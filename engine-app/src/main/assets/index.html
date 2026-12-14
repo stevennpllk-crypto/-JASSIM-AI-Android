@@ -21,11 +21,11 @@ h3{font-size:10px;color:#8ea0bc;letter-spacing:.16em;margin:4px 0 14px}
 input[type=range]{width:100%;accent-color:var(--cyan)}.console{grid-column:1/4;border-top:1px solid var(--line);background:#080e1b;padding:12px 16px;overflow:auto}.console-head{display:flex;justify-content:space-between;color:#8ea0bc;font-size:10px;letter-spacing:.14em;margin-bottom:9px}.log{font:11px ui-monospace,monospace;color:#a8bdd7;line-height:1.6}.ok{color:#7ee0ad}.warn{color:#f1c779}
 #glb{display:none}
 @media(max-width:700px){header{height:52px;padding:0 10px}.brand{font-size:10px}.status{display:none}main{height:calc(100dvh - 52px);grid-template-columns:112px 1fr;grid-template-rows:1fr 104px}.left{padding:9px}.right{display:none}.item{font-size:10px;padding:8px 5px}.console{grid-column:1/3}.btn{padding:8px 9px;font-size:10px}.tools{top:auto;bottom:40px}.scene-title{font-size:13px}}
-</style>
+\n#cloudDialog{width:min(560px,calc(100vw - 28px));max-height:88dvh;overflow:auto;background:#0d1424;color:#edf4ff;border:1px solid #294765;border-radius:16px;padding:18px}#cloudDialog::backdrop{background:#020611cc}#cloudDialog h2{font-size:16px;margin:0 0 8px}#cloudDialog p{color:#91a2bd;font-size:12px;line-height:1.5}#cloudDialog input{width:100%;margin:5px 0 10px;padding:10px;border:1px solid #263752;border-radius:8px;background:#080e1b;color:#edf4ff}#cloudDialog .cloud-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}#cloudAssetsList{display:grid;gap:7px;margin-top:12px}.cloud-asset{display:flex;align-items:center;gap:8px;padding:9px;border:1px solid #263752;border-radius:9px}.cloud-asset span{flex:1;min-width:0;overflow-wrap:anywhere;font-size:11px}#cloudStatus{font-size:11px;color:#91a2bd;min-height:18px}</style>
 </head>
 <body>
-<header><div class="logo">J</div><div class="brand">JASSIM UNITY SUPER ENGINE<small>REALTIME 3D CREATION STUDIO</small></div><span class="spacer"></span><span class="status" id="engineStatus">● VIEWPORT STARTING</span><button class="btn" id="newScene">NEW SCENE</button><button class="btn primary" id="saveProject">EXPORT PROJECT</button></header>
-<main>
+<header><div class="logo">J</div><div class="brand">JASSIM UNITY SUPER ENGINE<small>REALTIME 3D CREATION STUDIO</small></div><span class="spacer"></span><span class="status" id="engineStatus">● VIEWPORT STARTING</span><button class="btn" id="cloudAssets">CLOUD ASSETS</button><button class="btn" id="newScene">NEW SCENE</button><button class="btn primary" id="saveProject">EXPORT PROJECT</button></header>
+<dialog id="cloudDialog"><h2>JASSIM CLOUD ASSET LIBRARY</h2><p>Sign in with your JASSIM account to upload GLB models to your private project library. Files are verified and stored under your account.</p><div id="cloudStatus">Checking private server…</div><label>Project ID<input id="cloudProject" value="space-main" maxlength="64" autocomplete="off"></label><div id="cloudLoginFields"><label>Email<input id="cloudEmail" type="email" autocomplete="username"></label><label>Password<input id="cloudPassword" type="password" autocomplete="current-password"></label><div class="cloud-row"><button class="btn primary" id="cloudLogin">SIGN IN</button><button class="btn" id="cloudRegister">CREATE ACCOUNT</button></div></div><div class="cloud-row"><button class="btn" id="cloudRefresh">REFRESH LIBRARY</button><button class="btn" id="cloudLogout">SIGN OUT</button><button class="btn" id="cloudClose">CLOSE</button></div><hr style="border-color:#263752"><label>Upload GLB file<input id="cloudFile" type="file" accept=".glb,model/gltf-binary"></label><button class="btn primary" id="cloudUpload">UPLOAD TO CLOUD</button><div id="cloudAssetsList"></div></dialog>\n<main>
 <aside class="left"><h3>HIERARCHY</h3><div class="item active"><span class="dot"></span> Scene</div><div class="item">☀ Directional Light</div><div class="item">◉ Main Camera</div><div class="item" id="planetNode">◉ Planet</div><div class="item">✦ Starfield</div><h3 style="margin-top:24px">CREATE</h3><button class="btn" style="width:100%;margin-bottom:8px" id="addPlanet">＋ Add Planet</button><button class="btn" style="width:100%;margin-bottom:8px" id="importModel">＋ Import GLB</button><button class="btn" style="width:100%;margin-bottom:8px" id="importProject">↥ Open Project</button><button class="btn" style="width:100%;margin-bottom:8px" id="deleteObject">− Delete Selected</button><input id="glb" type="file" accept=".glb,model/gltf-binary"><input id="projectFile" type="file" accept=".json,application/json" style="display:none"></aside>
 <section class="viewport"><canvas id="view"></canvas><div class="overlay"><div class="eyebrow">SCENE EDITOR / 3D VIEW</div><div class="scene-title" id="sceneName">Untitled Space Scene</div></div><div class="tools"><button class="btn" id="resetCamera">RESET VIEW</button><button class="btn" id="wireframe">WIREFRAME</button></div><div class="hint">DRAG TO ORBIT · PINCH / SCROLL TO ZOOM</div></section>
 <aside class="right"><h3>INSPECTOR</h3><div class="property"><label>SELECTED OBJECT</label><strong id="selectedName">Planet</strong></div><div class="property"><label>OBJECT TYPE</label><strong id="selectedType">Sphere / Mesh</strong></div><div class="property"><label>SIZE</label><input id="scale" type="range" min=".4" max="2.5" step=".1" value="1"></div><div class="property"><label>ROTATION SPEED</label><input id="rotation" type="range" min="0" max="1.5" step=".05" value=".25"></div><div class="property"><label>RENDERER</label><strong>WebGL · Three.js</strong></div><div class="property"><label>ASSET PIPELINE</label><strong>GLB / glTF 2.0</strong></div></aside>
@@ -62,6 +62,97 @@ document.querySelector('#resetCamera').onclick=()=>{camera.position.set(0,4,11);
 document.querySelector('#wireframe').onclick=()=>{wire=!wire;objects.forEach(o=>o.traverse(n=>{if(n.material){const mats=Array.isArray(n.material)?n.material:[n.material];mats.forEach(m=>m.wireframe=wire)}}))};
 document.querySelector('#newScene').onclick=()=>{objects.slice().forEach(o=>scene.remove(o));objects.length=0;modelAssets.length=0;selected=null;addPlanet();document.querySelector('#sceneName').textContent='New Space Scene';log('SCENE','New scene created.')};
 document.querySelector('#saveProject').onclick=()=>{const data={format:'jassim-unity-scene',version:2,engine:'JASSIM UNITY SUPER ENGINE',name:document.querySelector('#sceneName').textContent,renderer:'three-webgl-prototype',objects:objects.map(o=>({name:o.name,position:o.position.toArray(),rotation:o.rotation.toArray(),scale:o.scale.toArray(),geometry:o.isMesh?'procedural-mesh':'model-group'})),assets:modelAssets};const blob=new Blob([JSON.stringify(data)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='jassim-unity-project.json';a.click();URL.revokeObjectURL(url);log('EXPORT','Project manifest and imported GLB source assets exported.');};
+
+// Private cloud asset library: account sessions, never operator API credentials.
+const CLOUD_REGISTRY_URL='https://stevennpllk-crypto.github.io/-JASSIM-AI-Android/dashboard/connection.json';
+const cloudState={endpoint:'',token:sessionStorage.getItem('jassim_engine_token')||'',project:localStorage.getItem('jassim_engine_project')||'space-main'};
+const cloudEl=id=>document.getElementById(id);
+cloudEl('cloudProject').value=cloudState.project;
+function cloudStatus(message,isError=false){const el=cloudEl('cloudStatus');el.textContent=message;el.style.color=isError?'#f1c779':'#91a2bd'}
+async function discoverCloudServer(){
+  try{
+    const response=await fetch(CLOUD_REGISTRY_URL,{cache:'no-store'});
+    if(!response.ok)throw new Error('Connection registry HTTP '+response.status);
+    const registry=await response.json();
+    const endpoint=String(registry.url||'').trim().replace(/\/+$/,'');
+    if(!['configured','online'].includes(registry.status)||!endpoint.startsWith('https://'))throw new Error('Private JASSIM server is not published as online yet.');
+    cloudState.endpoint=endpoint;
+    cloudStatus('Private server discovered. Sign in with your JASSIM account.');
+    return true;
+  }catch(error){cloudState.endpoint='';cloudStatus(error.message,true);return false}
+}
+async function cloudRequest(path,options={}){
+  if(!cloudState.endpoint)throw new Error('Private server is not available.');
+  const headers={...(options.body!==undefined?{'Content-Type':'application/json'}:{}),...(cloudState.token?{'Authorization':'Bearer '+cloudState.token}:{}),...(options.headers||{})};
+  const response=await fetch(cloudState.endpoint+path,{...options,headers,cache:'no-store'});
+  if(!response.ok){const body=await response.json().catch(()=>({}));throw new Error(body.error||('HTTP '+response.status))}
+  if(options.raw)return response;
+  return response.json();
+}
+function updateCloudSession(token){cloudState.token=token||'';if(token)sessionStorage.setItem('jassim_engine_token',token);else sessionStorage.removeItem('jassim_engine_token')}
+async function cloudAuthenticate(mode){
+  const email=cloudEl('cloudEmail').value.trim(),password=cloudEl('cloudPassword').value;
+  if(!email||password.length<10){cloudStatus('Enter an email and a password of at least 10 characters.',true);return}
+  try{
+    const result=await cloudRequest('/api/auth/'+mode,{method:'POST',body:JSON.stringify({email,password})});
+    if(!result.token||!result.token.startsWith('jss_'))throw new Error('Server did not return a valid account session.');
+    updateCloudSession(result.token);cloudStatus('Signed in. Loading your project assets…');await refreshCloudAssets();
+  }catch(error){cloudStatus(error.message,true)}
+}
+async function refreshCloudAssets(){
+  const project=cloudEl('cloudProject').value.trim();
+  if(!/^[A-Za-z0-9_-]{1,64}$/.test(project)){cloudStatus('Project ID must contain only letters, numbers, _ or -.',true);return}
+  cloudState.project=project;localStorage.setItem('jassim_engine_project',project);
+  if(!cloudState.token){cloudStatus('Sign in before opening the private asset library.',true);return}
+  try{
+    const result=await cloudRequest('/api/engine/assets?project_id='+encodeURIComponent(project));
+    const list=cloudEl('cloudAssetsList');list.replaceChildren();
+    for(const asset of result.assets||[]){
+      const row=document.createElement('div');row.className='cloud-asset';
+      const name=document.createElement('span');name.textContent=asset.name+' · '+asset.kind+' · '+(asset.size_bytes/1048576).toFixed(2)+' MB';
+      const load=document.createElement('button');load.className='btn';load.textContent='LOAD';load.addEventListener('click',()=>loadCloudAsset(asset));
+      row.append(name,load);list.appendChild(row);
+    }
+    cloudStatus('Loaded '+(result.count||0)+' asset(s) for project '+project+'.');
+  }catch(error){cloudStatus(error.message,true)}
+}
+async function loadCloudAsset(asset){
+  try{
+    const response=await cloudRequest('/api/engine/assets/'+encodeURIComponent(asset.asset_id)+'/content?project_id='+encodeURIComponent(cloudState.project),{raw:true});
+    const buffer=await response.arrayBuffer();
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer))).map(v=>v.toString(16).padStart(2,'0')).join('');
+    if(digest!==String(asset.sha256).toLowerCase())throw new Error('Downloaded GLB failed SHA-256 verification.');
+    const model=await new Promise((resolve,reject)=>new GLTFLoader().parse(buffer,'',g=>resolve(g.scene),reject));
+    model.name=asset.name;scene.add(model);objects.push(model);select(model);updateCount();
+    modelAssets.push({objectName:model.name,asset_id:asset.asset_id,sha256:asset.sha256});
+    log('CLOUD','Loaded verified asset '+asset.name+'.');cloudStatus('Loaded '+asset.name+' into the current scene.');
+  }catch(error){cloudStatus('Asset load failed: '+error.message,true)}
+}
+async function uploadCloudAsset(){
+  const file=cloudEl('cloudFile').files?.[0];
+  if(!file){cloudStatus('Choose a GLB file first.',true);return}
+  if(file.size<20||file.size>100*1024*1024){cloudStatus('GLB size must be between 20 bytes and 100 MB.',true);return}
+  if(!cloudState.token){cloudStatus('Sign in before uploading.',true);return}
+  try{
+    const bytes=await file.arrayBuffer(),view=new DataView(bytes);
+    if(view.getUint32(0,true)!==0x46546c67||view.getUint32(4,true)!==2||view.getUint32(8,true)!==bytes.byteLength)throw new Error('The selected file is not a valid GLB 2 container.');
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).map(v=>v.toString(16).padStart(2,'0')).join('');
+    const assetId='glb-'+crypto.randomUUID().replace(/-/g,'').slice(0,20);
+    const contentUrl=cloudState.endpoint+'/api/engine/assets/'+encodeURIComponent(assetId)+'/content?project_id='+encodeURIComponent(cloudState.project);
+    const metadata={project_id:cloudState.project,asset:{asset_id:assetId,name:file.name.replace(/\.glb$/i,''),kind:'other',format:'glb',url:contentUrl,sha256:digest,license:'User supplied',attribution:'Uploaded by the authenticated account owner',size_bytes:bytes.byteLength}};
+    await cloudRequest('/api/engine/assets',{method:'POST',body:JSON.stringify(metadata)});
+    await cloudRequest('/api/engine/assets/'+encodeURIComponent(assetId)+'/content?project_id='+encodeURIComponent(cloudState.project),{method:'PUT',body:bytes,headers:{'Content-Type':'model/gltf-binary','X-Asset-SHA256':digest}});
+    cloudStatus('Upload complete. SHA-256 verified and stored privately.');cloudEl('cloudFile').value='';await refreshCloudAssets();
+  }catch(error){cloudStatus('Upload failed: '+error.message+' If metadata was registered first, refresh the library before retrying.',true)}
+}
+cloudEl('cloudAssets').addEventListener('click',async()=>{cloudEl('cloudDialog').showModal();if(await discoverCloudServer()&&cloudState.token)await refreshCloudAssets()});
+cloudEl('cloudClose').addEventListener('click',()=>cloudEl('cloudDialog').close());
+cloudEl('cloudLogin').addEventListener('click',()=>cloudAuthenticate('login'));
+cloudEl('cloudRegister').addEventListener('click',()=>cloudAuthenticate('register'));
+cloudEl('cloudRefresh').addEventListener('click',refreshCloudAssets);
+cloudEl('cloudUpload').addEventListener('click',uploadCloudAsset);
+cloudEl('cloudLogout').addEventListener('click',()=>{updateCloudSession('');cloudEl('cloudAssetsList').replaceChildren();cloudStatus('Signed out.')});
+
 function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(canvas);
 function animate(){requestAnimationFrame(animate);objects.forEach(o=>{o.rotation.y+=.002*rotationSpeed});controls.update();renderer.render(scene,camera)}animate();
 document.querySelector('#engineStatus').textContent='● WEBGL VIEWPORT ONLINE';log('WEBGL','3D renderer ready. GLB loader enabled.');
