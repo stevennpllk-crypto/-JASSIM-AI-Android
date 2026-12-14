@@ -336,6 +336,51 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  spawndroid-ci:
+    name: SpawnDroid cloud Android smoke test
+    needs: [detect-runtime-changes, android-build]
+    if: needs.detect-runtime-changes.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download JASSIM AI APK
+        uses: actions/download-artifact@v4
+        with:
+          name: JASSIM-AI-debug-APK
+          path: apk
+
+      - name: Verify APK before upload
+        run: |
+          set -euo pipefail
+          test -s apk/app-debug.apk
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+          p=Path("apk/app-debug.apk")
+          with zipfile.ZipFile(p) as z:
+              bad=z.testzip()
+              names=set(z.namelist())
+              missing={"AndroidManifest.xml","classes.dex"}-names
+              if bad or missing:
+                  raise SystemExit(f"Invalid APK: bad={bad}, missing={sorted(missing)}")
+          print(f"APK ready for SpawnDroid: {p.stat().st_size} bytes")
+          PY
+
+      - name: Configure SpawnDroid smoke test
+        run: |
+          cat > spawndroid.yaml <<'YAML'
+          version: 1
+          app: apk/app-debug.apk
+          smoke: 30
+          profile: android-15-phone
+          timeout: 600
+          YAML
+
+      - name: Upload, install, launch and smoke-test on SpawnDroid
+        uses: spawndroid/cli@v0.3.3
+        with:
+          api-key: ${{ secrets.SPAWNDROID_API_KEY }}
+
   android-emulator:
     name: Android emulator UI smoke tests
     needs: [detect-runtime-changes, android-build]
