@@ -103,6 +103,7 @@ public class MainActivity extends Activity {
                         + ".map(function(x){return {name:x.name,duration:Math.round(x.duration),size:x.transferSize||0};});"
                         + "return JSON.stringify({url:location.href,ready:window.__jassimModuleStarted===true,"
                         + "webgl:typeof WebGLRenderingContext!=='undefined',"
+                        + "context:!!(c&&(c.getContext('webgl2')||c.getContext('webgl')||c.getContext('experimental-webgl'))),"
                         + "canvas:r?{width:Math.round(r.width),height:Math.round(r.height)}:null,"
                         + "diagnostics:window.__jassimDiagnostics||[],resources:resources});"
                         + "})()";
