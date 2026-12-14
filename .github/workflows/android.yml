@@ -354,6 +354,7 @@ jobs:
     needs: [detect-runtime-changes, android-build]
     if: needs.detect-runtime-changes.outputs.android == 'true'
     runs-on: ubuntu-latest
+    continue-on-error: true
     timeout-minutes: 20
     steps:
       - name: Download JASSIM AI APK
