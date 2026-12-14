@@ -1,0 +1,99 @@
+name: JASSIM AI Revyl live Android session
+
+on:
+  push:
+    branches: ["release/supercomputer-mainline"]
+    paths:
+      - ".github/workflows/revyl-live-device.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jassim-ai-revyl-live-device
+  cancel-in-progress: false
+
+jobs:
+  upload-and-start:
+    name: Upload JASSIM AI and start live Revyl device
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout JASSIM AI
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build the debuggable JASSIM AI APK
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Install Revyl CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://revyl.com/install.sh | sh
+          echo "$HOME/.revyl/bin" >> "$GITHUB_PATH"
+          "$HOME/.revyl/bin/revyl" --version
+
+      - name: Approve Revyl CLI sign-in
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Revyl will print a one-time approval URL and code below."
+          echo "Open the URL, confirm the displayed code, and approve within 10 minutes."
+          revyl auth login
+
+      - name: Create Revyl app, upload APK, and start live device
+        id: revyl
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+
+          APP_JSON="$(revyl app create --name "JASSIM AI" --platform android --json)"
+          printf '%s\n' "$APP_JSON"
+          APP_ID="$(printf '%s' "$APP_JSON" | jq -er '.id // .app_id // .app.id')"
+
+          BUILD_JSON="$(revyl build upload --file "$APK" --platform android --app "$APP_ID" --yes --json)"
+          printf '%s\n' "$BUILD_JSON"
+          BUILD_ID="$(printf '%s' "$BUILD_JSON" | jq -er '.build_version_id // .build.id // .id')"
+
+          DEVICE_JSON="$(revyl device start --platform android --build-version-id "$BUILD_ID" --json)"
+          printf '%s\n' "$DEVICE_JSON"
+          VIEWER_URL="$(printf '%s' "$DEVICE_JSON" | jq -er '.viewer_url')"
+          SESSION_ID="$(printf '%s' "$DEVICE_JSON" | jq -er '.session_id')"
+
+          {
+            echo "## JASSIM AI — Revyl live device"
+            echo
+            echo "The Android APK was uploaded and a live device session was started."
+            echo
+            echo "- [Open the live Revyl viewer]($VIEWER_URL)"
+            echo "- Session ID: `$SESSION_ID`"
+            echo "- Build ID: `$BUILD_ID`"
+            echo
+            echo "The session is intentionally left running so it can be viewed. Stop it from Revyl when finished to conserve free device minutes."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "viewer_url=$VIEWER_URL" >> "$GITHUB_OUTPUT"
+          echo "session_id=$SESSION_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK as a recovery artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: JASSIM-AI-Revyl-upload-source
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: ignore
+          retention-days: 3
