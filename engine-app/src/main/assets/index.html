@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#070b16"><title>JASSIM UNITY SUPER ENGINE</title>
+<meta name="theme-color" content="#070b16"><title>JASSIM AI · UNITY SUPER ENGINE</title>
 <style>
 :root{color-scheme:dark;--bg:#070b16;--panel:#0d1424;--line:#1b2940;--muted:#8292ad;--cyan:#56d9ff;--violet:#8b7cff;--text:#edf4ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px Inter,system-ui,Arial;overflow:hidden}
@@ -19,26 +19,103 @@ h3{font-size:10px;color:#8ea0bc;letter-spacing:.16em;margin:4px 0 14px}
 .tools{position:absolute;right:12px;top:12px;display:flex;gap:6px}.tools .btn{padding:7px 9px}
 .property{border-bottom:1px solid var(--line);padding:11px 0}.property label{display:block;color:var(--muted);font-size:10px;margin-bottom:6px}.property strong{font-size:12px}
 input[type=range]{width:100%;accent-color:var(--cyan)}.console{grid-column:1/4;border-top:1px solid var(--line);background:#080e1b;padding:12px 16px;overflow:auto}.console-head{display:flex;justify-content:space-between;color:#8ea0bc;font-size:10px;letter-spacing:.14em;margin-bottom:9px}.log{font:11px ui-monospace,monospace;color:#a8bdd7;line-height:1.6}.ok{color:#7ee0ad}.warn{color:#f1c779}
-#glb{display:none}
+#glb{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden}
 @media(max-width:700px){header{height:52px;padding:0 10px}.brand{font-size:10px}.status{display:none}main{height:calc(100dvh - 52px);grid-template-columns:112px 1fr;grid-template-rows:1fr 104px}.left{padding:9px}.right{display:none}.item{font-size:10px;padding:8px 5px}.console{grid-column:1/3}.btn{padding:8px 9px;font-size:10px}.tools{top:auto;bottom:40px}.scene-title{font-size:13px}}
-\n#cloudDialog{width:min(560px,calc(100vw - 28px));max-height:88dvh;overflow:auto;background:#0d1424;color:#edf4ff;border:1px solid #294765;border-radius:16px;padding:18px}#cloudDialog::backdrop{background:#020611cc}#cloudDialog h2{font-size:16px;margin:0 0 8px}#cloudDialog p{color:#91a2bd;font-size:12px;line-height:1.5}#cloudDialog input{width:100%;margin:5px 0 10px;padding:10px;border:1px solid #263752;border-radius:8px;background:#080e1b;color:#edf4ff}#cloudDialog .cloud-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}#cloudAssetsList{display:grid;gap:7px;margin-top:12px}.cloud-asset{display:flex;align-items:center;gap:8px;padding:9px;border:1px solid #263752;border-radius:9px}.cloud-asset span{flex:1;min-width:0;overflow-wrap:anywhere;font-size:11px}#cloudStatus{font-size:11px;color:#91a2bd;min-height:18px}</style>
+\n#cloudDialog{width:min(560px,calc(100vw - 28px));max-height:88dvh;overflow:auto;background:#0d1424;color:#edf4ff;border:1px solid #294765;border-radius:16px;padding:18px}#cloudDialog::backdrop{background:#020611cc}#cloudDialog h2{font-size:16px;margin:0 0 8px}#cloudDialog p{color:#91a2bd;font-size:12px;line-height:1.5}#cloudDialog input{width:100%;margin:5px 0 10px;padding:10px;border:1px solid #263752;border-radius:8px;background:#080e1b;color:#edf4ff}#cloudDialog .cloud-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}#cloudAssetsList{display:grid;gap:7px;margin-top:12px}.cloud-asset{display:flex;align-items:center;gap:8px;padding:9px;border:1px solid #263752;border-radius:9px}.cloud-asset span{flex:1;min-width:0;overflow-wrap:anywhere;font-size:11px}#cloudStatus{font-size:11px;color:#91a2bd;min-height:18px}
+#aiWorkspace{position:fixed;inset:72px 18px 18px auto;margin:0;width:min(440px,calc(100vw - 28px));max-height:calc(100dvh - 90px);height:760px;overflow:hidden;background:#0b1424;color:#edf4ff;border:1px solid #355078;border-radius:16px;padding:0;box-shadow:0 18px 70px #000a}
+#aiWorkspace::backdrop{background:transparent}
+.ai-head{display:flex;align-items:center;gap:10px;padding:13px 15px;border-bottom:1px solid #263752;background:#101c31}
+.ai-head strong{font-size:13px}.ai-head small{display:block;color:#8da2c0;font-size:10px;margin-top:3px}
+.ai-head .spacer{flex:1}.ai-body{height:calc(100% - 58px);display:flex;flex-direction:column;min-height:0}
+#aiMessages{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.ai-message{max-width:92%;padding:10px 12px;border:1px solid #263752;border-radius:12px;background:#111e33;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai-message.user{align-self:flex-end;background:#16365a;border-color:#285786}.ai-message.assistant{align-self:flex-start}
+.ai-message .tag{display:block;color:#8fa7c8;font-size:9px;margin-bottom:4px;letter-spacing:.08em}
+.ai-compose{padding:10px;border-top:1px solid #263752;background:#0c1729}
+#aiPrompt{width:100%;min-height:76px;max-height:150px;resize:vertical;background:#080f1c;color:#edf4ff;border:1px solid #2a3d5c;border-radius:10px;padding:10px;font:inherit;font-size:12px;outline:none}
+.ai-controls{display:flex;align-items:center;gap:7px;margin-top:8px}.ai-controls select,.ai-engine select{min-width:0;flex:1;background:#101e34;color:#eaf2ff;border:1px solid #2a3d5c;border-radius:8px;padding:9px;font-size:11px}
+.ai-engine{padding:10px;border-top:1px solid #263752;background:#0a1322}.ai-engine-title{font-size:10px;color:#9bb0cc;margin-bottom:7px;letter-spacing:.08em}
+.ai-engine-row{display:flex;gap:7px}.ai-engine-status{font-size:10px;color:#a6b6cd;min-height:16px;margin-top:7px}
+#aiJobs{display:grid;gap:5px;max-height:105px;overflow:auto;margin-top:6px}
+.ai-job{font-size:10px;padding:7px 8px;background:#101d31;border:1px solid #253854;border-radius:8px;display:flex;justify-content:space-between;gap:8px}
+.ai-job span:first-child{overflow-wrap:anywhere}
+@media(max-width:640px){#aiWorkspace{inset:66px 8px 8px 8px;width:auto;height:min(780px,calc(100dvh - 74px));max-height:none}.brand{font-size:10px}.brand small{font-size:8px}}
+</style>
 </head>
 <body>
-<header><div class="logo">J</div><div class="brand">JASSIM UNITY SUPER ENGINE<small>REALTIME 3D CREATION STUDIO</small></div><span class="spacer"></span><span class="status" id="engineStatus">● VIEWPORT STARTING</span><button class="btn" id="cloudAssets">CLOUD ASSETS</button><button class="btn" id="newScene">NEW SCENE</button><button class="btn primary" id="saveProject">EXPORT PROJECT</button></header>
-<dialog id="cloudDialog"><h2>JASSIM CLOUD ASSET LIBRARY</h2><p>Sign in with your JASSIM account to upload GLB models to your private project library. Files are verified and stored under your account.</p><div id="cloudStatus">Checking private server…</div><label>Project ID<input id="cloudProject" value="space-main" maxlength="64" autocomplete="off"></label><div id="cloudLoginFields"><label>Email<input id="cloudEmail" type="email" autocomplete="username"></label><label>Password<input id="cloudPassword" type="password" autocomplete="current-password"></label><div class="cloud-row"><button class="btn primary" id="cloudLogin">SIGN IN</button><button class="btn" id="cloudRegister">CREATE ACCOUNT</button></div></div><div class="cloud-row"><button class="btn" id="cloudRefresh">REFRESH LIBRARY</button><button class="btn" id="cloudLogout">SIGN OUT</button><button class="btn" id="cloudClose">CLOSE</button></div><hr style="border-color:#263752"><label>Upload GLB file<input id="cloudFile" type="file" accept=".glb,model/gltf-binary"></label><button class="btn primary" id="cloudUpload">UPLOAD TO CLOUD</button><div id="cloudAssetsList"></div></dialog>\n<main>
-<aside class="left"><h3>HIERARCHY</h3><div class="item active"><span class="dot"></span> Scene</div><div class="item">☀ Directional Light</div><div class="item">◉ Main Camera</div><div class="item" id="planetNode">◉ Planet</div><div class="item">✦ Starfield</div><h3 style="margin-top:24px">CREATE</h3><button class="btn" style="width:100%;margin-bottom:8px" id="addPlanet">＋ Add Planet</button><button class="btn" style="width:100%;margin-bottom:8px" id="importModel">＋ Import GLB</button><button class="btn" style="width:100%;margin-bottom:8px" id="importProject">↥ Open Project</button><button class="btn" style="width:100%;margin-bottom:8px" id="deleteObject">− Delete Selected</button><input id="glb" type="file" accept=".glb,model/gltf-binary"><input id="projectFile" type="file" accept=".json,application/json" style="display:none"></aside>
+<header><div class="logo">J</div><div class="brand">JASSIM AI · UNITY SUPER ENGINE<small>UNIFIED INTELLIGENCE & 3D CREATION</small></div><button class="btn primary" id="openAIWorkspace">JASSIM AI</button><span class="spacer"></span><span class="status" id="engineStatus">● VIEWPORT STARTING</span><button class="btn" id="cloudAssets">CLOUD ASSETS</button><button class="btn" id="newScene">NEW SCENE</button><button class="btn primary" id="saveProject">EXPORT PROJECT</button></header>
+<dialog id="cloudDialog"><h2>JASSIM CLOUD ASSET LIBRARY</h2><p>Sign in with your JASSIM account to upload GLB models to your private project library. Files are verified and stored under your account.</p><div id="cloudStatus">Checking private server…</div><label>Project ID<input id="cloudProject" value="space-main" maxlength="64" autocomplete="off"></label><div id="cloudLoginFields"><label>Email<input id="cloudEmail" type="email" autocomplete="username"></label><label>Password<input id="cloudPassword" type="password" autocomplete="current-password"></label><div class="cloud-row"><button class="btn primary" id="cloudLogin">SIGN IN</button><button class="btn" id="cloudRegister">CREATE ACCOUNT</button></div></div><div class="cloud-row"><button class="btn" id="cloudRefresh">REFRESH LIBRARY</button><button class="btn" id="cloudLogout">SIGN OUT</button><button class="btn" id="cloudClose">CLOSE</button></div><hr style="border-color:#263752"><label>Upload GLB file<input id="cloudFile" type="file" accept=".glb,model/gltf-binary"></label><button class="btn primary" id="cloudUpload">UPLOAD TO CLOUD</button><div id="cloudAssetsList"></div></dialog>\n
+<dialog id="aiWorkspace">
+  <div class="ai-head"><div class="logo">J</div><div><strong>JASSIM AI WORKSPACE</strong><small>One intelligence · one 3D studio · one project</small></div><span class="spacer"></span><button class="btn" id="closeAIWorkspace" type="button" onclick="document.getElementById('aiWorkspace').close()">CLOSE</button></div>
+  <div class="ai-body">
+    <div id="aiMessages"><div class="ai-message assistant"><span class="tag">JASSIM AI</span>مرحباً. أنا العقل المركزي للمشروع. يمكنني مناقشة فكرتك ومساعدتك في تحويلها إلى مهمة داخل Unity Super Engine. استخدم «إرسال إلى المحرك» لإنشاء مهمة في طابور البناء.</div></div>
+    <div class="ai-compose">
+      <textarea id="aiPrompt" maxlength="12000" placeholder="اكتب طلبك بالعربية… مثال: صمّم مشهد فضاء بكواكب وإضاءة واقعية."></textarea>
+      <div class="ai-controls"><select id="aiAgent" aria-label="Specialist mode"><option value="general">المساعد العام</option><option value="research">البحث</option><option value="coding">البرمجة</option><option value="analysis">التحليل</option><option value="creative">الإبداع</option></select><button class="btn primary" id="aiSend">إرسال إلى JASSIM</button></div>
+    </div>
+    <div class="ai-engine">
+      <div class="ai-engine-title">UNITY SUPER ENGINE · TASK QUEUE</div>
+      <div class="ai-engine-row"><select id="aiOperation"><option value="scene.generate">إنشاء مشهد</option><option value="project.create">إنشاء مشروع</option><option value="project.validate">التحقق من المشروع</option><option value="build.android">بناء Android</option></select><button class="btn primary" id="aiQueueJob">إرسال إلى المحرك</button></div>
+      <div class="ai-engine-status" id="aiEngineStatus">المهام تُسجّل في الطابور؛ يلزم عامل Unity موثوق لتنفيذها.</div><div style="display:flex;justify-content:flex-end;margin-top:5px"><button class="btn" id="aiOpenLogin">تسجيل الدخول / الحساب</button></div>
+      <div id="aiJobs"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:6px"><button class="btn" id="aiRefreshJobs">تحديث حالة المهام</button></div>
+    </div>
+  </div>
+</dialog>
+<main>
+<aside class="left"><h3>HIERARCHY</h3><div class="item active"><span class="dot"></span> Scene</div><div class="item">☀ Directional Light</div><div class="item">◉ Main Camera</div><div class="item" id="planetNode">◉ Planet</div><div class="item">✦ Starfield</div><h3 style="margin-top:24px">CREATE</h3><button class="btn" style="width:100%;margin-bottom:8px" id="addPlanet">＋ Add Planet</button><label class="btn" id="importModel" style="width:100%;margin-bottom:8px;position:relative;display:flex;overflow:hidden;cursor:pointer">＋ Import GLB<input id="glb" type="file" accept=".glb,model/gltf-binary,application/octet-stream" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:auto;cursor:pointer"></label><button class="btn" style="width:100%;margin-bottom:8px" id="importProject">↥ Open Project</button><button class="btn" style="width:100%;margin-bottom:8px" id="deleteObject">− Delete Selected</button><input id="projectFile" type="file" accept=".json,application/json" style="display:none"></aside>
 <section class="viewport"><canvas id="view"></canvas><div class="overlay"><div class="eyebrow">SCENE EDITOR / 3D VIEW</div><div class="scene-title" id="sceneName">Untitled Space Scene</div></div><div class="tools"><button class="btn" id="resetCamera">RESET VIEW</button><button class="btn" id="wireframe">WIREFRAME</button></div><div class="hint">DRAG TO ORBIT · PINCH / SCROLL TO ZOOM</div></section>
 <aside class="right"><h3>INSPECTOR</h3><div class="property"><label>SELECTED OBJECT</label><strong id="selectedName">Planet</strong></div><div class="property"><label>OBJECT TYPE</label><strong id="selectedType">Sphere / Mesh</strong></div><div class="property"><label>SIZE</label><input id="scale" type="range" min=".4" max="2.5" step=".1" value="1"></div><div class="property"><label>ROTATION SPEED</label><input id="rotation" type="range" min="0" max="1.5" step=".05" value=".25"></div><div class="property"><label>RENDERER</label><strong>WebGL · Three.js</strong></div><div class="property"><label>ASSET PIPELINE</label><strong>GLB / glTF 2.0</strong></div></aside>
 <div class="console"><div class="console-head"><span>ENGINE CONSOLE</span><span id="objectCount">OBJECTS: 1</span></div><div class="log" id="log"><span class="ok">[READY]</span> JASSIM 3D viewport initialized.<br><span class="warn">[INFO]</span> Import a GLB model or add a planet to begin building.</div></div>
 </main>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script>
+window.__jassimModuleStarted=false;
+window.__jassimDiagnostics=[];
+function jassimRenderDiagnostic(message){
+  window.__jassimDiagnostics.push(String(message).slice(0,500));
+  const status=document.getElementById('engineStatus');
+  if(status)status.textContent='● VIEWPORT ERROR';
+  const log=document.getElementById('log');
+  if(log){const line=document.createElement('div');line.className='warn';line.textContent='[WEBGL ERROR] '+String(message).slice(0,240);log.appendChild(line);}
+}
+window.addEventListener('error',event=>{
+  const target=event.target;
+  const targetInfo=target?[
+    target.tagName||target.nodeName||'resource',
+    target.src||target.href||'',
+    target.outerHTML||''
+  ].filter(Boolean).join(' | '):'no event target';
+  const error=event.error;
+  const location=[event.filename||'',event.lineno?('line '+event.lineno):'',event.colno?('column '+event.colno):''].filter(Boolean).join(' ');
+  const stack=error&&error.stack?String(error.stack).slice(0,700):'';
+  const detail=[
+    event.message||('Resource load failure: '+targetInfo),
+    location,
+    stack
+  ].filter(Boolean).join(' | ');
+  jassimRenderDiagnostic(detail);
+},true);
+window.addEventListener('unhandledrejection',event=>{
+  const reason=event.reason;
+  jassimRenderDiagnostic(reason&&reason.message?reason.message:String(reason||'Unhandled promise rejection'));
+});
+window.setTimeout(()=>{
+  if(!window.__jassimModuleStarted){
+    const importMaps=HTMLScriptElement.supports&&HTMLScriptElement.supports('importmap');
+    jassimRenderDiagnostic(importMaps===false
+      ?'3D module did not start: this Android WebView does not support import maps required by the bundled Three.js modules.'
+      :'3D module did not start: bundled Three.js module imports did not finish. Inspect the first JavaScript error and JASSIM_WEBVIEW native logs.');
+  }
+},12000);
+</script>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 const canvas=document.querySelector('#view'),logEl=document.querySelector('#log');
 const log=(tag,msg,kind='ok')=>{logEl.innerHTML+=`<br><span class="${kind}">[${tag}]</span> ${msg}`;logEl.parentElement.scrollTop=logEl.parentElement.scrollHeight};
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);renderer.outputColorSpace=THREE.SRGBColorSpace;
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();jassimRenderDiagnostic('WebGL context lost.');});canvas.addEventListener('webglcontextrestored',()=>log('WEBGL','WebGL context restored.'));renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x070b16);
 const camera=new THREE.PerspectiveCamera(55,1,.1,2000);camera.position.set(0,4,11);
 const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,0,0);
@@ -50,7 +127,7 @@ function select(obj){selected=obj;document.querySelector('#selectedName').textCo
 function updateCount(){document.querySelector('#objectCount').textContent='OBJECTS: '+objects.length}
 addPlanet();
 document.querySelector('#addPlanet').onclick=addPlanet;
-document.querySelector('#importModel').onclick=()=>document.querySelector('#glb').click();
+
 document.querySelector('#importProject').onclick=()=>document.querySelector('#projectFile').click();
 document.querySelector('#projectFile').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{const project=JSON.parse(await file.text());if(project.format!=='jassim-unity-scene'||!Array.isArray(project.objects))throw new Error('Unsupported JASSIM project format');objects.slice().forEach(o=>scene.remove(o));objects.length=0;modelAssets.length=0;modelAssets.push(...(Array.isArray(project.assets)?project.assets:[]));document.querySelector('#sceneName').textContent=project.name||'Imported Space Scene';const loader=new GLTFLoader();for(const spec of project.objects){const asset=modelAssets.find(a=>a.objectName===spec.name);let object;if(asset?.dataBase64){const binary=atob(asset.dataBase64),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);object=await new Promise((resolve,reject)=>loader.parse(bytes.buffer,'',g=>resolve(g.scene),reject));}else{object=new THREE.Mesh(new THREE.SphereGeometry(1,48,32),new THREE.MeshStandardMaterial({color:0x438bc1,roughness:.8}));}object.name=spec.name||'Imported Object';if(Array.isArray(spec.position))object.position.fromArray(spec.position);if(Array.isArray(spec.rotation))object.rotation.set(spec.rotation[0],spec.rotation[1],spec.rotation[2]);if(Array.isArray(spec.scale))object.scale.fromArray(spec.scale);scene.add(object);objects.push(object);}selected=objects[0]||null;if(selected)select(selected);else{document.querySelector('#selectedName').textContent='None';document.querySelector('#selectedType').textContent='No selection'}updateCount();log('PROJECT','Project opened: '+file.name+' ('+objects.length+' objects).');}catch(err){log('ERROR','Project import failed: '+err.message,'warn')}e.target.value=''};
 
@@ -153,8 +230,92 @@ cloudEl('cloudRefresh').addEventListener('click',refreshCloudAssets);
 cloudEl('cloudUpload').addEventListener('click',uploadCloudAsset);
 cloudEl('cloudLogout').addEventListener('click',()=>{updateCloudSession('');cloudEl('cloudAssetsList').replaceChildren();cloudStatus('Signed out.')});
 
+
+const aiEl=id=>document.getElementById(id);
+let aiConversationId='jassim-unified-'+crypto.randomUUID().replace(/-/g,'').slice(0,24);
+let aiLastSceneName=localStorage.getItem('jassim_last_scene_name_'+cloudState.project)||'';
+function aiAddMessage(role,text){
+  const node=document.createElement('div');node.className='ai-message '+role;
+  const tag=document.createElement('span');tag.className='tag';tag.textContent=role==='user'?'أنت':'JASSIM AI';
+  const body=document.createElement('div');body.textContent=String(text||'');
+  node.append(tag,body);aiEl('aiMessages').appendChild(node);aiEl('aiMessages').scrollTop=aiEl('aiMessages').scrollHeight;
+}
+function aiStatus(message,error=false){const el=aiEl('aiEngineStatus');el.textContent=message;el.style.color=error?'#f1c779':'#a6b6cd'}
+async function openAIWorkspace(){
+  aiEl('aiWorkspace').show();
+  if(!await discoverCloudServer()){aiStatus('تعذر الاتصال بالخادم الخاص. تحقق من اتصال JASSIM.',true);return}
+  if(!cloudState.token){aiStatus('سجّل الدخول أولاً عبر زر CLOUD ASSETS، ثم افتح مساحة JASSIM AI.',true);return}
+  aiStatus('متصل بخادم JASSIM الخاص. الاستدلال عبر Ollama الخاص.');
+  await aiRefreshJobs();
+}
+async function aiSendMessage(){
+  const message=aiEl('aiPrompt').value.trim();if(!message)return;
+  if(!cloudState.endpoint||!cloudState.token){aiStatus('سجّل الدخول إلى حساب JASSIM أولاً.',true);return}
+  aiEl('aiPrompt').value='';aiAddMessage('user',message);aiEl('aiSend').disabled=true;
+  try{
+    const result=await cloudRequest('/api/chat',{method:'POST',body:JSON.stringify({message,agent:aiEl('aiAgent').value,conversation_id:aiConversationId})});
+    aiAddMessage('assistant',result.answer||result.reply||'لم يُرجع النموذج إجابة.');
+    aiStatus('اكتملت إجابة JASSIM عبر '+(result.engine||'الخادم الخاص')+'.');
+  }catch(error){aiAddMessage('assistant','تعذر إكمال الطلب: '+error.message);aiStatus('فشل الاتصال بالمساعد.',true)}
+  finally{aiEl('aiSend').disabled=false}
+}
+async function aiQueueEngineJob(){
+  const prompt=aiEl('aiPrompt').value.trim();
+  const lastUser=[...aiEl('aiMessages').querySelectorAll('.ai-message.user div')].slice(-1)[0]?.textContent||'';
+  const task=prompt||lastUser;
+  const operation=aiEl('aiOperation').value;
+  if(operation==='scene.generate'&&!task){aiStatus('اكتب وصف المشهد أولاً.',true);return}
+  if(!cloudState.endpoint||!cloudState.token){aiStatus('سجّل الدخول إلى حساب JASSIM أولاً.',true);return}
+  if(operation==='build.android'&&!aiLastSceneName){aiStatus('أنشئ مشهداً أولاً قبل طلب بناء Android.',true);return}
+  if(operation==='build.android'&&!confirm('سيُسجّل طلب بناء Android. يحتاج التنفيذ إلى عامل Unity متصل مع Unity 6 وAndroid Build Support. هل تريد المتابعة؟'))return;
+  aiEl('aiQueueJob').disabled=true;
+  try{
+    let payload={};
+    if(operation==='scene.generate'){
+      aiStatus('JASSIM AI يحوّل وصفك إلى مواصفات Unity منظمة…');
+      const planned=await cloudRequest('/api/unified/scene-plan',{method:'POST',body:JSON.stringify({prompt:task})});
+      if(!planned.plan||planned.execution_state!=='planned')throw new Error('لم يتم اعتماد مواصفات المشهد.');
+      payload=planned.plan;
+      aiLastSceneName=payload.scene_name;
+      localStorage.setItem('jassim_last_scene_name_'+cloudState.project,aiLastSceneName);
+    }else if(operation==='project.create'){
+      aiLastSceneName='Main';
+      localStorage.setItem('jassim_last_scene_name',aiLastSceneName);
+      payload={scene_name:aiLastSceneName};
+    }else if(operation==='build.android'){
+      payload={scene_name:aiLastSceneName};
+    }
+    aiStatus('إرسال مواصفات المهمة إلى طابور Unity…');
+    const result=await cloudRequest('/api/engine/jobs',{method:'POST',body:JSON.stringify({project_id:cloudState.project,operation,payload})});
+    const job=result.job||{};
+    aiStatus('تم تسجيل المهمة '+(job.job_id||'')+'؛ الحالة: '+(job.status||'queued')+'. التنفيذ ينتظر عامل Unity.');
+    await aiRefreshJobs();
+  }catch(error){aiStatus('تعذر إنشاء مهمة المحرك: '+error.message,true)}
+  finally{aiEl('aiQueueJob').disabled=false}
+}
+async function aiRefreshJobs(){
+  if(!cloudState.endpoint||!cloudState.token)return;
+  try{
+    const result=await cloudRequest('/api/engine/jobs');const list=aiEl('aiJobs');list.replaceChildren();
+    for(const job of (result.jobs||[]).slice(0,8)){
+      const row=document.createElement('div');row.className='ai-job';
+      const title=document.createElement('span');title.textContent=job.operation+' · '+String(job.job_id||'').slice(0,10);
+      const status=document.createElement('span');status.textContent=(job.status||'unknown')+' · '+(job.progress||0)+'%';
+      row.append(title,status);list.appendChild(row);
+    }
+    if(!result.jobs?.length){const empty=document.createElement('div');empty.className='ai-engine-status';empty.textContent='لا توجد مهام مسجلة لهذا الحساب.';list.appendChild(empty)}
+  }catch(error){aiStatus('تعذر تحديث المهام: '+error.message,true)}
+}
+aiEl('openAIWorkspace').addEventListener('click',openAIWorkspace);
+aiEl('aiOpenLogin').addEventListener('click',()=>aiEl('cloudDialog').showModal());
+aiEl('closeAIWorkspace').addEventListener('click',()=>aiEl('aiWorkspace').close());
+aiEl('aiSend').addEventListener('click',aiSendMessage);
+aiEl('aiPrompt').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();aiSendMessage()}});
+aiEl('aiQueueJob').addEventListener('click',aiQueueEngineJob);
+aiEl('aiRefreshJobs').addEventListener('click',aiRefreshJobs);
+
 function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(canvas);
 function animate(){requestAnimationFrame(animate);objects.forEach(o=>{o.rotation.y+=.002*rotationSpeed});controls.update();renderer.render(scene,camera)}animate();
-document.querySelector('#engineStatus').textContent='● WEBGL VIEWPORT ONLINE';log('WEBGL','3D renderer ready. GLB loader enabled.');
+window.__jassimModuleStarted=true;document.querySelector('#engineStatus').textContent='● WEBGL VIEWPORT ONLINE';log('WEBGL','3D renderer ready. GLB loader enabled.');
 </script>
 </body></html>

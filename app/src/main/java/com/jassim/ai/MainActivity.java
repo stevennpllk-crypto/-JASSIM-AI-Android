@@ -13,6 +13,8 @@ import android.os.Bundle;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.ConsoleMessage;
+import android.util.Log;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -69,9 +71,57 @@ public class MainActivity extends Activity {
                 return !ASSET_HOST.equalsIgnoreCase(uri.getHost())
                     && !"https".equalsIgnoreCase(uri.getScheme());
             }
+            @Override public void onReceivedError(WebView view,
+                    android.webkit.WebResourceRequest request,
+                    android.webkit.WebResourceError error) {
+                Log.e("JASSIM_WEBVIEW", "resource_error code=" + error.getErrorCode()
+                    + " description=" + error.getDescription()
+                    + " url=" + request.getUrl()
+                    + " mainFrame=" + request.isForMainFrame());
+            }
+            @Override public void onReceivedHttpError(WebView view,
+                    android.webkit.WebResourceRequest request,
+                    android.webkit.WebResourceResponse response) {
+                Log.e("JASSIM_WEBVIEW", "http_error status=" + response.getStatusCode()
+                    + " reason=" + response.getReasonPhrase()
+                    + " url=" + request.getUrl()
+                    + " mainFrame=" + request.isForMainFrame());
+            }
+            @Override public void onPageFinished(WebView view, String url) {
+                Log.i("JASSIM_WEBVIEW", "page_finished url=" + url
+                    + " title=" + view.getTitle());
+                // Capture the module/WebGL state after the asynchronous CDN imports
+                // have had time to resolve. This is diagnostic only; it does not
+                // change renderer behavior or send page data outside the device.
+                view.postDelayed(() -> {
+                    if (webView == null || isFinishing() || isDestroyed()) return;
+                    String probe = "(function(){"
+                        + "var c=document.querySelector('#view');"
+                        + "var r=c?c.getBoundingClientRect():null;"
+                        + "var resources=performance.getEntriesByType('resource')"
+                        + ".filter(function(x){return /jsdelivr|three\\.module|OrbitControls|GLTFLoader/.test(x.name);})"
+                        + ".map(function(x){return {name:x.name,duration:Math.round(x.duration),size:x.transferSize||0};});"
+                        + "return JSON.stringify({url:location.href,ready:window.__jassimModuleStarted===true,"
+                        + "webgl:typeof WebGLRenderingContext!=='undefined',"
+                        + "context:!!(c&&(c.getContext('webgl2')||c.getContext('webgl')||c.getContext('experimental-webgl'))),"
+                        + "canvas:r?{width:Math.round(r.width),height:Math.round(r.height)}:null,"
+                        + "diagnostics:window.__jassimDiagnostics||[],resources:resources});"
+                        + "})()";
+                    webView.evaluateJavascript(probe, value ->
+                        Log.i("JASSIM_WEBVIEW", "renderer_probe=" + value));
+                }, 15000);
+            }
         });
         webView.addJavascriptInterface(new NativeVoiceBridge(), "JASSIMNative");
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onConsoleMessage(ConsoleMessage message) {
+                int priority = message.messageLevel() == ConsoleMessage.MessageLevel.ERROR
+                    ? Log.ERROR : Log.INFO;
+                Log.println(priority, "JASSIM_WEBVIEW",
+                    message.message() + " -- " + message.sourceId() + ":" + message.lineNumber());
+                return true;
+            }
+
             @Override public void onPermissionRequest(PermissionRequest request) {
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()
@@ -102,14 +152,20 @@ public class MainActivity extends Activity {
                     ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (filePathCallback != null) filePathCallback.onReceiveValue(null);
                 filePathCallback = callback;
-                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("*/*");
-                intent.putExtra(Intent.EXTRA_MIME_TYPES,
-                    new String[] {"text/plain", "text/markdown", "text/csv", "application/json", "application/octet-stream"});
                 try {
+                    // Let WebView derive the native picker intent from the HTML
+                    // accept attribute and use the platform document-provider flow.
+                    Intent intent = params.createIntent();
+                    if (intent.getType() == null || "*/*".equals(intent.getType())) {
+                        intent.addCategory(Intent.CATEGORY_OPENABLE);
+                        intent.setType("*/*");
+                        intent.putExtra(Intent.EXTRA_MIME_TYPES,
+                            new String[] {"model/gltf-binary", "application/octet-stream",
+                                "application/json", "text/csv", "text/markdown", "text/plain"});
+                    }
                     startActivityForResult(intent, FILE_CHOOSER_REQUEST);
                 } catch (Exception error) {
+                    Log.e("JASSIM_WEBVIEW", "file_picker_launch_failed", error);
                     filePathCallback = null;
                     callback.onReceiveValue(null);
                     return false;

@@ -14,6 +14,8 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.util.Log;
+import android.webkit.ConsoleMessage;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import androidx.webkit.WebViewAssetLoader;
@@ -76,6 +78,15 @@ public final class EngineActivity extends Activity {
             }
         });
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage message) {
+                int priority = message.messageLevel() == ConsoleMessage.MessageLevel.ERROR
+                        ? Log.ERROR : Log.INFO;
+                Log.println(priority, "JASSIM_WEBVIEW",
+                        message.message() + " -- " + message.sourceId() + ":" + message.lineNumber());
+                return true;
+            }
+
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
                     FileChooserParams params) {

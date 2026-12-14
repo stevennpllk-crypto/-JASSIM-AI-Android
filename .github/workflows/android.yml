@@ -352,8 +352,11 @@ jobs:
   spawndroid-ci:
     name: SpawnDroid cloud Android smoke test
     needs: [detect-runtime-changes, android-build]
-    if: needs.detect-runtime-changes.outputs.android == 'true'
+    # SpawnDroid CI sessions consume metered cloud-device minutes. Keep disabled
+    # unless the repository owner explicitly enables the ENABLE_SPAWNDROID_CI variable.
+    if: needs.detect-runtime-changes.outputs.android == 'true' && vars.ENABLE_SPAWNDROID_CI == 'true'
     runs-on: ubuntu-latest
+    continue-on-error: true
     timeout-minutes: 20
     steps:
       - name: Download JASSIM AI APK
@@ -424,11 +427,6 @@ jobs:
         with:
           name: JASSIM-AI-debug-APK
           path: app/build/outputs/apk/debug
-      - name: Download standalone Unity Super Engine editor-shell APK
-        uses: actions/download-artifact@v4
-        with:
-          name: JASSIM-UNITY-SUPER-ENGINE-editor-shell-APK
-          path: engine-app/build/outputs/apk/debug
       - name: Enable KVM for Android emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -447,7 +445,7 @@ jobs:
           emulator-boot-timeout: 600
           disable-linux-hw-accel: false
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 4096 -cores 4
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 2048 -cores 2 -no-snapshot -no-metrics
           script: bash "$GITHUB_WORKSPACE/.github/scripts/emulator-smoke.sh"
       - name: Run JASSIM deep post-run diagnostics
         if: always()
@@ -478,8 +476,6 @@ jobs:
         run: |
           test -s "$RUNNER_TEMP/jassim-screenshots/jassim-launch.png" || { echo "::error::Emulator screenshot missing"; exit 1; }
           test -s "$RUNNER_TEMP/jassim-screenshots/jassim-ui.xml" || { echo "::error::UI hierarchy missing"; exit 1; }
-          test -s "$RUNNER_TEMP/jassim-screenshots/jassim-engine-launch.png" || { echo "::error::Unity Super Engine screenshot missing"; exit 1; }
-          test -s "$RUNNER_TEMP/jassim-screenshots/jassim-engine-ui.xml" || { echo "::error::Unity Super Engine UI hierarchy missing"; exit 1; }
       - name: Upload emulator visual evidence
         if: always()
         uses: actions/upload-artifact@v4

@@ -6,7 +6,7 @@
     <application
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
-        android:label="JASSIM AI"
+        android:label="JASSIM AI · UNITY SUPER ENGINE"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
         <activity

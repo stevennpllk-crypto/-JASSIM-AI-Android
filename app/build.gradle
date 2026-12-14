@@ -3,7 +3,8 @@ plugins {
 }
 
 android {
-    sourceSets { main { assets.srcDirs += ['../dashboard'] } }
+    // Bundle the integrated Unity editor and JASSIM AI workspace in the primary app.
+    sourceSets { main { assets.srcDirs = ['src/main/assets', '../engine-app/src/main/assets'] } }
     namespace 'com.jassim.ai'
     compileSdk 35
 

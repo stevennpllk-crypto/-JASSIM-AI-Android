@@ -1,0 +1,40 @@
+name: JASSIM Unified AI and Unity Tests
+
+on:
+  pull_request:
+    branches:
+      - release/supercomputer-mainline
+  push:
+    branches:
+      - feature/unified-jassim-ai-unity-studio
+
+permissions:
+  contents: read
+
+jobs:
+  unified-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate AI-to-Unity scene contract
+        working-directory: backend
+        run: |
+          python -m py_compile unified_studio.py server.py
+          python -m unittest -v test_unified_studio
+      - name: Validate existing Unity worker
+        run: python -m unittest -v worker.test_unity_worker
+      - name: Check integrated editor JavaScript syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          source = Path("engine-app/src/main/assets/index.html").read_text(encoding="utf-8")
+          match = re.search(r'<script type="module">([\s\S]*?)</script>', source)
+          if not match:
+              raise SystemExit("module script not found")
+          Path("/tmp/jassim-engine.mjs").write_text(match.group(1), encoding="utf-8")
+          PY
+          node --check /tmp/jassim-engine.mjs
