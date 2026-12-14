@@ -85,7 +85,14 @@ window.addEventListener('error',event=>{
     target.src||target.href||'',
     target.outerHTML||''
   ].filter(Boolean).join(' | '):'no event target';
-  const detail=event.message||('Resource load failure: '+targetInfo);
+  const error=event.error;
+  const location=[event.filename||'',event.lineno?('line '+event.lineno):'',event.colno?('column '+event.colno):''].filter(Boolean).join(' ');
+  const stack=error&&error.stack?String(error.stack).slice(0,700):'';
+  const detail=[
+    event.message||('Resource load failure: '+targetInfo),
+    location,
+    stack
+  ].filter(Boolean).join(' | ');
   jassimRenderDiagnostic(detail);
 },true);
 window.addEventListener('unhandledrejection',event=>{
@@ -93,7 +100,12 @@ window.addEventListener('unhandledrejection',event=>{
   jassimRenderDiagnostic(reason&&reason.message?reason.message:String(reason||'Unhandled promise rejection'));
 });
 window.setTimeout(()=>{
-  if(!window.__jassimModuleStarted)jassimRenderDiagnostic('3D module did not start. Check WebView network access and Three.js CDN module loading.');
+  if(!window.__jassimModuleStarted){
+    const importMaps=HTMLScriptElement.supports&&HTMLScriptElement.supports('importmap');
+    jassimRenderDiagnostic(importMaps===false
+      ?'3D module did not start: this Android WebView does not support import maps required by the bundled Three.js modules.'
+      :'3D module did not start: bundled Three.js module imports did not finish. Inspect the first JavaScript error and JASSIM_WEBVIEW native logs.');
+  }
 },12000);
 </script>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
