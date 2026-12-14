@@ -68,6 +68,27 @@ input[type=range]{width:100%;accent-color:var(--cyan)}.console{grid-column:1/4;b
 <aside class="right"><h3>INSPECTOR</h3><div class="property"><label>SELECTED OBJECT</label><strong id="selectedName">Planet</strong></div><div class="property"><label>OBJECT TYPE</label><strong id="selectedType">Sphere / Mesh</strong></div><div class="property"><label>SIZE</label><input id="scale" type="range" min=".4" max="2.5" step=".1" value="1"></div><div class="property"><label>ROTATION SPEED</label><input id="rotation" type="range" min="0" max="1.5" step=".05" value=".25"></div><div class="property"><label>RENDERER</label><strong>WebGL · Three.js</strong></div><div class="property"><label>ASSET PIPELINE</label><strong>GLB / glTF 2.0</strong></div></aside>
 <div class="console"><div class="console-head"><span>ENGINE CONSOLE</span><span id="objectCount">OBJECTS: 1</span></div><div class="log" id="log"><span class="ok">[READY]</span> JASSIM 3D viewport initialized.<br><span class="warn">[INFO]</span> Import a GLB model or add a planet to begin building.</div></div>
 </main>
+<script>
+window.__jassimModuleStarted=false;
+function jassimRenderDiagnostic(message){
+  const status=document.getElementById('engineStatus');
+  if(status)status.textContent='● VIEWPORT ERROR';
+  const log=document.getElementById('log');
+  if(log){const line=document.createElement('div');line.className='warn';line.textContent='[WEBGL ERROR] '+String(message).slice(0,240);log.appendChild(line);}
+}
+window.addEventListener('error',event=>{
+  const target=event.target;
+  const detail=event.message||((target&&target.src)?'Resource failed: '+target.src:'Unknown JavaScript/resource error');
+  jassimRenderDiagnostic(detail);
+},true);
+window.addEventListener('unhandledrejection',event=>{
+  const reason=event.reason;
+  jassimRenderDiagnostic(reason&&reason.message?reason.message:String(reason||'Unhandled promise rejection'));
+});
+window.setTimeout(()=>{
+  if(!window.__jassimModuleStarted)jassimRenderDiagnostic('3D module did not start. Check WebView network access and Three.js CDN module loading.');
+},12000);
+</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -75,7 +96,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 const canvas=document.querySelector('#view'),logEl=document.querySelector('#log');
 const log=(tag,msg,kind='ok')=>{logEl.innerHTML+=`<br><span class="${kind}">[${tag}]</span> ${msg}`;logEl.parentElement.scrollTop=logEl.parentElement.scrollHeight};
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);renderer.outputColorSpace=THREE.SRGBColorSpace;
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();jassimRenderDiagnostic('WebGL context lost.');});canvas.addEventListener('webglcontextrestored',()=>log('WEBGL','WebGL context restored.'));renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x070b16);
 const camera=new THREE.PerspectiveCamera(55,1,.1,2000);camera.position.set(0,4,11);
 const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,0,0);
@@ -276,6 +297,6 @@ aiEl('aiRefreshJobs').addEventListener('click',aiRefreshJobs);
 
 function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(canvas);
 function animate(){requestAnimationFrame(animate);objects.forEach(o=>{o.rotation.y+=.002*rotationSpeed});controls.update();renderer.render(scene,camera)}animate();
-document.querySelector('#engineStatus').textContent='● WEBGL VIEWPORT ONLINE';log('WEBGL','3D renderer ready. GLB loader enabled.');
+window.__jassimModuleStarted=true;document.querySelector('#engineStatus').textContent='● WEBGL VIEWPORT ONLINE';log('WEBGL','3D renderer ready. GLB loader enabled.');
 </script>
 </body></html>
