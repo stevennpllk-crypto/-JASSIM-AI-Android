@@ -5,6 +5,8 @@ SERIAL="${ANDROID_SERIAL:-emulator-5554}"
 PACKAGE="com.jassim.ai"
 ACTIVITY="$PACKAGE/.MainActivity"
 APK="$GITHUB_WORKSPACE/app/build/outputs/apk/debug/app-debug.apk"
+PREVIEW_REMOTE="/sdcard/jassim-emulator-preview.mp4"
+PREVIEW_LOCAL="${RUNNER_TEMP:-/tmp}/jassim-emulator-preview.mp4"
 
 dump_diagnostics() {
   echo "::group::Android emulator diagnostics"
@@ -39,8 +41,6 @@ adb -s "$SERIAL" install -r "$APK" || fail "APK installation failed"
 adb -s "$SERIAL" shell am force-stop "$PACKAGE"
 adb -s "$SERIAL" logcat -c
 
-# am start -W may time out on a slow headless emulator. Capture its result,
-# then independently require both a live process and the expected foreground activity.
 set +e
 start_output="$(adb -s "$SERIAL" shell am start -W -n "$ACTIVITY" 2>&1)"
 start_status=$?
@@ -67,4 +67,12 @@ done
 printf 'Resumed activity: %s\n' "$resumed"
 printf '%s' "$resumed" | grep -Fq "$ACTIVITY" || fail "MainActivity is not the resumed foreground activity"
 
-echo "ANDROID_EMULATOR_SMOKE_OK: APK installed, MainActivity foregrounded, and process alive ($process)"
+# Capture a short on-device screen recording while JASSIM is in the foreground.
+adb -s "$SERIAL" shell rm -f "$PREVIEW_REMOTE"
+adb -s "$SERIAL" shell screenrecord --time-limit 15 "$PREVIEW_REMOTE" || fail "Emulator screen recording failed"
+mkdir -p "$(dirname "$PREVIEW_LOCAL")"
+adb -s "$SERIAL" pull "$PREVIEW_REMOTE" "$PREVIEW_LOCAL" || fail "Could not retrieve emulator preview video"
+adb -s "$SERIAL" shell rm -f "$PREVIEW_REMOTE"
+[[ -s "$PREVIEW_LOCAL" ]] || fail "Emulator preview video is missing or empty"
+echo "ANDROID_EMULATOR_PREVIEW: $PREVIEW_LOCAL ($(stat -c%s "$PREVIEW_LOCAL") bytes)"
+echo "ANDROID_EMULATOR_SMOKE_OK: APK installed, MainActivity foregrounded, process alive ($process), and preview video captured"
