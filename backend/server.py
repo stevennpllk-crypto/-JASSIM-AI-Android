@@ -41,7 +41,7 @@ PORT = int(os.environ.get("JASSIM_PORT", "8787"))
 # Always retain the exact first-party origin used by both GitHub Pages and
 # the Android WebViewAssetLoader. Deployment overrides may add trusted origins,
 # but must not accidentally remove the app's own origin.
-CORS_ORIGINS = {"https://stevennpllk-crypto.github.io"}
+CORS_ORIGINS = {"https://stevennpllk-crypto.github.io", "https://appassets.androidplatform.net"}
 CORS_ORIGINS.update(
     item.strip().rstrip("/")
     for item in os.environ.get("JASSIM_CORS_ORIGIN", "").split(",")
