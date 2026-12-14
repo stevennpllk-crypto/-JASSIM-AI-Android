@@ -78,7 +78,12 @@ function jassimRenderDiagnostic(message){
 }
 window.addEventListener('error',event=>{
   const target=event.target;
-  const detail=event.message||((target&&target.src)?'Resource failed: '+target.src:'Unknown JavaScript/resource error');
+  const targetInfo=target?[
+    target.tagName||target.nodeName||'resource',
+    target.src||target.href||'',
+    target.outerHTML||''
+  ].filter(Boolean).join(' | '):'no event target';
+  const detail=event.message||('Resource load failure: '+targetInfo);
   jassimRenderDiagnostic(detail);
 },true);
 window.addEventListener('unhandledrejection',event=>{
