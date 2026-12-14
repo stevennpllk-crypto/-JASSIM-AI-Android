@@ -1,0 +1,33 @@
+[Unit]
+Description=JASSIM Unity 6 Android build worker
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=jassim-worker
+Group=jassim-worker
+WorkingDirectory=/opt/jassim-worker
+EnvironmentFile=/etc/jassim-unity-worker/worker.env
+ExecStart=/usr/bin/python3 -m worker.unity_worker
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+KillSignal=SIGINT
+UMask=0077
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/opt/jassim-worker/unity/JASSIMUnityEngine /var/lib/jassim-unity-worker
+ReadOnlyPaths=/opt/jassim-worker/worker
+
+[Install]
+WantedBy=multi-user.target

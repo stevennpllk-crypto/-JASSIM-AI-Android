@@ -1,55 +1,185 @@
-name: Build JASSIM AI APK
+name: Build JASSIM Unity Super Engine and JASSIM AI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "release/supercomputer-mainline" ]
   pull_request:
-    branches: [ "main" ]
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
-  group: jassim-android-${{ github.head_ref || github.ref_name }}
+  group: jassim-android-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
-  build:
+  detect-runtime-changes:
+    name: Detect private runtime changes
+    runs-on: ubuntu-latest
+    outputs:
+      runtime: ${{ steps.filter.outputs.runtime }}
+      ui: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.ui == 'true' }}
+      android: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.android == 'true' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Detect Docker and backend changes
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            runtime:
+              - 'Dockerfile'
+              - 'backend/**'
+            ui:
+              - 'app/**'
+              - 'engine-app/**'
+              - 'settings.gradle'
+              - 'dashboard/**'
+              - '.github/scripts/emulator-smoke.sh'
+              - '.github/workflows/android.yml'
+              - '.github/workflows/spawndroid.yml'
+            android:
+              - 'app/**'
+              - 'engine-app/**'
+              - 'settings.gradle'
+              - 'dashboard/**'
+              - 'gradle/**'
+              - 'gradlew'
+              - '*.gradle'
+              - '*.gradle.kts'
+              - 'gradle.properties'
+              - '.github/scripts/emulator-smoke.sh'
+              - '.github/workflows/android.yml'
+              - '.github/workflows/spawndroid.yml'
+
+  validate:
+    name: Backend, dashboard and source validation
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Set up Python for backend tests
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-
+      - name: Run JASSIM deep pre-build diagnostics
+        run: python scripts/deep_diagnostics.py --phase prebuild
+      - name: Validate Unity 6 project metadata and source structure
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("unity/JASSIMUnityEngine")
+          version = (root / "ProjectSettings/ProjectVersion.txt").read_text()
+          if "m_EditorVersion: 6000." not in version:
+              raise SystemExit("Unity 6 project version is missing")
+          json.loads((root / "Packages/manifest.json").read_text())
+          asmdefs = list((root / "Assets").rglob("*.asmdef"))
+          if not asmdefs:
+              raise SystemExit("No Unity assembly definition found")
+          sources = list((root / "Assets").rglob("*.cs"))
+          if len(sources) < 4:
+              raise SystemExit("Unity runtime source files are incomplete")
+          for source in sources:
+              text = source.read_text(encoding="utf-8")
+              if text.count("{") != text.count("}"):
+                  raise SystemExit(f"Unbalanced braces: {source}")
+          import re
+          for type_name in ("EngineCommand", "EngineJob", "EngineApiClient"):
+              definitions = [
+                  source for source in sources
+                  if re.search(r"\b(?:class|struct|interface|enum)\s+" + type_name + r"\b",
+                               source.read_text(encoding="utf-8"))
+              ]
+              if len(definitions) != 1:
+                  raise SystemExit(
+                      f"Expected one active {type_name} definition, found {len(definitions)}: {definitions}"
+                  )
+          entry = (root / "Assets/Editor/EngineJobEntrypoint.cs").read_text(encoding="utf-8")
+          editor_class = entry.split("public static class EngineJobEntrypoint", 1)
+          if len(editor_class) != 2:
+              raise SystemExit("Unity editor job entrypoint is missing")
+          editor_body = editor_class[1]
+          for required in (
+              "EngineJobEnvelope.PrimitiveSpec[] specs",
+              "Array.Empty<EngineJobEnvelope.PrimitiveSpec>()",
+              "EngineJobEnvelope.ModelSpec[] models",
+              "Array.Empty<EngineJobEnvelope.ModelSpec>()",
+              "EngineJobEnvelope.PrimitiveSpec item",
+              "EngineJobEnvelope.ModelSpec item",
+          ):
+              if required not in editor_body:
+                  raise SystemExit("Unity entrypoint nested type reference missing: " + required)
+          print(f"Validated Unity metadata, editor entrypoint, and {len(sources)} C# source files")
+          PY
+      - name: Validate trusted Unity worker Python syntax
+        run: python -m py_compile worker/unity_worker.py
+      - name: Test Unity runtime API contract consistency
+        run: python -m unittest worker.test_unity_source_contracts -v
+      - name: Test trusted Unity worker behavior
+        run: python -m unittest worker.test_unity_worker -v
+      - name: Test generated Unity scene physics integration
+        run: python -m unittest worker.test_unity_physics -v
+      - name: Test Unity Player APK validation gate
+        run: python -m unittest worker.test_unity_apk -v
+      - name: Validate glTFast runtime GLB loader integration
+        run: python -m unittest worker.test_glb_runtime_loader -v
+      - name: Validate curated GLB asset catalog
+        run: |
+          python worker/validate_asset_catalog.py
+          python -m unittest discover -s worker -p 'test_validate_asset_catalog.py' -v
       - name: Validate Colab notebook JSON and Python cells
         run: |
           python - <<'PY'
           import json
           from pathlib import Path
-
           path = Path("notebooks/JASSIM_AI_Colab_GPU.ipynb")
           notebook = json.loads(path.read_text(encoding="utf-8"))
           for index, cell in enumerate(notebook.get("cells", [])):
               if cell.get("cell_type") == "code":
-                  source = "".join(cell.get("source", []))
-                  compile(source, f"{path}:cell-{index}", "exec")
+                  compile("".join(cell.get("source", [])), f"{path}:cell-{index}", "exec")
           print(f"Validated {len(notebook.get('cells', []))} notebook cells")
           PY
-
       - name: Test self-hosted backend
         run: python -m unittest discover -s backend -p 'test_*.py' -v
-
-      - name: Build private Ollama runtime image
-        run: docker build --pull -t jassim-ai:ci .
-
-      - name: Verify private runtime users
-        run: docker run --rm --entrypoint sh jassim-ai:ci -c 'id jassim && id ollama'
-
+      - name: Live public research connector integration test
+        run: python backend/smoke_connectors.py
+      - name: Research chat end-to-end integration test
+        run: python backend/smoke_research_chat.py
+      - name: Validate standalone Unity Super Engine web editor
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import re
+          source = Path("engine-app/src/main/assets/index.html").read_text(encoding="utf-8")
+          class Markup(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids = set()
+              def handle_starttag(self, tag, attrs):
+                  value = dict(attrs).get("id")
+                  if value:
+                      if value in self.ids:
+                          raise SystemExit("Duplicate engine editor DOM id: " + value)
+                      self.ids.add(value)
+          parser = Markup()
+          parser.feed(source)
+          modules = re.findall(r'<script type="module">([\s\S]*?)</script>', source)
+          if len(modules) != 1:
+              raise SystemExit("Expected exactly one executable engine module")
+          required = {"view", "addPlanet", "importModel", "importProject", "deleteObject", "saveProject", "engineStatus"}
+          missing = sorted(required - parser.ids)
+          if missing:
+              raise SystemExit("Missing engine editor controls: " + ", ".join(missing))
+          Path("/tmp/jassim-engine-editor.mjs").write_text(modules[0], encoding="utf-8")
+          print(f"Validated engine editor markup ({len(parser.ids)} unique IDs) and extracted module")
+          PY
+          node --check /tmp/jassim-engine-editor.mjs
       - name: Validate dashboard JavaScript and local assets
         run: |
           node --check dashboard/app.js
@@ -57,7 +187,7 @@ jobs:
           from html.parser import HTMLParser
           from pathlib import Path
           from urllib.parse import urlparse
-
+          import re
           root = Path("dashboard")
           class Assets(HTMLParser):
               def __init__(self):
@@ -73,59 +203,304 @@ jobs:
                       if parsed.scheme or parsed.netloc:
                           continue
                       self.paths.append(value.split("?", 1)[0].split("#", 1)[0])
-
           parser = Assets()
           parser.feed((root / "index.html").read_text(encoding="utf-8"))
           missing = [value for value in parser.paths if not (root / value).is_file()]
           if missing:
               raise SystemExit("Missing dashboard assets: " + ", ".join(missing))
-          print("Dashboard HTML local assets verified:", len(parser.paths))
           html = (root / "index.html").read_text(encoding="utf-8")
           js = (root / "app.js").read_text(encoding="utf-8")
-          if 'id="generateImage" disabled' not in html:
-              raise SystemExit("Image generation must start disabled until server readiness is known")
-          if "imageButton.disabled=!imageReady" not in js:
-              raise SystemExit("Image generation button must follow the server readiness flag")
+          html_ids = set(re.findall(r'\bid="([^"]+)"', html))
+          js_ids = set(re.findall(r'\$\("([^"]+)"\)', js))
+          missing_ids = sorted(js_ids - html_ids)
+          if missing_ids:
+              raise SystemExit("Dashboard JavaScript references missing HTML IDs: " + ", ".join(missing_ids))
+          if 'id="generateImage" disabled' not in html or "imageButton.disabled=!imageReady" not in js:
+              raise SystemExit("Image generation must remain gated by server readiness")
+          print(f"Dashboard assets and {len(js_ids)} DOM references verified")
           PY
 
-
-      # Production availability is an external deployment concern, not an APK build prerequisite.
-      # Set repository variable JASSIM_VERIFY_PRODUCTION=true to enable this live gate.
+  private-runtime:
+    name: Private Ollama runtime validation
+    needs: detect-runtime-changes
+    if: needs.detect-runtime-changes.outputs.runtime == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build private Ollama runtime image with reusable layer cache
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          tags: jassim-ai:ci
+          load: true
+          cache-from: type=gha,scope=jassim-private-runtime
+          cache-to: type=gha,scope=jassim-private-runtime,mode=max
+      - name: Verify private runtime users
+        run: docker run --rm --entrypoint sh jassim-ai:ci -c 'id jassim && id ollama'
       - name: Verify private JASSIM model readiness from connection registry
-        if: ${{ vars.JASSIM_VERIFY_PRODUCTION == 'true' }}
         run: |
           python - <<'PY'
           import json
           import time
           from pathlib import Path
+          from urllib.error import HTTPError
           from urllib.request import urlopen
-
           registry = json.loads(Path("dashboard/connection.json").read_text(encoding="utf-8"))
-          if registry.get("status") not in ("configured", "online"):
-              raise SystemExit("JASSIM connection registry is not configured")
+          status = registry.get("status")
+          if status not in ("configured", "online"):
+              print(
+                  "JASSIM_PRIVATE_MODEL_PROBE_SKIPPED: "
+                  f"connection registry status={status!r}; no endpoint configured. "
+                  "No Ollama model was downloaded by this CI job."
+              )
+              raise SystemExit(0)
           base_url = str(registry.get("url", "")).strip().rstrip("/")
           if not base_url.startswith("https://"):
-              raise SystemExit("JASSIM connection registry must contain an HTTPS URL")
-          url = base_url + "/ready"
-          for attempt in range(12):
+              raise SystemExit("Configured JASSIM connection must contain an HTTPS URL")
+          for attempt in range(6):
               try:
-                  with urlopen(url, timeout=15) as response:
+                  with urlopen(base_url + "/ready", timeout=10) as response:
                       data = json.loads(response.read().decode("utf-8"))
                   if data.get("ready") is not True or data.get("engine") != "private-ollama":
-                      raise RuntimeError(
-                          "Private JASSIM model is not ready: "
-                          f"ready={data.get('ready')} engine={data.get('engine')} "
-                          f"ollama_reachable={data.get('ollama_reachable')} "
-                          f"model_ready={data.get('model_ready')}"
-                      )
+                      raise RuntimeError("Private JASSIM model readiness was not confirmed")
                   print("JASSIM_PRIVATE_MODEL_READY:", data.get("engine"))
                   break
-              except Exception as exc:
-                  if attempt == 11:
+              except HTTPError as exc:
+                  if 400 <= exc.code < 500:
+                      raise RuntimeError(f"Non-retryable readiness HTTP {exc.code}") from exc
+                  if attempt == 5:
                       raise
-                  print(f"Readiness attempt {attempt + 1}/12 failed: {exc}")
-                  time.sleep(5)
+                  print(f"Readiness attempt {attempt + 1}/6 failed: HTTP {exc.code}")
+                  time.sleep(3)
+              except Exception as exc:
+                  if attempt == 5:
+                      raise
+                  print(f"Readiness attempt {attempt + 1}/6 failed: {type(exc).__name__}")
+                  time.sleep(3)
           PY
+
+  android-build:
+    name: Build and verify Android app shells
+    needs: detect-runtime-changes
+    if: needs.detect-runtime-changes.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle with dependency and build cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: false
+      - name: Build Android applications
+        run: gradle --no-daemon --parallel :app:assembleDebug :engine-app:assembleDebug
+      - name: Run JASSIM deep post-build diagnostics
+        if: always()
+        run: python scripts/deep_diagnostics.py --phase postbuild
+      - name: Verify Android app-shell APK package integrity
+        run: |
+          python - <<'PY'
+          import hashlib
+          import zipfile
+          from pathlib import Path
+          apks = {
+              "JASSIM AI": Path("app/build/outputs/apk/debug/app-debug.apk"),
+              "JASSIM UNITY SUPER ENGINE editor shell (WebView)": Path("engine-app/build/outputs/apk/debug/engine-app-debug.apk"),
+          }
+          for label, apk in apks.items():
+              if not apk.is_file() or apk.stat().st_size < 10240:
+                  raise SystemExit(f"{label} APK is missing or unexpectedly small")
+              with zipfile.ZipFile(apk) as archive:
+                  bad_entry = archive.testzip()
+                  missing = {"AndroidManifest.xml", "classes.dex"} - set(archive.namelist())
+                  if bad_entry or missing:
+                      raise SystemExit(f"{label} APK integrity failure: bad_entry={bad_entry}, missing={sorted(missing)}")
+              print(f"Verified {label}: {apk.stat().st_size} bytes")
+              print("SHA-256:", hashlib.sha256(apk.read_bytes()).hexdigest())
+          PY
+      - name: Upload standalone Unity Super Engine editor-shell APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: JASSIM-UNITY-SUPER-ENGINE-editor-shell-APK
+          path: engine-app/build/outputs/apk/debug/engine-app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload JASSIM AI APK for existing smoke tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: JASSIM-AI-debug-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 3
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: JASSIM-UNITY-ENGINE-build-diagnostics
+          path: diagnostics-reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+  spawndroid-ci:
+    name: SpawnDroid cloud Android smoke test
+    needs: [detect-runtime-changes, android-build]
+    if: needs.detect-runtime-changes.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download JASSIM AI APK
+        uses: actions/download-artifact@v4
+        with:
+          name: JASSIM-AI-debug-APK
+          path: apk
+
+      - name: Verify APK before upload
+        run: |
+          set -euo pipefail
+          test -s apk/app-debug.apk
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+          p=Path("apk/app-debug.apk")
+          with zipfile.ZipFile(p) as z:
+              bad=z.testzip()
+              names=set(z.namelist())
+              missing={"AndroidManifest.xml","classes.dex"}-names
+              if bad or missing:
+                  raise SystemExit(f"Invalid APK: bad={bad}, missing={sorted(missing)}")
+          print(f"APK ready for SpawnDroid: {p.stat().st_size} bytes")
+          PY
+
+      - name: Configure SpawnDroid smoke test
+        run: |
+          cat > spawndroid.yaml <<'YAML'
+          version: 1
+          app: apk/app-debug.apk
+          smoke: 30
+          profile: android-15-phone
+          timeout: 600
+          YAML
+
+      - name: Set up Node.js for SpawnDroid CLI
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Validate SpawnDroid API key and CLI configuration
+        env:
+          SPAWNDROID_API_KEY: ${{ secrets.SPAWNDROID_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$SPAWNDROID_API_KEY" || { echo "::error::SPAWNDROID_API_KEY secret is missing"; exit 1; }
+          npx --yes spawndroid@latest check
+
+      - name: Upload, boot Android 15, install and smoke-test JASSIM AI
+        env:
+          SPAWNDROID_API_KEY: ${{ secrets.SPAWNDROID_API_KEY }}
+        run: npx --yes spawndroid@latest run --config spawndroid.yaml
+
+  android-emulator:
+    name: Android emulator UI smoke tests
+    needs: [detect-runtime-changes, android-build]
+    if: needs.detect-runtime-changes.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python for diagnostics
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download verified APK
+        uses: actions/download-artifact@v4
+        with:
+          name: JASSIM-AI-debug-APK
+          path: app/build/outputs/apk/debug
+      - name: Download standalone Unity Super Engine editor-shell APK
+        uses: actions/download-artifact@v4
+        with:
+          name: JASSIM-UNITY-SUPER-ENGINE-editor-shell-APK
+          path: engine-app/build/outputs/apk/debug
+      - name: Enable KVM for Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -e /dev/kvm || { echo "::error::KVM device /dev/kvm is unavailable"; exit 1; }
+          ls -l /dev/kvm
+      - name: Android Emulator install and launch smoke test
+        timeout-minutes: 20
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 600
+          disable-linux-hw-accel: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 4096 -cores 4
+          script: bash "$GITHUB_WORKSPACE/.github/scripts/emulator-smoke.sh"
+      - name: Run JASSIM deep post-run diagnostics
+        if: always()
+        run: python scripts/deep_diagnostics.py --phase postrun
+      - name: Collect emulator diagnostics
+        if: always()
+        run: bash .github/scripts/emulator-diagnostics.sh
+      - name: Upload structured deep diagnostics report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: JASSIM-Deep-Diagnostics-Report
+          path: diagnostics-reports/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Upload emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: JASSIM-Android-emulator-diagnostics
+          path: |
+            ${{ runner.temp }}/jassim-emulator-diagnostics.txt
+            ${{ runner.temp }}/jassim-emulator-live-diagnostics.txt
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Verify emulator visual evidence captured before teardown
+        if: success()
+        run: |
+          test -s "$RUNNER_TEMP/jassim-screenshots/jassim-launch.png" || { echo "::error::Emulator screenshot missing"; exit 1; }
+          test -s "$RUNNER_TEMP/jassim-screenshots/jassim-ui.xml" || { echo "::error::UI hierarchy missing"; exit 1; }
+          test -s "$RUNNER_TEMP/jassim-screenshots/jassim-engine-launch.png" || { echo "::error::Unity Super Engine screenshot missing"; exit 1; }
+          test -s "$RUNNER_TEMP/jassim-screenshots/jassim-engine-ui.xml" || { echo "::error::Unity Super Engine UI hierarchy missing"; exit 1; }
+      - name: Upload emulator visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: JASSIM-Android-emulator-visual-evidence
+          path: ${{ runner.temp }}/jassim-screenshots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # A signed release is deliberately opt-in. Set the repository variable
+  # ENABLE_SIGNED_RELEASE=true and configure all four Android signing secrets.
+  # Pull requests and ordinary CI runs never access signing credentials.
+  release:
+    if: github.event_name == 'workflow_dispatch' && vars.ENABLE_SIGNED_RELEASE == 'true'
+    needs: android-emulator
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -138,74 +513,44 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
-        run: gradle assembleDebug
-
-      - name: Enable KVM for Android emulator
+      - name: Validate and materialize Android signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          if [[ ! -e /dev/kvm ]]; then
-            echo "::error::KVM device /dev/kvm is unavailable on this runner"
-            exit 1
-          fi
-          ls -l /dev/kvm
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing required repository secret: $name"
+              exit 1
+            fi
+          done
+          KEYSTORE_PATH="$RUNNER_TEMP/jassim-release.keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" >/dev/null
+          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
 
-      - name: Android Emulator install and launch smoke test
-        timeout-minutes: 25
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          emulator-boot-timeout: 900
-          disable-linux-hw-accel: false
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash "$GITHUB_WORKSPACE/.github/scripts/emulator-smoke.sh"
+      - name: Build signed release APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle assembleRelease
 
-      - name: Collect emulator diagnostics
-        if: always()
-        run: bash .github/scripts/emulator-diagnostics.sh
-
-      - name: Upload emulator diagnostics
-        if: always()
+      - name: Verify and upload signed release APK
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          apksigner verify --verbose "$APK"
+          sha256sum "$APK"
+      - name: Publish signed release artifact
         uses: actions/upload-artifact@v4
         with:
-          name: JASSIM-Android-emulator-diagnostics
-          path: ${{ runner.temp }}/jassim-emulator-diagnostics.txt
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Verify APK package
-        run: |
-          python - <<'PY'
-          import hashlib
-          import zipfile
-          from pathlib import Path
-
-          apk = Path("app/build/outputs/apk/debug/app-debug.apk")
-          if not apk.is_file() or apk.stat().st_size < 10240:
-              raise SystemExit("APK is missing or unexpectedly small")
-          with zipfile.ZipFile(apk) as archive:
-              bad_entry = archive.testzip()
-              if bad_entry:
-                  raise SystemExit(f"Corrupt APK entry: {bad_entry}")
-              names = set(archive.namelist())
-              required = {"AndroidManifest.xml", "classes.dex"}
-              missing = required - names
-              if missing:
-                  raise SystemExit(f"APK is missing required entries: {sorted(missing)}")
-          digest = hashlib.sha256(apk.read_bytes()).hexdigest()
-          print(f"Verified APK: {apk.stat().st_size} bytes")
-          print(f"SHA-256: {digest}")
-          PY
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: JASSIM-AI-debug-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: JASSIM-AI-signed-release-APK
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+          retention-days: 30

@@ -14,8 +14,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     OLLAMA_MAX_LOADED_MODELS=1
 
 WORKDIR /app
-COPY backend/ /app/
 
+# Keep expensive runtime installation independent of backend source changes.
+# This allows BuildKit to reuse the Ollama/Python dependency layer on code-only commits.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends bash ca-certificates curl zstd \
     && curl -fsSL https://ollama.com/install.sh | sh \
@@ -23,9 +24,11 @@ RUN apt-get update \
     && useradd --system --uid 10001 --create-home jassim \
     && useradd --system --uid 10002 --create-home ollama \
     && mkdir -p /data \
-    && chown -R jassim:jassim /app /data \
     && apt-get purge -y --auto-remove curl \
     && rm -rf /var/lib/apt/lists/*
+
+COPY backend/ /app/
+RUN chown -R jassim:jassim /app /data
 
 USER root
 EXPOSE 8787

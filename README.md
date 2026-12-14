@@ -91,6 +91,17 @@ For a restartable private API + Ollama stack on an always-on Linux host, use the
 
 A temporary tunnel is not permanent hosting. For always-on access, deploy the API behind a stable HTTPS domain on an always-on machine that can run the selected model. Free hosting may sleep, limit CPU/RAM, or lack a GPU.
 
+## Signed Android release (opt-in)
+
+The default workflow produces a **debug APK** only. A signed release is intentionally disabled unless the repository owner opts in:
+
+1. Create or use an Android upload keystore and store its Base64-encoded bytes as the repository Actions secret `ANDROID_KEYSTORE_BASE64`.
+2. Add the secrets `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`.
+3. Set the repository Actions variable `ENABLE_SIGNED_RELEASE` to `true`.
+4. Run the **Build JASSIM AI APK** workflow manually with `workflow_dispatch`.
+
+The release job runs only after the normal backend, APK, and emulator validation job succeeds. It verifies the APK signature and uploads `JASSIM-AI-signed-release-APK`. Never commit a keystore, password, or signing secret. If the owner has not configured these values, the project remains on debug builds; no unsigned APK is labelled as a release.
+
 ## Android build
 
 The repository's GitHub Actions workflow runs backend integration/security tests, builds `app/build/outputs/apk/debug/app-debug.apk`, installs and launches it in an Android API 35 emulator, verifies the APK archive, and uploads it as the `JASSIM-AI-debug-APK` artifact. Download the artifact only from a successful Actions run. The emulator smoke test verifies installation and foreground launch; it does not prove a live Ollama generation on the production server.
