@@ -52,7 +52,7 @@ def normalize_plan(payload):
     if isinstance(payload, str):
         raw = payload.strip()
         if raw.startswith("```"):
-            raw = re.sub(r"^\`\`\`(?:json)?\\s*|\\s*\`\`\`$", "", raw, flags=re.I)
+            raw = re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", raw, flags=re.I)
         try:
             payload = json.loads(raw)
         except (TypeError, json.JSONDecodeError) as exc:
@@ -73,15 +73,17 @@ def normalize_plan(payload):
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,24}", step_id) or step_id in seen:
             raise ValueError("invalid_or_duplicate_step_id")
         seen.add(step_id)
+        title = _text(item.get("title"), "step_title", 160)
+        description = _text(item.get("description", ""), "step_description", 700, required=False)
         agent = item.get("agent", "general")
         tool = item.get("tool", "none")
         risk = item.get("risk", "medium")
         approval = item.get("approval", "confirm")
-        if agent not in ALLOWED_AGENTS:
+        if not isinstance(agent, str) or agent not in ALLOWED_AGENTS:
             raise ValueError("invalid_agent")
-        if not isinstance(tool, str) or not re.fullmatch(r"[a-z][a-z0-9_.-]{0,63}|none", tool):
+        if not isinstance(tool, str) or not re.fullmatch(r"(?:[a-z][a-z0-9_.-]{0,63}|none)", tool):
             raise ValueError("invalid_tool_id")
-        if risk not in RISK_LEVELS or approval not in APPROVAL_POLICIES:
+        if not isinstance(risk, str) or not isinstance(approval, str) or risk not in RISK_LEVELS or approval not in APPROVAL_POLICIES:
             raise ValueError("invalid_policy")
         criteria = item.get("acceptance_criteria", [])
         if not isinstance(criteria, list) or len(criteria) > 8:
@@ -92,7 +94,7 @@ def normalize_plan(payload):
             r"\b(delete|drop|destroy|publish|deploy|release|purchase|payment|transfer|"
             r"credential|secret|password|production|permission)\b|"
             r"(حذف|مسح|نشر|إطلاق|دفع|شراء|تحويل|كلمة مرور|سر|صلاحيات|إنتاج)",
-            " ".join([item.get("title", ""), item.get("description", ""), tool]),
+            " ".join([title, description, tool]),
             re.I,
         ))
         if sensitive and approval == "automatic":
@@ -101,8 +103,8 @@ def normalize_plan(payload):
                 risk = "medium"
         normalized_steps.append({
             "id": step_id,
-            "title": _text(item.get("title"), "step_title", 160),
-            "description": _text(item.get("description", ""), "step_description", 700, required=False),
+            "title": title,
+            "description": description,
             "agent": agent,
             "tool": tool,
             "risk": risk,
