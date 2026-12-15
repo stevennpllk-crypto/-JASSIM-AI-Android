@@ -60,7 +60,7 @@ def read_config():
     )
     lease_seconds = max(30, min(int(os.environ.get("ASTRA_LEASE_SECONDS", "180")), 600))
     poll_seconds = max(5, min(float(os.environ.get("ASTRA_POLL_SECONDS", "15")), 60))
-    timeout_seconds = max(30, min(int(os.environ.get("ASTRA_MODEL_TIMEOUT", "300")), 600))
+    timeout_seconds = max(30, min(int(os.environ.get("ASTRA_MODEL_TIMEOUT", "300")), 1800))
     return {
         "role": role, "agent_id": agent_id, "token": token,
         "api_url": api_url, "lease_seconds": lease_seconds, "poll_seconds": poll_seconds,
