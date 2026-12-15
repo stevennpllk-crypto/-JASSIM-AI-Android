@@ -75,17 +75,13 @@ The worker does not execute model-generated shell commands, run generated source
 
 ## Optional PostgreSQL + worker deployment
 
-The overlay adds PostgreSQL and one worker container per role. On a Linux host that already has Docker and sufficient CPU/RAM/GPU resources:
+The full production stack is documented in [PRODUCTION-OPERATIONS.md](PRODUCTION-OPERATIONS.md). It combines the base API/Ollama services, PostgreSQL, Caddy-managed HTTPS, and four worker containers under the opt-in `workers` Compose profile.
 
-1. Configure the base JASSIM settings in a private .env file (JASSIM_API_TOKEN, JASSIM_CORS_ORIGIN, and a URL-safe POSTGRES_PASSWORD).
-2. Create a JASSIM account and obtain that account's Bearer session token. Put it in ASTRA_WORKER_TOKEN. The account that creates tasks must be the same account the workers use, because tasks are owner-scoped.
-3. Start the services with the following command:
+Start the API and database first. Register a JASSIM account over HTTPS, save that account's session token as `ASTRA_WORKER_TOKEN` in the private `.env.production` file, then explicitly start the worker profile. The worker containers are not started by the default Compose command. This avoids starting workers with missing credentials.
 
-    docker compose -f docker-compose.yml -f docker-compose.astra.yml up -d --build
+The PostgreSQL data volume persists tasks and lifecycle events. The deployment guide includes tested Compose validation, backup and restore scripts, secret requirements, DNS/TLS setup, and readiness checks. Never commit `.env.production`, worker session tokens, database dumps, or private keys.
 
-The overlay maps the Postgres volume persistently and points the API to it using DATABASE_URL. Never commit .env or place session tokens in source control. Do not expose PostgreSQL or ADB directly to the public internet. This configuration file does not provision a host or database automatically; it only describes containers to run on infrastructure you already control.
-
-The four containers are optional and should only be started when a persistent host with enough memory is available. The API still limits actual model inference using JASSIM_MAX_CONCURRENT and JASSIM_QUEUE_TIMEOUT. Raising concurrency does not create more GPU memory and must be validated with workload tests first.
+The model inference queue remains bounded. Four worker containers do not imply four concurrent model generations; raise `JASSIM_MAX_CONCURRENT` only after measuring the actual host's RAM/VRAM, throughput, and failure rates.
 
 ## Device-control integration boundary
 
