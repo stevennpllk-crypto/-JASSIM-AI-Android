@@ -24,6 +24,7 @@ All routes require the same authenticated Bearer session used by the JASSIM API.
 | GET | `/api/astra/tasks/{task_id}` | Task details and event history |
 | POST | `/api/astra/tasks` | Create a queued task |
 | POST | `/api/astra/claim` | Claim the next task matching a worker role |
+| POST | `/api/astra/infer` | Run a bounded generation through the shared private Ollama queue |
 | POST | `/api/astra/heartbeat` | Renew a task lease |
 | POST | `/api/astra/complete` | Submit a result and complete a task |
 | POST | `/api/astra/fail` | Fail a task; retry while attempts remain |
@@ -89,3 +90,8 @@ The four containers are optional and should only be started when a persistent ho
 ## Device-control integration boundary
 
 jassim-cloud-android remains the separate Android device-control adapter. It uses real ADB and currently keeps sessions in memory. It needs a Linux host with working KVM/Binder or a connected Android device. Astra v1 does not yet invoke the Android adapter, create virtual machines, or stream device screens. Linking a worker to a real execution environment is a later, explicitly permissioned integration.
+
+
+## Mobile dashboard
+
+The Arabic dashboard now includes a Centre Astra view. It uses the account session already held by the JASSIM dashboard to show queue counts, registered worker roles, task history, task results, task creation, and cancellation. The view reads only the signed-in user's Astra records. It does not show workers as online until their process has polled the API and registered a recent heartbeat.
