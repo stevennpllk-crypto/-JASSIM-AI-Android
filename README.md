@@ -122,3 +122,10 @@ Enable GitHub Pages for this repository and choose GitHub Actions as the deploym
 ## Private inference policy
 
 JASSIM AI uses exactly one inference engine: the Ollama model running in the private deployment stack. The backend contains no hosted LLM fallback, no public-provider ranking or probing, and no external image-inference integration. If the private model is unavailable, chat returns HTTP 503 and the message is not forwarded to another service. Image generation remains unavailable until an image model is implemented and hosted within the same private infrastructure.
+
+
+## Astra Core v1 — Cloud Work Orchestration
+
+The repository now includes an initial database-backed orchestration layer for a future cloud-computing workspace. Astra Core provides a persistent task queue, four logical worker roles (planner, engineer, reviewer, researcher), PostgreSQL-safe task claiming with `SKIP LOCKED`, expiring leases, token-checked heartbeats/completion, retries, cancellation, and user-scoped task history. See [docs/ASTRA-CORE.md](docs/ASTRA-CORE.md) for the API and operational boundaries.
+
+Important: the four roles are not four live AI agents yet. No GPU cluster or permanent cloud host is provisioned by this code. PostgreSQL coordination requires `DATABASE_URL` plus psycopg and a real database; SQLite remains the local development fallback. The new backend tests exercise the SQLite lifecycle. PostgreSQL concurrency still requires a live integration test.
