@@ -11,6 +11,7 @@ import json
 import os
 import secrets
 import sqlite3
+import threading
 import time
 import uuid
 from datetime import datetime, timezone
@@ -74,13 +75,16 @@ class AstraCore:
         self.connection_factory = connection_factory or storage.connect
         self.backend = backend or storage.backend_name()
         self._schema_ready = False
+        self._schema_lock = threading.Lock()
 
     def _connect(self):
         db = self.connection_factory()
         if not self._schema_ready:
             try:
-                self._ensure_schema(db)
-                self._schema_ready = True
+                with self._schema_lock:
+                    if not self._schema_ready:
+                        self._ensure_schema(db)
+                        self._schema_ready = True
             except Exception:
                 db.close()
                 raise
@@ -389,13 +393,15 @@ class AstraCore:
 
     def _check_lease(self, db, owner, task_id, agent_id, lease_token):
         agent = self._validate_agent(agent_id)
+        suffix = " FOR UPDATE" if self.backend == "postgresql" else ""
         task = db.execute(
-            """SELECT lease_token_hash,status,assigned_agent,attempts,max_attempts
-               FROM astra_tasks WHERE owner_id=? AND id=?""",
+            """SELECT lease_token_hash,status,assigned_agent,attempts,max_attempts,lease_expires_at
+               FROM astra_tasks WHERE owner_id=? AND id=?""" + suffix,
             (owner, str(task_id)),
         ).fetchone()
         supplied = hashlib.sha256(str(lease_token or "").encode("utf-8")).hexdigest()
-        if not task or task[1] != "running" or task[2] != agent or not task[0] or not hmac.compare_digest(task[0], supplied):
+        expired = not task or task[5] is None or float(task[5]) <= time.time()
+        if expired or task[1] != "running" or task[2] != agent or not task[0] or not hmac.compare_digest(task[0], supplied):
             raise AstraError("INVALID_LEASE_TOKEN", "حجز المهمة غير صالح أو انتهت صلاحيته.")
         return agent, int(task[3]), int(task[4])
 
@@ -407,7 +413,7 @@ class AstraCore:
             raise AstraError("INVALID_LEASE", "مدة الحجز غير صالحة.")
         db = self._connect()
         try:
-            db.execute("BEGIN")
+            db.execute("BEGIN" if self.backend == "postgresql" else "BEGIN IMMEDIATE")
             agent, _, _ = self._check_lease(db, owner, task_id, agent_id, lease_token)
             expires = time.time() + lease
             db.execute(
@@ -458,7 +464,7 @@ class AstraCore:
         safe_error = str(error_message or "worker_failed").replace("\x00", "")[:500]
         db = self._connect()
         try:
-            db.execute("BEGIN")
+            db.execute("BEGIN" if self.backend == "postgresql" else "BEGIN IMMEDIATE")
             agent, attempts, max_attempts = self._check_lease(db, owner, task_id, agent_id, lease_token)
             state = "queued" if attempts < max_attempts else "failed"
             db.execute(
@@ -482,7 +488,7 @@ class AstraCore:
         owner = self._require_owner(owner_id)
         db = self._connect()
         try:
-            db.execute("BEGIN")
+            db.execute("BEGIN" if self.backend == "postgresql" else "BEGIN IMMEDIATE")
             row = db.execute(
                 "SELECT status FROM astra_tasks WHERE owner_id=? AND id=?",
                 (owner, str(task_id)),
