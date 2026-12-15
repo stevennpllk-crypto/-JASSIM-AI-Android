@@ -59,14 +59,17 @@
     const statusEl=$("astraMessage"),agentsEl=$("astraAgents"),tasksEl=$("astraTasks");
     statusEl.textContent="جارٍ تحميل حالة Astra…";
     try{
-      const [statusData,agentsData,tasksData]=await Promise.all([
-        request("/api/astra/status"),request("/api/astra/agents"),request("/api/astra/tasks?limit=50")
+      const [statusData,agentsData,tasksData,healthData]=await Promise.all([
+        request("/api/astra/status"),request("/api/astra/agents"),request("/api/astra/tasks?limit=50"),request("/health")
       ]);
       const counts=statusData.task_counts||{};
       $("astraStorage").textContent=statusData.storage||"غير معروف";
       $("astraQueued").textContent=counts.queued??0;
       $("astraRunning").textContent=counts.running??0;
       $("astraAgentsCount").textContent=statusData.registered_agents_seen_90s??0;
+      $("astraOllama").textContent=healthData.ollama_reachable?"متصل":"غير متصل";
+      $("astraModel").textContent=healthData.model_ready?(healthData.model||"متاح"):"غير جاهز";
+      $("astraModelDetail").textContent=healthData.model_loaded?"محمل في الذاكرة":(healthData.model_ready?"متاح ولم يُحمّل بعد":"غير موجود على الخادم");
       agentsEl.replaceChildren();
       (agentsData.roles||[]).forEach(role=>{
         const worker=(agentsData.registered_workers||[]).find(x=>x.role===role.id);
