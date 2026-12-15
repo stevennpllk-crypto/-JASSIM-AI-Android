@@ -440,7 +440,7 @@ class AstraCore:
             raise AstraError("RESULT_TOO_LARGE", "نتيجة المهمة أكبر من الحد المسموح.")
         db = self._connect()
         try:
-            db.execute("BEGIN")
+            db.execute("BEGIN" if self.backend == "postgresql" else "BEGIN IMMEDIATE")
             agent, _, _ = self._check_lease(db, owner, task_id, agent_id, lease_token)
             db.execute(
                 """UPDATE astra_tasks SET status='completed',result_json=?,error_message=NULL,
