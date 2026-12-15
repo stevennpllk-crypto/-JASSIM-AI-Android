@@ -70,9 +70,10 @@
       agentsEl.replaceChildren();
       (agentsData.roles||[]).forEach(role=>{
         const worker=(agentsData.registered_workers||[]).find(x=>x.role===role.id);
+        const isOnline=!!worker&&Number.isFinite(Number(worker.last_seen))&&(Date.now()/1000-Number(worker.last_seen)<=90);
         const row=astraElement("div","astra-agent");
         const name=astraElement("strong","",role.id+" · "+role.description);
-        const state=astraElement("span",worker?"worker-state online":"worker-state",worker?(worker.status==="busy"?"مشغول": "متصل"):"غير متصل");
+        const state=astraElement("span",isOnline?"worker-state online":"worker-state",isOnline?(worker.status==="busy"?"مشغول": "متصل"):"غير متصل");
         row.append(name,state);agentsEl.appendChild(row);
       });
       tasksEl.replaceChildren();
