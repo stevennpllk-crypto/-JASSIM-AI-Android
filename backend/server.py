@@ -81,6 +81,7 @@ DB_LOCK = threading.Lock()
 RATE_LOCK = threading.Lock()
 RATE_BUCKETS = {}
 RATE_LIMIT = int(os.environ.get("JASSIM_RATE_LIMIT_PER_MINUTE", "20"))
+ASTRA_RATE_LIMIT = max(30, min(int(os.environ.get("ASTRA_RATE_LIMIT_PER_MINUTE", "120")), 500))
 RATE_WINDOW = 60
 OLLAMA_MAX_CONCURRENT = max(1, min(int(os.environ.get("JASSIM_MAX_CONCURRENT", "1")), 4))
 OLLAMA_QUEUE_TIMEOUT = max(5, min(int(os.environ.get("JASSIM_QUEUE_TIMEOUT", "180")), 600))
@@ -813,6 +814,22 @@ class Handler(BaseHTTPRequestHandler):
                     RATE_BUCKETS.pop(key, None)
             return False
 
+    def astra_rate_limited(self, identity):
+        """Separate bounded budget for workers, heartbeats, and task polling."""
+        now = time.time()
+        client = "astra:user:" + str(identity["user_id"])
+        with RATE_LOCK:
+            hits = [stamp for stamp in RATE_BUCKETS.get(client, []) if now - stamp < RATE_WINDOW]
+            if len(hits) >= ASTRA_RATE_LIMIT:
+                RATE_BUCKETS[client] = hits
+                return True
+            hits.append(now)
+            RATE_BUCKETS[client] = hits
+            if len(RATE_BUCKETS) > 5000:
+                for key in list(RATE_BUCKETS)[:1000]:
+                    RATE_BUCKETS.pop(key, None)
+            return False
+
     def do_OPTIONS(self):
         self.send_response(204)
         self.send_header("Allow", "GET, HEAD, POST, DELETE, OPTIONS")
@@ -846,7 +863,7 @@ class Handler(BaseHTTPRequestHandler):
         if not identity:
             self.send_json(401, {"error": "unauthorized"})
             return
-        if self.rate_limited(identity):
+        if self.astra_rate_limited(identity):
             self.send_json(429, {"error": "rate_limit_exceeded", "retry_after_seconds": 60})
             return
         try:
@@ -886,7 +903,7 @@ class Handler(BaseHTTPRequestHandler):
         if not identity:
             self.send_json(401, {"error": "unauthorized"})
             return
-        if self.rate_limited(identity):
+        if self.astra_rate_limited(identity):
             self.send_json(429, {"error": "rate_limit_exceeded", "retry_after_seconds": 60})
             return
         try:
@@ -899,6 +916,20 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": "json_object_required"})
                 return
             owner = identity["user_id"]
+            if request_path == "/api/astra/infer":
+                prompt = str(body.get("prompt") or "")
+                if not prompt.strip() or len(prompt) > 30000:
+                    self.send_json(400, {"error": "invalid_prompt"})
+                    return
+                answer, engine = generate_answer([{"role": "user", "content": prompt}])
+                if engine != "ollama":
+                    self.send_json(503, {
+                        "error": "private_model_busy" if engine == "busy" else "private_model_unavailable",
+                        "retry_after_seconds": 5 if engine == "busy" else 30,
+                    })
+                    return
+                self.send_json(200, {"answer": answer, "engine": engine, "model": OLLAMA_MODEL})
+                return
             if request_path == "/api/astra/tasks":
                 task = ASTRA_CORE.create_task(
                     owner, body.get("title"), body.get("description", ""),
@@ -1088,7 +1119,7 @@ class Handler(BaseHTTPRequestHandler):
             if not identity:
                 self.send_json(401, {"error": "unauthorized"})
                 return
-            if self.rate_limited(identity):
+            if self.astra_rate_limited(identity):
                 self.send_json(429, {"error": "rate_limit_exceeded", "retry_after_seconds": 60})
                 return
             task_id = parsed.path[len("/api/astra/tasks/"):]
