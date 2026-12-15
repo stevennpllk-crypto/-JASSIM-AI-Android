@@ -185,8 +185,8 @@ jobs:
           fi
 
       - name: Android Emulator install and launch smoke test
-        continue-on-error: true
-        timeout-minutes: 25
+        if: ${{ steps.kvm.outputs.available == 'true' }}
+        timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -194,10 +194,14 @@ jobs:
           arch: x86_64
           profile: pixel_2
           emulator-boot-timeout: 900
-          disable-linux-hw-accel: ${{ steps.kvm.outputs.available != 'true' }}
+          disable-linux-hw-accel: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash "$GITHUB_WORKSPACE/.github/scripts/emulator-smoke.sh"
+
+      - name: Explain emulator smoke-test limitation
+        if: ${{ steps.kvm.outputs.available != 'true' }}
+        run: echo "::warning::Android emulator smoke test was skipped because this runner has no KVM. APK build and integrity checks continue; no emulator launch is claimed."
 
       - name: Collect emulator diagnostics
         if: always()
