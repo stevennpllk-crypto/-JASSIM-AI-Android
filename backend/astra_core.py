@@ -489,8 +489,9 @@ class AstraCore:
         db = self._connect()
         try:
             db.execute("BEGIN" if self.backend == "postgresql" else "BEGIN IMMEDIATE")
+            suffix = " FOR UPDATE" if self.backend == "postgresql" else ""
             row = db.execute(
-                "SELECT status FROM astra_tasks WHERE owner_id=? AND id=?",
+                "SELECT status FROM astra_tasks WHERE owner_id=? AND id=?" + suffix,
                 (owner, str(task_id)),
             ).fetchone()
             if not row:
