@@ -63,6 +63,20 @@ jobs:
       - name: Test self-hosted backend
         run: python -m unittest discover -s backend -p 'test_*.py' -v
 
+      - name: Validate production Compose overlays
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+          JASSIM_API_TOKEN: ci-only-api-token
+          JASSIM_DOMAIN: ai.example.com
+          JASSIM_CORS_ORIGIN: https://stevennpllk-crypto.github.io
+          ASTRA_WORKER_TOKEN: ci-only-session-token
+        run: |
+          docker compose --env-file .env.production.example \
+            -f docker-compose.yml \
+            -f docker-compose.astra.yml \
+            -f docker-compose.edge.yml config --quiet
+          bash -n scripts/backup-postgres.sh scripts/restore-postgres.sh
+
       - name: Build private Ollama runtime image
         run: docker build --pull -t jassim-ai:ci .
 
