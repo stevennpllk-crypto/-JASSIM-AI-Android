@@ -16,6 +16,7 @@ except ImportError:  # pragma: no cover - exercised only in PostgreSQL CI
     psycopg = None
 
 from astra_core import AstraCore
+import storage
 
 
 DATABASE_URL = os.environ.get("ASTRA_TEST_DATABASE_URL", "").strip()
@@ -26,7 +27,7 @@ class AstraPostgresTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.core = AstraCore(
-            connection_factory=lambda: psycopg.connect(DATABASE_URL, connect_timeout=10),
+            connection_factory=lambda: storage.PostgresConnection(psycopg.connect(DATABASE_URL, connect_timeout=10)),
             backend="postgresql",
         )
         cls.owner = "pg-test-" + uuid.uuid4().hex
