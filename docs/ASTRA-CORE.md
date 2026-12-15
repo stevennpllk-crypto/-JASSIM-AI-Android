@@ -62,3 +62,30 @@ The four roles are currently scheduling identities, not four active model instan
 ## Verification
 
 `backend/test_astra_core.py` covers the SQLite lifecycle: role definitions, create/claim/heartbeat/complete, lease-token enforcement, expired lease rejection, user isolation, retries, cancellation, and status counts. PostgreSQL's `SKIP LOCKED` path requires an actual PostgreSQL integration test before it can be considered verified on a live database.
+
+
+## Worker runtime
+
+The file backend/astra_worker.py is the first worker process. It uses the task lease API, renews its lease while working, and submits a result or a retryable failure. Its four roles are started as separate containers by the optional docker-compose.astra.yml overlay.
+
+All workers call the authenticated POST /api/astra/infer endpoint on the JASSIM API. That endpoint uses the existing private Ollama generation path and its shared semaphore/queue; workers do not connect to Ollama directly, so they cannot bypass the server's configured concurrency limit. The default remains one simultaneous model generation. Four containers therefore mean four independent role workers, not four simultaneous GPU generations.
+
+The worker does not execute model-generated shell commands, run generated source code, download arbitrary files, or call tools. The current v1 result is a model-produced proposal/report only. Actual code changes still require a separately permissioned executor and review workflow.
+
+## Optional PostgreSQL + worker deployment
+
+The overlay adds PostgreSQL and one worker container per role. On a Linux host that already has Docker and sufficient CPU/RAM/GPU resources:
+
+1. Configure the base JASSIM settings in a private .env file (JASSIM_API_TOKEN, JASSIM_CORS_ORIGIN, and a URL-safe POSTGRES_PASSWORD).
+2. Create a JASSIM account and obtain that account's Bearer session token. Put it in ASTRA_WORKER_TOKEN. The account that creates tasks must be the same account the workers use, because tasks are owner-scoped.
+3. Start the services with the following command:
+
+    docker compose -f docker-compose.yml -f docker-compose.astra.yml up -d --build
+
+The overlay maps the Postgres volume persistently and points the API to it using DATABASE_URL. Never commit .env or place session tokens in source control. Do not expose PostgreSQL or ADB directly to the public internet. This configuration file does not provision a host or database automatically; it only describes containers to run on infrastructure you already control.
+
+The four containers are optional and should only be started when a persistent host with enough memory is available. The API still limits actual model inference using JASSIM_MAX_CONCURRENT and JASSIM_QUEUE_TIMEOUT. Raising concurrency does not create more GPU memory and must be validated with workload tests first.
+
+## Device-control integration boundary
+
+jassim-cloud-android remains the separate Android device-control adapter. It uses real ADB and currently keeps sessions in memory. It needs a Linux host with working KVM/Binder or a connected Android device. Astra v1 does not yet invoke the Android adapter, create virtual machines, or stream device screens. Linking a worker to a real execution environment is a later, explicitly permissioned integration.
