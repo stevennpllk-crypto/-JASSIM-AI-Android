@@ -25,6 +25,7 @@ services:
       JASSIM_REQUEST_TIMEOUT: ${JASSIM_REQUEST_TIMEOUT:-600}
 
   astra-planner:
+    profiles: ["workers"]
     build: .
     container_name: astra-planner
     command: ["python", "astra_worker.py"]
@@ -43,7 +44,7 @@ services:
         condition: service_healthy
     environment:
       ASTRA_API_URL: http://jassim-api:8787
-      ASTRA_WORKER_TOKEN: ${ASTRA_WORKER_TOKEN:?Set ASTRA_WORKER_TOKEN to a JASSIM account session token}
+      ASTRA_WORKER_TOKEN: ${ASTRA_WORKER_TOKEN:-}
       ASTRA_AGENT_ID: planner-01
       ASTRA_AGENT_ROLE: planner
       ASTRA_POLL_SECONDS: ${ASTRA_POLL_SECONDS:-15}
@@ -51,6 +52,7 @@ services:
       ASTRA_MODEL_TIMEOUT: ${ASTRA_MODEL_TIMEOUT:-1500}
 
   astra-engineer:
+    profiles: ["workers"]
     build: .
     container_name: astra-engineer
     command: ["python", "astra_worker.py"]
@@ -69,7 +71,7 @@ services:
         condition: service_healthy
     environment:
       ASTRA_API_URL: http://jassim-api:8787
-      ASTRA_WORKER_TOKEN: ${ASTRA_WORKER_TOKEN:?Set ASTRA_WORKER_TOKEN to a JASSIM account session token}
+      ASTRA_WORKER_TOKEN: ${ASTRA_WORKER_TOKEN:-}
       ASTRA_AGENT_ID: engineer-01
       ASTRA_AGENT_ROLE: engineer
       ASTRA_POLL_SECONDS: ${ASTRA_POLL_SECONDS:-15}
@@ -77,6 +79,7 @@ services:
       ASTRA_MODEL_TIMEOUT: ${ASTRA_MODEL_TIMEOUT:-1500}
 
   astra-reviewer:
+    profiles: ["workers"]
     build: .
     container_name: astra-reviewer
     command: ["python", "astra_worker.py"]
@@ -95,7 +98,7 @@ services:
         condition: service_healthy
     environment:
       ASTRA_API_URL: http://jassim-api:8787
-      ASTRA_WORKER_TOKEN: ${ASTRA_WORKER_TOKEN:?Set ASTRA_WORKER_TOKEN to a JASSIM account session token}
+      ASTRA_WORKER_TOKEN: ${ASTRA_WORKER_TOKEN:-}
       ASTRA_AGENT_ID: reviewer-01
       ASTRA_AGENT_ROLE: reviewer
       ASTRA_POLL_SECONDS: ${ASTRA_POLL_SECONDS:-15}
@@ -103,6 +106,7 @@ services:
       ASTRA_MODEL_TIMEOUT: ${ASTRA_MODEL_TIMEOUT:-1500}
 
   astra-researcher:
+    profiles: ["workers"]
     build: .
     container_name: astra-researcher
     command: ["python", "astra_worker.py"]
@@ -121,7 +125,7 @@ services:
         condition: service_healthy
     environment:
       ASTRA_API_URL: http://jassim-api:8787
-      ASTRA_WORKER_TOKEN: ${ASTRA_WORKER_TOKEN:?Set ASTRA_WORKER_TOKEN to a JASSIM account session token}
+      ASTRA_WORKER_TOKEN: ${ASTRA_WORKER_TOKEN:-}
       ASTRA_AGENT_ID: researcher-01
       ASTRA_AGENT_ROLE: researcher
       ASTRA_POLL_SECONDS: ${ASTRA_POLL_SECONDS:-15}
