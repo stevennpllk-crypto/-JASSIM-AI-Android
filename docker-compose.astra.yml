@@ -29,6 +29,13 @@ services:
     container_name: astra-planner
     command: ["python", "astra_worker.py"]
     restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
     depends_on:
       jassim-api:
         condition: service_healthy
@@ -48,6 +55,13 @@ services:
     container_name: astra-engineer
     command: ["python", "astra_worker.py"]
     restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
     depends_on:
       jassim-api:
         condition: service_healthy
@@ -67,6 +81,13 @@ services:
     container_name: astra-reviewer
     command: ["python", "astra_worker.py"]
     restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
     depends_on:
       jassim-api:
         condition: service_healthy
@@ -86,6 +107,13 @@ services:
     container_name: astra-researcher
     command: ["python", "astra_worker.py"]
     restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
     depends_on:
       jassim-api:
         condition: service_healthy
