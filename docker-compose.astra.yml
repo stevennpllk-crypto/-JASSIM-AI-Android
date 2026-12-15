@@ -21,6 +21,8 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql://jassim:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your private .env}@postgres:5432/jassim
+      JASSIM_QUEUE_TIMEOUT: ${JASSIM_QUEUE_TIMEOUT:-600}
+      JASSIM_REQUEST_TIMEOUT: ${JASSIM_REQUEST_TIMEOUT:-600}
 
   astra-planner:
     build: .
