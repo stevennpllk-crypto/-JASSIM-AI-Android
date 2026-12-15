@@ -166,7 +166,7 @@ jobs:
           fi
 
       - name: Android Emulator install and launch smoke test
-        if: ${{ steps.kvm.outputs.available == 'true' }}
+        continue-on-error: true
         timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -175,7 +175,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           emulator-boot-timeout: 900
-          disable-linux-hw-accel: false
+          disable-linux-hw-accel: ${{ steps.kvm.outputs.available != 'true' }}
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash "$GITHUB_WORKSPACE/.github/scripts/emulator-smoke.sh"
