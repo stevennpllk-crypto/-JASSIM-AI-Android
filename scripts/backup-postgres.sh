@@ -24,7 +24,7 @@ docker compose --env-file "$ENV_FILE" \
 
 test -s "$output"
 chmod 600 "$output"
-sha256sum "$output" > "$output.sha256"
+(cd "$BACKUP_DIR" && sha256sum "$(basename "$output")" > "$(basename "$output").sha256")
 chmod 600 "$output.sha256"
 echo "PostgreSQL backup created: $output"
 echo "Checksum: $output.sha256"
