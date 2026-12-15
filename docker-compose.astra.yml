@@ -1,0 +1,102 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: astra-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: jassim
+      POSTGRES_USER: jassim
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your private .env}
+    volumes:
+      - astra-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jassim -d jassim"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  jassim-api:
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://jassim:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your private .env}@postgres:5432/jassim
+
+  astra-planner:
+    build: .
+    container_name: astra-planner
+    command: ["python", "astra_worker.py"]
+    restart: unless-stopped
+    depends_on:
+      jassim-api:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    environment:
+      ASTRA_API_URL: http://jassim-api:8787
+      ASTRA_WORKER_TOKEN: ${ASTRA_WORKER_TOKEN:?Set ASTRA_WORKER_TOKEN to a JASSIM account session token}
+      ASTRA_AGENT_ID: planner-01
+      ASTRA_AGENT_ROLE: planner
+      ASTRA_POLL_SECONDS: ${ASTRA_POLL_SECONDS:-15}
+      ASTRA_LEASE_SECONDS: ${ASTRA_LEASE_SECONDS:-600}
+      ASTRA_MODEL_TIMEOUT: ${ASTRA_MODEL_TIMEOUT:-480}
+
+  astra-engineer:
+    build: .
+    container_name: astra-engineer
+    command: ["python", "astra_worker.py"]
+    restart: unless-stopped
+    depends_on:
+      jassim-api:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    environment:
+      ASTRA_API_URL: http://jassim-api:8787
+      ASTRA_WORKER_TOKEN: ${ASTRA_WORKER_TOKEN:?Set ASTRA_WORKER_TOKEN to a JASSIM account session token}
+      ASTRA_AGENT_ID: engineer-01
+      ASTRA_AGENT_ROLE: engineer
+      ASTRA_POLL_SECONDS: ${ASTRA_POLL_SECONDS:-15}
+      ASTRA_LEASE_SECONDS: ${ASTRA_LEASE_SECONDS:-600}
+      ASTRA_MODEL_TIMEOUT: ${ASTRA_MODEL_TIMEOUT:-480}
+
+  astra-reviewer:
+    build: .
+    container_name: astra-reviewer
+    command: ["python", "astra_worker.py"]
+    restart: unless-stopped
+    depends_on:
+      jassim-api:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    environment:
+      ASTRA_API_URL: http://jassim-api:8787
+      ASTRA_WORKER_TOKEN: ${ASTRA_WORKER_TOKEN:?Set ASTRA_WORKER_TOKEN to a JASSIM account session token}
+      ASTRA_AGENT_ID: reviewer-01
+      ASTRA_AGENT_ROLE: reviewer
+      ASTRA_POLL_SECONDS: ${ASTRA_POLL_SECONDS:-15}
+      ASTRA_LEASE_SECONDS: ${ASTRA_LEASE_SECONDS:-600}
+      ASTRA_MODEL_TIMEOUT: ${ASTRA_MODEL_TIMEOUT:-480}
+
+  astra-researcher:
+    build: .
+    container_name: astra-researcher
+    command: ["python", "astra_worker.py"]
+    restart: unless-stopped
+    depends_on:
+      jassim-api:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    environment:
+      ASTRA_API_URL: http://jassim-api:8787
+      ASTRA_WORKER_TOKEN: ${ASTRA_WORKER_TOKEN:?Set ASTRA_WORKER_TOKEN to a JASSIM account session token}
+      ASTRA_AGENT_ID: researcher-01
+      ASTRA_AGENT_ROLE: researcher
+      ASTRA_POLL_SECONDS: ${ASTRA_POLL_SECONDS:-15}
+      ASTRA_LEASE_SECONDS: ${ASTRA_LEASE_SECONDS:-600}
+      ASTRA_MODEL_TIMEOUT: ${ASTRA_MODEL_TIMEOUT:-480}
+
+volumes:
+  astra-postgres-data:
