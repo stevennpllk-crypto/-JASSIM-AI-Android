@@ -18,10 +18,16 @@ if [[ "${CONFIRM_RESTORE:-}" != "YES" ]]; then
   exit 3
 fi
 if [[ -f "$BACKUP_FILE.sha256" ]]; then
-  sha256sum --check "$BACKUP_FILE.sha256"
+  (cd "$(dirname "$BACKUP_FILE")" && sha256sum --check "$(basename "$BACKUP_FILE").sha256")
 fi
 
 cd "$ROOT"
+docker compose --profile workers --env-file "$ENV_FILE" \
+  -f docker-compose.yml \
+  -f docker-compose.astra.yml \
+  -f docker-compose.edge.yml \
+  stop astra-planner astra-engineer astra-reviewer astra-researcher || true
+
 docker compose --env-file "$ENV_FILE" \
   -f docker-compose.yml \
   -f docker-compose.astra.yml \
