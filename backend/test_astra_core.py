@@ -72,6 +72,19 @@ class AstraCoreTests(unittest.TestCase):
             )
         self.assertEqual(expired.exception.code, "INVALID_LEASE_TOKEN")
 
+    def test_two_workers_cannot_claim_the_same_sqlite_task(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        task = self.core.create_task("user-1", "Single claim", role="engineer")
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(
+                lambda agent: self.core.claim_task("user-1", agent, "engineer"),
+                ["engineer-a", "engineer-b"],
+            ))
+        claimed = [item for item in results if item is not None]
+        self.assertEqual(len(claimed), 1)
+        self.assertEqual(claimed[0]["task"]["id"], task["id"])
+
     def test_tasks_are_isolated_by_owner(self):
         task = self.core.create_task("user-1", "Private task", role="any")
         self.assertIsNone(self.core.get_task("user-2", task["id"]))
