@@ -1,0 +1,21 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      JASSIM_DOMAIN: ${JASSIM_DOMAIN:?Set JASSIM_DOMAIN to the public API hostname}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      jassim-api:
+        condition: service_healthy
+
+volumes:
+  caddy-data:
+  caddy-config:
