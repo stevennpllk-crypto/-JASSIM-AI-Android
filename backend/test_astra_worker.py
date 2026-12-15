@@ -37,5 +37,22 @@ class AstraWorkerTests(unittest.TestCase):
         self.assertIn("Review", args[3]["prompt"])
 
 
+
+    def test_worker_timeout_supports_bounded_queue_and_model_wait(self):
+        import os
+        from unittest.mock import patch
+        from astra_worker import read_config
+
+        with patch.dict(os.environ, {
+            "ASTRA_AGENT_ROLE": "planner",
+            "ASTRA_AGENT_ID": "planner-test",
+            "ASTRA_WORKER_TOKEN": "fake-session-token",
+            "ASTRA_MODEL_TIMEOUT": "1500",
+            "ASTRA_API_URL": "http://jassim-api:8787",
+        }, clear=False):
+            config = read_config()
+        self.assertEqual(config["timeout_seconds"], 1500)
+
+
 if __name__ == "__main__":
     unittest.main()
