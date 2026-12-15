@@ -89,7 +89,7 @@ The four containers are optional and should only be started when a persistent ho
 
 ## Device-control integration boundary
 
-jassim-cloud-android remains the separate Android device-control adapter. It uses real ADB and currently keeps sessions in memory. It needs a Linux host with working KVM/Binder or a connected Android device. Astra v1 does not yet invoke the Android adapter, create virtual machines, or stream device screens. Linking a worker to a real execution environment is a later, explicitly permissioned integration.
+jassim-cloud-android remains the separate Android device-control adapter. Its PostgreSQL session-persistence implementation is under review in its own pull request (#6); it has passed its PostgreSQL integration CI, but it is not merged or deployed yet. It still needs a Linux host with working KVM/Binder or a connected Android device for real device control. Astra v1 does not yet invoke the Android adapter, create virtual machines, or stream device screens. Linking a worker to a real execution environment is a later, explicitly permissioned integration.
 
 
 ## Mobile dashboard
