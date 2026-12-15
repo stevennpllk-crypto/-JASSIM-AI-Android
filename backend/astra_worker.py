@@ -120,7 +120,7 @@ def generate_result(task: dict, config: dict) -> dict:
     }
 
 def _heartbeat_loop(stop_event, lost_event, task_id, lease_token, config):
-    interval = max(5, config["lease_seconds"] // 3)
+    interval = max(5, min(60, config["lease_seconds"] // 3))
     while not stop_event.wait(interval):
         try:
             post_json(
