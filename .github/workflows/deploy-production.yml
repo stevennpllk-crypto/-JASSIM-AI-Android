@@ -1,0 +1,117 @@
+name: Deploy JASSIM to private Linux host
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jassim-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ github.ref == 'refs/heads/astra-core-foundation' }}
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - name: Checkout reviewed deployment branch
+        uses: actions/checkout@v4
+        with:
+          ref: astra-core-foundation
+
+      - name: Validate deployment credentials
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing production environment secret: $name"
+              exit 1
+            fi
+          done
+
+      - name: Configure pinned SSH host verification
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/jassim_deploy
+          chmod 600 ~/.ssh/jassim_deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Prepare private deployment directory
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/jassim_deploy -p "$DEPLOY_PORT" \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            'install -d -m 750 /opt/jassim-ai'
+
+      - name: Transfer reviewed source without overwriting host secrets
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+        run: |
+          set -euo pipefail
+          rsync -az --delete \
+            --exclude='.git/' \
+            --exclude='.env' \
+            --exclude='.env.production' \
+            --exclude='data/' \
+            --exclude='**/__pycache__/' \
+            -e "ssh -i ~/.ssh/jassim_deploy -p $DEPLOY_PORT -o BatchMode=yes -o StrictHostKeyChecking=yes" \
+            ./ "$DEPLOY_USER@$DEPLOY_HOST:/opt/jassim-ai/"
+
+      - name: Validate Compose configuration and deploy
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/jassim_deploy -p "$DEPLOY_PORT" \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          cd /opt/jassim-ai
+          test -s .env.production || {
+            echo "Missing /opt/jassim-ai/.env.production; create it privately from .env.production.example."
+            exit 2
+          }
+          compose=(docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.astra.yml -f docker-compose.edge.yml)
+          "${compose[@]}" config --quiet
+          "${compose[@]}" up -d --build --remove-orphans
+          ready=false
+          for attempt in $(seq 1 30); do
+            if "${compose[@]}" exec -T jassim-api python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/ready', timeout=5)" >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
+            sleep 10
+          done
+          if [[ "$ready" != true ]]; then
+            "${compose[@]}" ps
+            echo "JASSIM API/model readiness did not pass within five minutes."
+            exit 1
+          fi
+          "${compose[@]}" ps
+          REMOTE
+
+      - name: Remove temporary SSH credentials
+        if: always()
+        run: rm -f ~/.ssh/jassim_deploy ~/.ssh/known_hosts

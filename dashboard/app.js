@@ -49,7 +49,86 @@
     try{await Promise.all([loadAccountMemory(),loadKnowledgeStats()])}
     catch(error){$("memoryStatus").textContent="تعذر التحميل: "+error.message}
   }
-  function showView(id){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.view===id));const names={overview:"نظرة عامة",chat:"مركز المحادثة",memory:"الذاكرة وقاعدة المعرفة",images:"استوديو الصور",systems:"الخادم والمحركات"};$("pageTitle").textContent=names[id]||"JASSIM AI";if(id==="memory")refreshMemoryDashboard()}
+  function astraElement(tag,className,text){
+    const el=document.createElement(tag);
+    if(className)el.className=className;
+    if(text!==undefined)el.textContent=String(text);
+    return el;
+  }
+  async function refreshAstraDashboard(){
+    const statusEl=$("astraMessage"),agentsEl=$("astraAgents"),tasksEl=$("astraTasks");
+    statusEl.textContent="جارٍ تحميل حالة Astra…";
+    try{
+      const [statusData,agentsData,tasksData,healthData]=await Promise.all([
+        request("/api/astra/status"),request("/api/astra/agents"),request("/api/astra/tasks?limit=50"),request("/health")
+      ]);
+      const counts=statusData.task_counts||{};
+      $("astraStorage").textContent=statusData.storage||"غير معروف";
+      $("astraQueued").textContent=counts.queued??0;
+      $("astraRunning").textContent=counts.running??0;
+      $("astraAgentsCount").textContent=statusData.registered_agents_seen_90s??0;
+      $("astraOllama").textContent=healthData.ollama_reachable?"متصل":"غير متصل";
+      $("astraModel").textContent=healthData.model_ready?(healthData.model||"متاح"):"غير جاهز";
+      $("astraModelDetail").textContent=healthData.model_loaded?"محمل في الذاكرة":(healthData.model_ready?"متاح ولم يُحمّل بعد":"غير موجود على الخادم");
+      agentsEl.replaceChildren();
+      (agentsData.roles||[]).forEach(role=>{
+        const worker=(agentsData.registered_workers||[]).find(x=>x.role===role.id);
+        const isOnline=!!worker&&Number.isFinite(Number(worker.last_seen))&&(Date.now()/1000-Number(worker.last_seen)<=90);
+        const row=astraElement("div","astra-agent");
+        const name=astraElement("strong","",role.id+" · "+role.description);
+        const state=astraElement("span",isOnline?"worker-state online":"worker-state",isOnline?(worker.status==="busy"?"مشغول": "متصل"):"غير متصل");
+        row.append(name,state);agentsEl.appendChild(row);
+      });
+      tasksEl.replaceChildren();
+      const tasks=tasksData.tasks||[];
+      if(!tasks.length)tasksEl.textContent="لا توجد مهام محفوظة حتى الآن.";
+      tasks.forEach(task=>{
+        const card=astraElement("div","astra-task");
+        const top=astraElement("div","astra-task-top");
+        const title=astraElement("strong","",task.title);
+        const status=astraElement("span","astra-task-status status-"+task.status,task.status);
+        top.append(title,status);card.appendChild(top);
+        if(task.description)card.appendChild(astraElement("p","",task.description));
+        const meta=[task.role,task.assigned_agent||"لم تُسند بعد","الأولوية "+task.priority,"محاولات "+task.attempts+"/"+task.max_attempts];
+        card.appendChild(astraElement("small","astra-task-meta",meta.join(" · ")));
+        if(task.result&&task.result.output)card.appendChild(astraElement("pre","astra-task-result",task.result.output));
+        if(task.error_message)card.appendChild(astraElement("small","astra-task-error",task.error_message));
+        if(["queued","running"].includes(task.status)){
+          const cancel=astraElement("button","secondary astra-cancel","إلغاء المهمة");
+          cancel.type="button";
+          cancel.addEventListener("click",async()=>{
+            cancel.disabled=true;
+            try{await request("/api/astra/tasks/"+encodeURIComponent(task.id),{method:"DELETE"});await refreshAstraDashboard();toast("تم إلغاء المهمة")}
+            catch(error){cancel.disabled=false;toast("تعذر إلغاء المهمة: "+error.message)}
+          });
+          card.appendChild(cancel);
+        }
+        tasksEl.appendChild(card);
+      });
+      statusEl.textContent="تم تحديث البيانات من الخادم · "+new Date().toLocaleTimeString("ar-TN");
+    }catch(error){
+      statusEl.textContent="تعذر تحميل Astra: "+error.message;
+      agentsEl.textContent="يتطلب تسجيل الدخول وحساباً مصادقاً.";
+      tasksEl.textContent="تعذر قراءة طابور المهام.";
+    }
+  }
+  $("refreshAstra").addEventListener("click",refreshAstraDashboard);
+  $("createAstraTask").addEventListener("click",async()=>{
+    const title=$("astraTitle").value.trim(),description=$("astraDescription").value.trim();
+    if(!title){toast("أدخل عنوان المهمة");return}
+    const button=$("createAstraTask");button.disabled=true;
+    $("astraMessage").textContent="جارٍ حفظ المهمة…";
+    try{
+      await request("/api/astra/tasks",{method:"POST",body:JSON.stringify({
+        title,description,role:$("astraRole").value,priority:Number($("astraPriority").value),payload:{source:"dashboard"}
+      })});
+      $("astraTitle").value="";$("astraDescription").value="";
+      $("astraMessage").textContent="تمت إضافة المهمة إلى الطابور.";
+      await refreshAstraDashboard();toast("تم إنشاء المهمة");
+    }catch(error){$("astraMessage").textContent="تعذر إنشاء المهمة: "+error.message;toast("فشل إنشاء المهمة")}
+    finally{button.disabled=false}
+  });
+  function showView(id){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.view===id));const names={overview:"نظرة عامة",chat:"مركز المحادثة",memory:"الذاكرة وقاعدة المعرفة",images:"استوديو الصور",systems:"الخادم والمحركات",astra:"مركز Astra"};$("pageTitle").textContent=names[id]||"JASSIM AI";if(id==="memory")refreshMemoryDashboard();if(id==="astra")refreshAstraDashboard()}
   document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
   document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.open)));
   $("settingsBtn").addEventListener("click",openSettings);$("heroConnect").addEventListener("click",openSettings);$("systemSettings").addEventListener("click",openSettings);$("refreshBtn").addEventListener("click",checkHealth);

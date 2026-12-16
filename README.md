@@ -9,7 +9,8 @@ See [ROADMAP.md](ROADMAP.md) for the complete staged plan: streaming chat, user-
 ## Components
 
 - `app/`: native Android client (Java). It discovers the private HTTPS endpoint from the owner-published `dashboard/connection.json`; users sign in with their own account. No server URL or operator API key is entered in the Android app.
-- `DEPLOYMENT.md`: restartable Docker deployment, persistent model/database volumes, readiness checks, and HTTPS guidance.
+- `DEPLOYMENT.md`: baseline Docker deployment notes.
+- `docs/PRODUCTION-OPERATIONS.md`: full PostgreSQL + Astra + Caddy deployment, secret setup, worker enrollment, backups, restore, and readiness checklist.
 - `backend/server.py`: Python standard-library API (v0.6.0) with SQLite/PostgreSQL storage, account sessions, owner-scoped conversation history, input-size checks, per-IP rate limiting, private Ollama readiness checks, and SSE streaming chat.
 - `dashboard/`: Arabic RTL dashboard for health checks and chat.
 - `.github/workflows/android.yml`: backend integration/security tests, debug APK build, Android emulator install/launch smoke test, APK integrity verification, and artifact upload.
@@ -122,3 +123,15 @@ Enable GitHub Pages for this repository and choose GitHub Actions as the deploym
 ## Private inference policy
 
 JASSIM AI uses exactly one inference engine: the Ollama model running in the private deployment stack. The backend contains no hosted LLM fallback, no public-provider ranking or probing, and no external image-inference integration. If the private model is unavailable, chat returns HTTP 503 and the message is not forwarded to another service. Image generation remains unavailable until an image model is implemented and hosted within the same private infrastructure.
+
+
+## Astra Core v1 — Cloud Work Orchestration
+
+The repository now includes an initial database-backed orchestration layer for a future cloud-computing workspace. Astra Core provides a persistent task queue, four logical worker roles (planner, engineer, reviewer, researcher), PostgreSQL-safe task claiming with `SKIP LOCKED`, expiring leases, token-checked heartbeats/completion, retries, cancellation, and user-scoped task history. See [docs/ASTRA-CORE.md](docs/ASTRA-CORE.md) for the API and operational boundaries.
+
+Important: the four roles are not four live AI agents yet. No GPU cluster or permanent cloud host is provisioned by this code. PostgreSQL coordination requires `DATABASE_URL` plus psycopg and a real database; SQLite remains the local development fallback. The new backend tests exercise the SQLite lifecycle. PostgreSQL concurrency still requires a live integration test.
+
+
+## Production setup status
+
+The production Compose overlays now include PostgreSQL-backed Astra tasks, four opt-in worker services, and Caddy-managed HTTPS. They are validated in CI as configuration; they do not allocate a server, register a domain, create secrets, or start GPU workers. Follow [Production Operations](docs/PRODUCTION-OPERATIONS.md) on a Linux host you control.

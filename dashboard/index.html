@@ -17,6 +17,7 @@
     <button class="nav" data-view="memory"><i>▤</i> الذاكرة والسجل</button>
     <button class="nav" data-view="images"><i>✧</i> استوديو الصور</button>
     <button class="nav" data-view="systems"><i>⌘</i> الخادم والمحركات</button>
+    <button class="nav" data-view="astra"><i>▦</i> مركز Astra</button>
     <div class="side-bottom"><span class="live-dot"></span><span id="sideStatus">بانتظار ربط الخادم</span><small>الإصدار 0.1 · لوحة تجريبية</small></div>
   </aside>
   <main class="main">
@@ -62,6 +63,39 @@
         </article>
       </div>
       <article class="panel history-panel"><div class="panel-head"><div><h3>سجل المحادثة الحالية</h3><p>عرض الرسائل المحفوظة في الخادم للمحادثة الحالية.</p></div><button class="secondary" id="loadHistory">تحميل السجل</button></div><pre id="historyOutput" class="history-output">لا توجد بيانات محمّلة.</pre></article>
+    </section>
+    <section class="view" id="astra">
+      <div class="section-head"><div><h3>مركز تنسيق Astra</h3><p>إدارة المهام ومراقبة أدوار العمال المتصلة عبر واجهة API الحقيقية.</p></div><button class="text-btn" id="refreshAstra">↻ تحديث المركز</button></div>
+      <div class="astra-stats">
+        <article class="stat"><span class="stat-name">قاعدة البيانات</span><strong id="astraStorage">—</strong><small>مصدر تخزين المهام</small></article>
+        <article class="stat"><span class="stat-name">مهام الانتظار</span><strong id="astraQueued">—</strong><small>بانتظار عامل</small></article>
+        <article class="stat"><span class="stat-name">مهام قيد التنفيذ</span><strong id="astraRunning">—</strong><small>محجوزة حالياً</small></article>
+        <article class="stat"><span class="stat-name">عمال نشطون</span><strong id="astraAgentsCount">—</strong><small>شوهدوا خلال 90 ثانية</small></article>
+        <article class="stat"><span class="stat-name">محرك Ollama</span><strong id="astraOllama">—</strong><small>اتصال خدمة النماذج</small></article>
+        <article class="stat"><span class="stat-name">النموذج الخاص</span><strong id="astraModel">—</strong><small id="astraModelDetail">حالة الجاهزية والتحميل</small></article>
+      </div>
+      <div class="memory-grid astra-grid">
+        <article class="panel memory-panel">
+          <div class="panel-head"><div><h3>إنشاء مهمة جديدة</h3><p>تُحفظ المهمة في قاعدة البيانات وتصبح متاحة للدور المختار.</p></div><span class="panel-symbol">＋</span></div>
+          <label for="astraTitle">عنوان المهمة</label><input id="astraTitle" maxlength="160" placeholder="مثلاً: مراجعة بنية الخادم" autocomplete="off">
+          <label for="astraDescription">تفاصيل المهمة</label><textarea id="astraDescription" rows="4" maxlength="6000" placeholder="اكتب المطلوب ومعايير النجاح بوضوح..."></textarea>
+          <div class="astra-form-row">
+            <div><label for="astraRole">الدور المسؤول</label><select id="astraRole"><option value="any">أي دور متاح</option><option value="planner">التخطيط</option><option value="engineer">الهندسة</option><option value="reviewer">المراجعة</option><option value="researcher">البحث</option></select></div>
+            <div><label for="astraPriority">الأولوية</label><select id="astraPriority"><option value="5">عادية</option><option value="7">مرتفعة</option><option value="9">قصوى</option><option value="2">منخفضة</option></select></div>
+          </div>
+          <button class="primary" id="createAstraTask">إضافة إلى طابور المهام</button>
+          <p class="memory-status" id="astraMessage" aria-live="polite">يتطلب الاتصال بالخادم وتسجيل الدخول.</p>
+        </article>
+        <article class="panel memory-panel">
+          <div class="panel-head"><div><h3>حالة العمال الأربعة</h3><p>يظهر العامل نشطاً فقط بعد اتصاله فعلياً بالخادم.</p></div><span class="panel-symbol">◈</span></div>
+          <div id="astraAgents" class="astra-agents">لم يتم تحميل حالة العمال.</div>
+          <p class="memory-status">الأدوار الأربع تعريفات منطقية. لا يعني ظهور الدور هنا أن عاملاً سحابياً يعمل حالياً.</p>
+        </article>
+      </div>
+      <article class="panel history-panel">
+        <div class="panel-head"><div><h3>قائمة المهام</h3><p>المهام المحفوظة لحسابك الحالي، مع نتائجها وحالاتها.</p></div></div>
+        <div id="astraTasks" class="astra-tasks" aria-live="polite">لم يتم تحميل المهام.</div>
+      </article>
     </section>
     <section class="view" id="systems"><div class="system-grid"><article class="panel"><h3>اتصال الخادم</h3><p>عنوان API الأساسي</p><div class="server-url" id="serverUrlText">لم يتم الإعداد</div><button class="primary" id="systemSettings">إعداد الاتصال</button></article><article class="panel"><h3>محرك النموذج</h3><p>تُعرض حالة المحرك حسب استجابة الخادم، ولا يتم افتراض توفر GPU.</p><strong id="systemEngine">غير معروف</strong></article><article class="panel"><h3>التخزين</h3><p>قاعدة بيانات المحادثات</p><strong id="systemStorage">غير معروف</strong></article><article class="panel"><h3>أمان الاتصال</h3><p>استخدم HTTPS عند الاتصال عبر الإنترنت، ولا تكشف الخادم دون مصادقة وحدود استخدام.</p><span class="tag warning">يتطلب إعداداً قبل النشر العام</span></article></div></section>
     <footer>JASSIM AI CLOUD <span>واجهة أولية قابلة للتطوير · لا تمثل حالة تشغيل فعلية دون اتصال</span></footer>
