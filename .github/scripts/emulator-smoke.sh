@@ -112,6 +112,11 @@ assert_text "إرسال إلى JASSIM"
 assert_text "إرسال إلى المحرك"
 record "JASSIM AI workspace opens inside the same APK"
 tap_text "CLOSE"
+sleep 1
+dump_ui || fail "Could not inspect the editor after closing JASSIM AI"
+if grep -Fq "JASSIM AI WORKSPACE" "$UI_XML"; then
+  fail "JASSIM AI workspace did not close; the Unity editor may be intercepting the close tap"
+fi
 tap_text "Import GLB"
 sleep 2
 dump_ui || fail "Could not inspect GLB picker"
