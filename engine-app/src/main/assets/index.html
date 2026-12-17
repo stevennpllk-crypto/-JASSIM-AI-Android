@@ -202,7 +202,10 @@ function aiAddMessage(role,text){
 }
 function aiStatus(message,error=false){const el=aiEl('aiEngineStatus');el.textContent=message;el.style.color=error?'#f1c779':'#a6b6cd'}
 async function openAIWorkspace(){
-  aiEl('aiWorkspace').show();
+  // Use the modal top layer so the WebGL canvas cannot cover the close control.
+  // A non-modal dialog shares the document stacking context with the 3D viewport.
+  const workspace = aiEl('aiWorkspace');
+  if (!workspace.open) workspace.showModal();
   if(!await discoverCloudServer()){aiStatus('تعذر الاتصال بالخادم الخاص. تحقق من اتصال JASSIM.',true);return}
   if(!cloudState.token){aiStatus('سجّل الدخول أولاً عبر زر CLOUD ASSETS، ثم افتح مساحة JASSIM AI.',true);return}
   aiStatus('متصل بخادم JASSIM الخاص. الاستدلال عبر Ollama الخاص.');
