@@ -497,6 +497,7 @@ def ask_ollama(messages, agent_id="general"):
     payload = json.dumps({
         "model": OLLAMA_MODEL,
         "messages": [{"role": "system", "content": agents.system_prompt(SYSTEM_PROMPT, agent_id)}] + messages,
+        "think": False,
         "stream": False,
         "keep_alive": OLLAMA_KEEP_ALIVE,
         "options": {
@@ -630,6 +631,7 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.dumps({
                 "model": OLLAMA_MODEL,
                 "messages": [{"role": "system", "content": agents.system_prompt(SYSTEM_PROMPT, agent_id)}] + context,
+                "think": False,
                 "stream": True,
                 "keep_alive": OLLAMA_KEEP_ALIVE,
                 "options": {
