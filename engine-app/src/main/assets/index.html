@@ -101,7 +101,7 @@ input[type=range]{width:100%;accent-color:var(--cyan)}.console{grid-column:1/4;b
 <aside class="right"><h3>INSPECTOR</h3><div class="property"><label>SELECTED OBJECT</label><strong id="selectedName">Planet</strong></div><div class="property"><label>OBJECT TYPE</label><strong id="selectedType">Sphere / Mesh</strong></div><div class="property"><label>SIZE</label><input id="scale" type="range" min=".4" max="2.5" step=".1" value="1"></div><div class="property"><label>ROTATION SPEED</label><input id="rotation" type="range" min="0" max="1.5" step=".05" value=".25"></div><div class="property"><label>RENDERER</label><strong>WebGL · Three.js</strong></div><div class="property"><label>ASSET PIPELINE</label><strong>GLB / glTF 2.0</strong></div></aside>
 <div class="console"><div class="console-head"><span>ENGINE CONSOLE</span><span id="objectCount">OBJECTS: 1</span></div><div class="log" id="log"><span class="ok">[READY]</span> JASSIM 3D viewport initialized.<br><span class="warn">[INFO]</span> Import a GLB model or add a planet to begin building.</div></div>
 </main>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
