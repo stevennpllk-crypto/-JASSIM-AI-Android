@@ -350,7 +350,7 @@ async function astraRequestPlan(){
       const row=astraNode('div','astra-plan-step');
       row.append(astraNode('strong','',step.title));
       row.append(astraNode('span','',step.description||''));
-      row.append(astraNode('small','', 'الوكيل: '+step.agent+' · الأداة: '+(step.tool||'none')+' · الخطر: '+step.risk));
+      row.append(astraNode('small','', 'الوكيل: '+step.agent+' · الأداة المقترحة: '+(step.tool||'none')+' · الخطر: '+step.risk));
       const approval=astraNode('small','approval',
         step.approval==='automatic'?'مسموح بإدراج مقترح المهمة':
         step.approval==='confirm'?'معلّق: يتطلب موافقة صريحة':
@@ -377,10 +377,13 @@ async function astraQueuePlanSteps(){
   const safeSteps=plan.steps.filter(step=>step.approval==='automatic');
   if(!safeSteps.length){summary.textContent='لا توجد خطوات مصنّفة آمنة للإدراج.';return}
   if(!cloudState.endpoint||!cloudState.token){summary.textContent='سجّل الدخول أولاً.';return}
+  const queuedIds=new Set(Array.isArray(plan.queued_steps)?plan.queued_steps:[]);
+  const pendingSteps=safeSteps.filter(step=>!queuedIds.has(step.id));
+  if(!pendingSteps.length){plan.queued=true;summary.textContent='أُدرجت جميع الخطوات الآمنة بالفعل.';button.disabled=true;return}
   button.disabled=true;
   let created=0;
   try{
-    for(const step of safeSteps){
+    for(const step of pendingSteps){
       await cloudRequest('/api/astra/tasks',{method:'POST',body:JSON.stringify({
         title:step.title,
         description:(plan.goal||'')+'\n'+(step.description||''),
@@ -398,14 +401,15 @@ async function astraQueuePlanSteps(){
           project_id:cloudState.project||'space-main'
         }
       })});
+      if(!Array.isArray(plan.queued_steps))plan.queued_steps=[];
+      plan.queued_steps.push(step.id);
       created++;
     }
-    plan.queued=true;
-    summary.textContent='أُدرجت '+created+' خطوة آمنة في طابور Astra. الخطوات المعلّقة أو المحظورة لم تُدرج.';
+    plan.queued=safeSteps.every(step=>plan.queued_steps.includes(step.id));
+    summary.textContent='أُدرجت '+plan.queued_steps.length+' من '+safeSteps.length+' خطوة آمنة. الخطوات المعلّقة أو المحظورة لم تُدرج.';
     await astraRefresh();
   }catch(error){
-    summary.textContent='أُدرج '+created+' من '+safeSteps.length+' خطوة قبل حدوث الخطأ: '+error.message;
-    if(created>0)plan.queued=true;
+    summary.textContent='أُدرج '+plan.queued_steps?.length+' من '+safeSteps.length+' خطوة آمنة. اضغط إعادة المحاولة لإدراج البقية: '+error.message;
   }finally{button.disabled=!!plan.queued}
 }
 async function astraRefresh(){
