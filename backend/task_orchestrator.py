@@ -102,6 +102,8 @@ def normalize_plan(payload):
             approval = "confirm"
             if risk == "low":
                 risk = "medium"
+        if risk in ("high", "critical") and approval == "automatic":
+            approval = "confirm"
         normalized_steps.append({
             "id": step_id,
             "title": title,
