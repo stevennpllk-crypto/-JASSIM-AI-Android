@@ -220,7 +220,7 @@ jobs:
           missing_vendor = [name for name in vendor_files if not (vendor / name).is_file()]
           if missing_vendor:
               raise SystemExit("Missing bundled Three.js runtime files: " + ", ".join(missing_vendor))
-          required = {"view", "addPlanet", "importModel", "importProject", "deleteObject", "saveProject", "engineStatus", "astraPanel", "astraTaskTitle", "astraTaskRole", "astraCreateTask", "astraRefresh", "astraStatus", "astraWorkers", "astraTasks"}
+          required = {"view", "addPlanet", "importModel", "importProject", "deleteObject", "saveProject", "engineStatus", "astraPanel", "astraTaskTitle", "astraTaskRole", "astraCreateTask", "astraRefresh", "astraStatus", "astraWorkers", "astraTasks", "astraPlanRequest", "astraQueueSafeSteps", "astraPlanSummary", "astraPlanSteps"}
           missing = sorted(required - parser.ids)
           if missing:
               raise SystemExit("Missing engine editor controls: " + ", ".join(missing))
