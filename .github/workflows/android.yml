@@ -203,7 +203,24 @@ jobs:
           modules = re.findall(r'<script type="module">([\s\S]*?)</script>', source)
           if len(modules) != 1:
               raise SystemExit("Expected exactly one executable engine module")
-          required = {"view", "addPlanet", "importModel", "importProject", "deleteObject", "saveProject", "engineStatus"}
+          vendor = Path("engine-app/src/main/assets/vendor/three")
+          import_map = re.search(r'<script type="importmap">([\s\S]*?)</script>', source)
+          if not import_map:
+              raise SystemExit("Missing local WebView import map for Three.js")
+          mapping = __import__("json").loads(import_map.group(1)).get("imports", {})
+          if mapping.get("three") != "./vendor/three/three.module.js" or mapping.get("three/addons/") != "./vendor/three/examples/jsm/":
+              raise SystemExit("Three.js must resolve from bundled application assets, not a runtime CDN")
+          vendor_files = (
+              "three.module.js",
+              "examples/jsm/controls/OrbitControls.js",
+              "examples/jsm/loaders/GLTFLoader.js",
+              "examples/jsm/utils/BufferGeometryUtils.js",
+              "LICENSE",
+          )
+          missing_vendor = [name for name in vendor_files if not (vendor / name).is_file()]
+          if missing_vendor:
+              raise SystemExit("Missing bundled Three.js runtime files: " + ", ".join(missing_vendor))
+          required = {"view", "addPlanet", "importModel", "importProject", "deleteObject", "saveProject", "engineStatus", "astraPanel", "astraTaskTitle", "astraTaskRole", "astraCreateTask", "astraRefresh", "astraStatus", "astraWorkers", "astraTasks", "astraPlanRequest", "astraQueueSafeSteps", "astraPlanSummary", "astraPlanSteps"}
           missing = sorted(required - parser.ids)
           if missing:
               raise SystemExit("Missing engine editor controls: " + ", ".join(missing))

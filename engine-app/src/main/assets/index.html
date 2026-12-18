@@ -39,6 +39,24 @@ input[type=range]{width:100%;accent-color:var(--cyan)}.console{grid-column:1/4;b
 #aiJobs{display:grid;gap:5px;max-height:105px;overflow:auto;margin-top:6px}
 .ai-job{font-size:10px;padding:7px 8px;background:#101d31;border:1px solid #253854;border-radius:8px;display:flex;justify-content:space-between;gap:8px}
 .ai-job span:first-child{overflow-wrap:anywhere}
+#astraPanel{border-top:1px solid #263752;background:#0b1728;padding:8px 10px;max-height:190px;overflow:auto}
+#astraPanel summary{cursor:pointer;color:#9bb0cc;font-size:10px;letter-spacing:.08em;font-weight:700;outline:none}
+.astra-controls{display:flex;gap:6px;align-items:center;margin-top:8px}
+.astra-controls input,.astra-controls select{min-width:0;flex:1;background:#101e34;color:#eaf2ff;border:1px solid #2a3d5c;border-radius:8px;padding:8px;font-size:10px}
+.astra-status{font-size:10px;color:#a6b6cd;margin:7px 0;min-height:14px}
+.astra-columns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.astra-block{min-width:0;border:1px solid #253854;border-radius:8px;padding:7px}
+.astra-block strong{font-size:9px;color:#8fa7c8;display:block;margin-bottom:5px}
+.astra-entry{font-size:9px;line-height:1.4;padding:5px 0;border-top:1px solid #1d2b41;overflow-wrap:anywhere;color:#d7e4f6}
+.astra-entry small{display:block;color:#8fa7c8}
+.astra-entry button{margin-top:4px;padding:4px 6px;font-size:9px}
+ .astra-planner{border:1px solid #2a3d5c;border-radius:9px;padding:8px;margin:8px 0;background:#0d1a2d}
+.astra-plan-actions{display:flex;gap:6px;flex-wrap:wrap}
+.astra-plan-actions .btn{flex:1;min-width:130px;font-size:10px}
+.astra-plan-summary{font-size:10px;line-height:1.5;color:#d7e4f6;margin:7px 0}
+.astra-plan-step{border-top:1px solid #253854;padding:7px 0;font-size:10px;line-height:1.45;color:#d7e4f6}
+.astra-plan-step small{display:block;color:#8fa7c8;margin-top:3px}
+.astra-plan-step .approval{font-weight:700;color:#f1c779}
 @media(max-width:640px){#aiWorkspace{inset:66px 8px 8px 8px;width:auto;height:min(780px,calc(100dvh - 74px));max-height:none}.brand{font-size:10px}.brand small{font-size:8px}}
 </style>
 </head>
@@ -59,6 +77,36 @@ input[type=range]{width:100%;accent-color:var(--cyan)}.console{grid-column:1/4;b
       <div class="ai-engine-status" id="aiEngineStatus">المهام تُسجّل في الطابور؛ يلزم عامل Unity موثوق لتنفيذها.</div><div style="display:flex;justify-content:flex-end;margin-top:5px"><button class="btn" id="aiOpenLogin">تسجيل الدخول / الحساب</button></div>
       <div id="aiJobs"></div>
       <div style="display:flex;justify-content:flex-end;margin-top:6px"><button class="btn" id="aiRefreshJobs">تحديث حالة المهام</button></div>
+      <details id="astraPanel">
+        <summary>ASTRA CORE · MULTI-AGENT TASK COORDINATION</summary>
+        <div class="astra-controls">
+          <input id="astraTaskTitle" maxlength="160" placeholder="عنوان المهمة الجديدة">
+          <select id="astraTaskRole" aria-label="Astra worker role">
+            <option value="any">أي دور</option>
+            <option value="planner">التخطيط</option>
+            <option value="engineer">الهندسة</option>
+            <option value="reviewer">المراجعة</option>
+            <option value="researcher">البحث</option>
+          </select>
+        </div>
+        <div class="astra-controls">
+          <button class="btn primary" id="astraCreateTask">إضافة مهمة إلى Astra</button>
+          <button class="btn" id="astraRefresh">تحديث</button>
+        </div>
+        <div id="astraStatus" class="astra-status">الأدوار الأربعة منطقية حتى يتصل عامل فعلي.</div>
+        <div class="astra-planner">
+          <div class="astra-plan-actions">
+            <button class="btn primary" id="astraPlanRequest">حلّل طلبي إلى خطة</button>
+            <button class="btn" id="astraQueueSafeSteps" disabled>إدراج الخطوات الآمنة</button>
+          </div>
+          <div id="astraPlanSummary" class="astra-plan-summary">المخطط يقسم الطلب إلى خطوات ويحدد الوكيل والمخاطر ومعايير القبول.</div>
+          <div id="astraPlanSteps"></div>
+        </div>
+        <div class="astra-columns">
+          <div class="astra-block"><strong>WORKERS</strong><div id="astraWorkers"></div></div>
+          <div class="astra-block"><strong>RECENT TASKS</strong><div id="astraTasks"></div></div>
+        </div>
+      </details>
     </div>
   </div>
 </dialog>
@@ -68,7 +116,7 @@ input[type=range]{width:100%;accent-color:var(--cyan)}.console{grid-column:1/4;b
 <aside class="right"><h3>INSPECTOR</h3><div class="property"><label>SELECTED OBJECT</label><strong id="selectedName">Planet</strong></div><div class="property"><label>OBJECT TYPE</label><strong id="selectedType">Sphere / Mesh</strong></div><div class="property"><label>SIZE</label><input id="scale" type="range" min=".4" max="2.5" step=".1" value="1"></div><div class="property"><label>ROTATION SPEED</label><input id="rotation" type="range" min="0" max="1.5" step=".05" value=".25"></div><div class="property"><label>RENDERER</label><strong>WebGL · Three.js</strong></div><div class="property"><label>ASSET PIPELINE</label><strong>GLB / glTF 2.0</strong></div></aside>
 <div class="console"><div class="console-head"><span>ENGINE CONSOLE</span><span id="objectCount">OBJECTS: 1</span></div><div class="log" id="log"><span class="ok">[READY]</span> JASSIM 3D viewport initialized.<br><span class="warn">[INFO]</span> Import a GLB model or add a planet to begin building.</div></div>
 </main>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -269,6 +317,170 @@ async function aiRefreshJobs(){
     if(!result.jobs?.length){const empty=document.createElement('div');empty.className='ai-engine-status';empty.textContent='لا توجد مهام مسجلة لهذا الحساب.';list.appendChild(empty)}
   }catch(error){aiStatus('تعذر تحديث المهام: '+error.message,true)}
 }
+function astraNode(tag,className,text){
+  const node=document.createElement(tag);
+  if(className)node.className=className;
+  if(text!==undefined)node.textContent=String(text);
+  return node;
+}
+let astraCurrentPlan=null;
+function astraRoleForStep(agent){
+  return ({general:'planner',research:'researcher',coding:'engineer',analysis:'reviewer',creative:'planner'})[agent]||'planner';
+}
+async function astraRequestPlan(){
+  const prompt=aiEl('aiPrompt').value.trim()||
+    [...aiEl('aiMessages').querySelectorAll('.ai-message.user div')].slice(-1)[0]?.textContent||'';
+  const summary=aiEl('astraPlanSummary'),steps=aiEl('astraPlanSteps');
+  const requestButton=aiEl('astraPlanRequest'),queueButton=aiEl('astraQueueSafeSteps');
+  if(!prompt){summary.textContent='اكتب طلبك أولاً في مساحة JASSIM AI.';return}
+  if(!cloudState.endpoint||!cloudState.token){summary.textContent='سجّل الدخول أولاً.';return}
+  requestButton.disabled=true;queueButton.disabled=true;steps.replaceChildren();astraCurrentPlan=null;
+  summary.textContent='المخطط المركزي يحلل الطلب ويحدد الخطوات ومعايير القبول…';
+  try{
+    const result=await cloudRequest('/api/plan',{method:'POST',body:JSON.stringify({prompt})});
+    const plan=result.plan;
+    if(!plan||plan.execution_state!=='planned'||!Array.isArray(plan.steps))throw new Error('لم تصل خطة صحيحة من الخادم.');
+    astraCurrentPlan=plan;
+    summary.textContent=(plan.goal||'خطة JASSIM')+' — '+(plan.summary||'')+
+      (plan.requires_user_input?' · تتطلب توضيحاً قبل إدراج أي خطوة.':'');
+    if(plan.requires_user_input){
+      for(const question of (plan.questions||[]))steps.appendChild(astraNode('div','astra-plan-step','سؤال توضيحي: '+question));
+    }
+    for(const step of plan.steps){
+      const row=astraNode('div','astra-plan-step');
+      row.append(astraNode('strong','',step.title));
+      row.append(astraNode('span','',step.description||''));
+      row.append(astraNode('small','', 'الوكيل: '+step.agent+' · الأداة المقترحة: '+(step.tool||'none')+' · الخطر: '+step.risk));
+      const approval=astraNode('small','approval',
+        step.approval==='automatic'?'مسموح بإدراج مقترح المهمة':
+        step.approval==='confirm'?'معلّق: يتطلب موافقة صريحة':
+        'محظور: لن يُدرج في الطابور');
+      row.appendChild(approval);
+      for(const criterion of (step.acceptance_criteria||[]))row.append(astraNode('small','', 'معيار القبول: '+criterion));
+      steps.appendChild(row);
+    }
+    const safeCount=plan.steps.filter(step=>step.approval==='automatic').length;
+    const heldCount=plan.steps.length-safeCount;
+    if(plan.requires_user_input){
+      summary.textContent+=' أجب عن السؤال ثم أعد طلب التخطيط.';
+    }else{
+      summary.textContent+=' · خطوات آمنة: '+safeCount+' · معلّقة/محظورة: '+heldCount;
+      queueButton.disabled=safeCount===0;
+    }
+  }catch(error){
+    summary.textContent='تعذر إعداد الخطة: '+error.message;
+  }finally{requestButton.disabled=false}
+}
+async function astraQueuePlanSteps(){
+  const plan=astraCurrentPlan,button=aiEl('astraQueueSafeSteps'),summary=aiEl('astraPlanSummary');
+  if(!plan||plan.requires_user_input||plan.queued){summary.textContent='لا توجد خطة جاهزة للإدراج أو سبق إدراج خطواتها.';return}
+  const safeSteps=plan.steps.filter(step=>step.approval==='automatic');
+  if(!safeSteps.length){summary.textContent='لا توجد خطوات مصنّفة آمنة للإدراج.';return}
+  if(!cloudState.endpoint||!cloudState.token){summary.textContent='سجّل الدخول أولاً.';return}
+  const queuedIds=new Set(Array.isArray(plan.queued_steps)?plan.queued_steps:[]);
+  const pendingSteps=safeSteps.filter(step=>!queuedIds.has(step.id));
+  if(!pendingSteps.length){plan.queued=true;summary.textContent='أُدرجت جميع الخطوات الآمنة بالفعل.';button.disabled=true;return}
+  button.disabled=true;
+  let created=0;
+  try{
+    for(const step of pendingSteps){
+      await cloudRequest('/api/astra/tasks',{method:'POST',body:JSON.stringify({
+        title:step.title,
+        description:(plan.goal||'')+'\n'+(step.description||''),
+        role:astraRoleForStep(step.agent),
+        priority:5,
+        payload:{
+          source:'jassim-task-orchestrator',
+          plan_goal:plan.goal,
+          step_id:step.id,
+          agent:step.agent,
+          tool:step.tool||'none',
+          risk:step.risk,
+          approval:step.approval,
+          acceptance_criteria:step.acceptance_criteria||[],
+          project_id:cloudState.project||'space-main'
+        }
+      })});
+      if(!Array.isArray(plan.queued_steps))plan.queued_steps=[];
+      plan.queued_steps.push(step.id);
+      created++;
+    }
+    plan.queued=safeSteps.every(step=>plan.queued_steps.includes(step.id));
+    summary.textContent='أُدرجت '+plan.queued_steps.length+' من '+safeSteps.length+' خطوة آمنة. الخطوات المعلّقة أو المحظورة لم تُدرج.';
+    await astraRefresh();
+  }catch(error){
+    summary.textContent='أُدرج '+plan.queued_steps?.length+' من '+safeSteps.length+' خطوة آمنة. اضغط إعادة المحاولة لإدراج البقية: '+error.message;
+  }finally{button.disabled=!!plan.queued}
+}
+async function astraRefresh(){
+  if(!cloudState.endpoint||!cloudState.token){
+    aiEl('astraStatus').textContent='سجّل الدخول أولاً لعرض مهام Astra الخاصة بحسابك.';
+    return;
+  }
+  const status=aiEl('astraStatus'),workers=aiEl('astraWorkers'),tasks=aiEl('astraTasks');
+  status.textContent='جارٍ تحميل حالة التنسيق…';
+  try{
+    const [queue,agentData,taskData]=await Promise.all([
+      cloudRequest('/api/astra/status'),
+      cloudRequest('/api/astra/agents'),
+      cloudRequest('/api/astra/tasks?limit=8')
+    ]);
+    const counts=queue.task_counts||{};
+    status.textContent='قاعدة البيانات: '+(queue.storage||'unknown')+
+      ' · قيد الانتظار: '+(counts.queued||0)+
+      ' · قيد التنفيذ: '+(counts.running||0)+
+      ' · عمال شوهدوا خلال 90 ثانية: '+(queue.registered_agents_seen_90s||0);
+    workers.replaceChildren();tasks.replaceChildren();
+    const seen=new Map((agentData.registered_workers||[]).map(agent=>[agent.role,agent]));
+    for(const role of (agentData.roles||[])){
+      const agent=seen.get(role.id);
+      const online=!!agent&&Date.now()/1000-Number(agent.last_seen||0)<=90;
+      const row=astraNode('div','astra-entry');
+      row.append(astraNode('span','',role.description));
+      row.append(astraNode('small','',role.id+' · '+(online?'متصل الآن':'غير متصل')));
+      workers.appendChild(row);
+    }
+    for(const task of (taskData.tasks||[])){
+      const row=astraNode('div','astra-entry');
+      row.append(astraNode('span','',task.title||task.id));
+      row.append(astraNode('small','',task.role+' · '+task.status+' · محاولة '+task.attempts+'/'+task.max_attempts));
+      if(['queued','running'].includes(task.status)){
+        const cancel=astraNode('button','btn','إلغاء المهمة');
+        cancel.type='button';
+        cancel.addEventListener('click',async()=>{
+          cancel.disabled=true;
+          try{await cloudRequest('/api/astra/tasks/'+encodeURIComponent(task.id),{method:'DELETE'});await astraRefresh()}
+          catch(error){status.textContent='تعذر الإلغاء: '+error.message;cancel.disabled=false}
+        });
+        row.appendChild(cancel);
+      }
+      if(task.result&&task.result.answer)row.append(astraNode('small','',String(task.result.answer).slice(0,180)));
+      tasks.appendChild(row);
+    }
+    if(!taskData.tasks?.length)tasks.appendChild(astraNode('div','astra-entry','لا توجد مهام بعد.'));
+  }catch(error){
+    status.textContent='تعذر تحميل Astra: '+error.message;
+  }
+}
+async function astraCreateTask(){
+  const title=aiEl('astraTaskTitle').value.trim();
+  const prompt=aiEl('aiPrompt').value.trim()||
+    [...aiEl('aiMessages').querySelectorAll('.ai-message.user div')].slice(-1)[0]?.textContent||'';
+  if(!title){aiEl('astraStatus').textContent='أدخل عنواناً للمهمة.';return}
+  if(!prompt){aiEl('astraStatus').textContent='اكتب وصف المهمة في مساحة JASSIM AI أولاً.';return}
+  if(!cloudState.endpoint||!cloudState.token){aiEl('astraStatus').textContent='سجّل الدخول أولاً.';return}
+  const button=aiEl('astraCreateTask');button.disabled=true;
+  try{
+    await cloudRequest('/api/astra/tasks',{method:'POST',body:JSON.stringify({
+      title,description:prompt,role:aiEl('astraTaskRole').value,priority:5,
+      payload:{source:'jassim-android-workspace',project_id:cloudState.project||'space-main'}
+    })});
+    aiEl('astraTaskTitle').value='';
+    aiEl('astraStatus').textContent='أضيفت المهمة إلى طابور Astra. هذا قبول للمهمة وليس تأكيداً على تنفيذها.';
+    await astraRefresh();
+  }catch(error){aiEl('astraStatus').textContent='تعذر إنشاء المهمة: '+error.message}
+  finally{button.disabled=false}
+}
 aiEl('openAIWorkspace').addEventListener('click',openAIWorkspace);
 aiEl('aiOpenLogin').addEventListener('click',()=>aiEl('cloudDialog').showModal());
 aiEl('closeAIWorkspace').addEventListener('click',()=>aiEl('aiWorkspace').close());
@@ -276,6 +488,11 @@ aiEl('aiSend').addEventListener('click',aiSendMessage);
 aiEl('aiPrompt').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();aiSendMessage()}});
 aiEl('aiQueueJob').addEventListener('click',aiQueueEngineJob);
 aiEl('aiRefreshJobs').addEventListener('click',aiRefreshJobs);
+aiEl('astraRefresh').addEventListener('click',astraRefresh);
+aiEl('astraPlanRequest').addEventListener('click',astraRequestPlan);
+aiEl('astraQueueSafeSteps').addEventListener('click',astraQueuePlanSteps);
+aiEl('astraCreateTask').addEventListener('click',astraCreateTask);
+aiEl('astraPanel').addEventListener('toggle',()=>{if(aiEl('astraPanel').open)astraRefresh()});
 
 function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(canvas);
 function animate(){requestAnimationFrame(animate);objects.forEach(o=>{o.rotation.y+=.002*rotationSpeed});controls.update();renderer.render(scene,camera)}animate();

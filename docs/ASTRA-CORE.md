@@ -29,6 +29,7 @@ All routes require the same authenticated Bearer session used by the JASSIM API.
 | POST | `/api/astra/complete` | Submit a result and complete a task |
 | POST | `/api/astra/fail` | Fail a task; retry while attempts remain |
 | DELETE | `/api/astra/tasks/{task_id}` | Cancel a queued or running task |
+| POST | `/api/plan` | Produce a validated, policy-gated task plan through private Ollama |
 
 A worker claim response contains a one-time lease token. The database stores only its SHA-256 digest. The worker must present the token for heartbeat, completion, or failure. Expired leases cannot be renewed or completed by the former worker.
 
@@ -49,6 +50,14 @@ Content-Type: application/json
 ```
 
 Worker role values are `planner`, `engineer`, `reviewer`, and `researcher`. A task may use `any` to be eligible for any of those roles.
+
+## Central task planning
+
+The authenticated `POST /api/plan` endpoint uses the configured private Ollama model to produce a bounded JSON plan. Each step includes an assigned logical agent, a read-only connector suggestion or `none`, a risk level, an approval policy, and acceptance criteria. The server validates the model output before returning it.
+
+The Android Astra panel previews the plan and queues only steps marked `automatic`. Steps requiring confirmation or marked blocked remain out of the queue. Plans requiring missing user input are not queued. High-risk and critical steps cannot remain automatic after policy validation.
+
+Queueing a plan step creates a task proposal for the relevant Astra worker. It does not execute shell commands, modify source files, deploy services, or run a Unity build. A separate, permissioned executor and review gate are required for those operations. A successful API response with `execution_state=planned` means planning succeeded, not that the task was executed.
 
 ## Database and deployment
 
