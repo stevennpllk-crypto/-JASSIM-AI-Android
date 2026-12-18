@@ -34,6 +34,13 @@ class TaskOrchestratorTests(unittest.TestCase):
         self.assertEqual(plan["steps"][0]["approval"], "confirm")
         self.assertEqual(plan["steps"][0]["risk"], "medium")
 
+    def test_high_risk_step_cannot_be_automatically_queued(self):
+        payload = self.valid_plan()
+        payload["steps"][0]["risk"] = "high"
+        payload["steps"][0]["approval"] = "automatic"
+        plan = task_orchestrator.normalize_plan(payload)
+        self.assertEqual(plan["steps"][0]["approval"], "confirm")
+
     def test_unknown_agent_is_rejected(self):
         payload = self.valid_plan()
         payload["steps"][0]["agent"] = "root"
