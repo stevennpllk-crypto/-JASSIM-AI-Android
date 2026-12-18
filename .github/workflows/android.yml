@@ -203,7 +203,7 @@ jobs:
           modules = re.findall(r'<script type="module">([\s\S]*?)</script>', source)
           if len(modules) != 1:
               raise SystemExit("Expected exactly one executable engine module")
-          required = {"view", "addPlanet", "importModel", "importProject", "deleteObject", "saveProject", "engineStatus"}
+          required = {"view", "addPlanet", "importModel", "importProject", "deleteObject", "saveProject", "engineStatus", "astraPanel", "astraTaskTitle", "astraTaskRole", "astraCreateTask", "astraRefresh", "astraStatus", "astraWorkers", "astraTasks"}
           missing = sorted(required - parser.ids)
           if missing:
               raise SystemExit("Missing engine editor controls: " + ", ".join(missing))
