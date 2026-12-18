@@ -1,0 +1,27 @@
+# Private deployment credentials and local state
+.env
+.env.*
+!.env.example
+!.env.production.example
+backups/
+backend/data/
+data/
+*.sqlite3
+*.db
+*.dump
+*.dump.sha256
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store

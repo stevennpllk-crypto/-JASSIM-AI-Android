@@ -9,6 +9,8 @@ import development_tasks
 import engine_jobs
 import asset_catalog
 import engine_asset_storage
+import unified_studio
+from astra_core import AstraCore, AstraError
 import auth
 from knowledge import KnowledgeStore, SHARED_KNOWLEDGE_OWNER
 import threading
@@ -31,6 +33,10 @@ DATA_DIR = Path(os.environ.get("JASSIM_DATA_DIR", str(ROOT / "data"))).expanduse
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = DATA_DIR / "jassim.db"
 KNOWLEDGE_STORE = KnowledgeStore(
+    connection_factory=lambda: storage.connect(sqlite_path=DB_PATH),
+    backend=storage.backend_name(),
+)
+ASTRA_CORE = AstraCore(
     connection_factory=lambda: storage.connect(sqlite_path=DB_PATH),
     backend=storage.backend_name(),
 )
@@ -85,6 +91,7 @@ DB_LOCK = threading.Lock()
 RATE_LOCK = threading.Lock()
 RATE_BUCKETS = {}
 RATE_LIMIT = int(os.environ.get("JASSIM_RATE_LIMIT_PER_MINUTE", "20"))
+ASTRA_RATE_LIMIT = max(30, min(int(os.environ.get("ASTRA_RATE_LIMIT_PER_MINUTE", "120")), 500))
 RATE_WINDOW = 60
 OLLAMA_MAX_CONCURRENT = max(1, min(int(os.environ.get("JASSIM_MAX_CONCURRENT", "1")), 4))
 OLLAMA_QUEUE_TIMEOUT = max(5, min(int(os.environ.get("JASSIM_QUEUE_TIMEOUT", "180")), 600))
@@ -496,6 +503,7 @@ def ask_ollama(messages, agent_id="general"):
     payload = json.dumps({
         "model": OLLAMA_MODEL,
         "messages": [{"role": "system", "content": agents.system_prompt(SYSTEM_PROMPT, agent_id)}] + messages,
+        "think": False,
         "stream": False,
         "keep_alive": OLLAMA_KEEP_ALIVE,
         "options": {
@@ -629,6 +637,7 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.dumps({
                 "model": OLLAMA_MODEL,
                 "messages": [{"role": "system", "content": agents.system_prompt(SYSTEM_PROMPT, agent_id)}] + context,
+                "think": False,
                 "stream": True,
                 "keep_alive": OLLAMA_KEEP_ALIVE,
                 "options": {
@@ -807,6 +816,22 @@ class Handler(BaseHTTPRequestHandler):
                     RATE_BUCKETS.pop(key, None)
             return False
 
+    def astra_rate_limited(self, identity):
+        """Separate bounded budget for workers, heartbeats, and task polling."""
+        now = time.time()
+        client = "astra:user:" + str(identity["user_id"])
+        with RATE_LOCK:
+            hits = [stamp for stamp in RATE_BUCKETS.get(client, []) if now - stamp < RATE_WINDOW]
+            if len(hits) >= ASTRA_RATE_LIMIT:
+                RATE_BUCKETS[client] = hits
+                return True
+            hits.append(now)
+            RATE_BUCKETS[client] = hits
+            if len(RATE_BUCKETS) > 5000:
+                for key in list(RATE_BUCKETS)[:1000]:
+                    RATE_BUCKETS.pop(key, None)
+            return False
+
     def do_OPTIONS(self):
         self.send_response(204)
         self.send_header("Allow", "GET, HEAD, POST, DELETE, OPTIONS")
@@ -949,8 +974,129 @@ class Handler(BaseHTTPRequestHandler):
     def do_CONNECT(self):
         self._method_not_allowed()
 
+    def handle_astra_get(self, parsed):
+        identity = self.current_identity()
+        if not identity:
+            self.send_json(401, {"error": "unauthorized"})
+            return
+        if self.astra_rate_limited(identity):
+            self.send_json(429, {"error": "rate_limit_exceeded", "retry_after_seconds": 60})
+            return
+        try:
+            if parsed.path == "/api/astra/status":
+                self.send_json(200, ASTRA_CORE.status(identity["user_id"]))
+                return
+            if parsed.path == "/api/astra/agents":
+                self.send_json(200, ASTRA_CORE.list_agents(identity["user_id"]))
+                return
+            if parsed.path == "/api/astra/tasks":
+                query = parse_qs(parsed.query)
+                status = query.get("status", [None])[0]
+                limit = query.get("limit", ["30"])[0]
+                self.send_json(200, {"tasks": ASTRA_CORE.list_tasks(identity["user_id"], status, limit)})
+                return
+            prefix = "/api/astra/tasks/"
+            if parsed.path.startswith(prefix):
+                task_id = parsed.path[len(prefix):]
+                if not task_id or "/" in task_id:
+                    self.send_json(400, {"error": "invalid_task_id"})
+                    return
+                task = ASTRA_CORE.get_task(identity["user_id"], task_id, include_events=True)
+                if not task:
+                    self.send_json(404, {"error": "task_not_found"})
+                    return
+                self.send_json(200, {"task": task})
+                return
+            self.send_json(404, {"error": "not_found"})
+        except AstraError as exc:
+            self.send_json(400, {"error": exc.code, "message": str(exc)})
+        except Exception as exc:
+            print(f"Astra GET failed request_id={getattr(self, 'request_id', '')} type={type(exc).__name__}", flush=True)
+            self.send_json(500, {"error": "astra_internal_error"})
+
+    def handle_astra_post(self, request_path):
+        identity = self.current_identity()
+        if not identity:
+            self.send_json(401, {"error": "unauthorized"})
+            return
+        if self.astra_rate_limited(identity):
+            self.send_json(429, {"error": "rate_limit_exceeded", "retry_after_seconds": 60})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length < 2 or length > 65536:
+                self.send_json(413, {"error": "invalid_body_size"})
+                return
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+            if not isinstance(body, dict):
+                self.send_json(400, {"error": "json_object_required"})
+                return
+            owner = identity["user_id"]
+            if request_path == "/api/astra/infer":
+                prompt = str(body.get("prompt") or "")
+                if not prompt.strip() or len(prompt) > 30000:
+                    self.send_json(400, {"error": "invalid_prompt"})
+                    return
+                answer, engine = generate_answer([{"role": "user", "content": prompt}])
+                if engine != "ollama":
+                    self.send_json(503, {
+                        "error": "private_model_busy" if engine == "busy" else "private_model_unavailable",
+                        "retry_after_seconds": 5 if engine == "busy" else 30,
+                    })
+                    return
+                self.send_json(200, {"answer": answer, "engine": engine, "model": OLLAMA_MODEL})
+                return
+            if request_path == "/api/astra/tasks":
+                task = ASTRA_CORE.create_task(
+                    owner, body.get("title"), body.get("description", ""),
+                    body.get("role", "any"), body.get("priority", 5),
+                    body.get("payload", {}), body.get("max_attempts", 3),
+                )
+                self.send_json(201, {"task": task})
+                return
+            if request_path == "/api/astra/claim":
+                claim = ASTRA_CORE.claim_task(
+                    owner, body.get("agent_id"), body.get("role"),
+                    body.get("lease_seconds", 60),
+                )
+                self.send_json(200, {"claim": claim})
+                return
+            if request_path == "/api/astra/heartbeat":
+                result = ASTRA_CORE.heartbeat_task(
+                    owner, body.get("task_id"), body.get("agent_id"),
+                    body.get("lease_token"), body.get("lease_seconds", 60),
+                )
+                self.send_json(200, result)
+                return
+            if request_path == "/api/astra/complete":
+                task = ASTRA_CORE.complete_task(
+                    owner, body.get("task_id"), body.get("agent_id"),
+                    body.get("lease_token"), body.get("result", {}),
+                )
+                self.send_json(200, {"task": task})
+                return
+            if request_path == "/api/astra/fail":
+                task = ASTRA_CORE.fail_task(
+                    owner, body.get("task_id"), body.get("agent_id"),
+                    body.get("lease_token"), body.get("error", "worker_failed"),
+                )
+                self.send_json(200, {"task": task})
+                return
+            self.send_json(404, {"error": "not_found"})
+        except AstraError as exc:
+            status = 404 if exc.code == "TASK_NOT_FOUND" else 409 if exc.code in ("TASK_ALREADY_FINISHED", "INVALID_LEASE_TOKEN") else 400
+            self.send_json(status, {"error": exc.code, "message": str(exc)})
+        except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as exc:
+            self.send_json(400, {"error": "bad_request", "detail": str(exc)[:120]})
+        except Exception as exc:
+            print(f"Astra POST failed request_id={getattr(self, 'request_id', '')} type={type(exc).__name__}", flush=True)
+            self.send_json(500, {"error": "astra_internal_error"})
+
     def do_GET(self):
         parsed = urlparse(self.path)
+        if parsed.path.startswith("/api/astra/"):
+            self.handle_astra_get(parsed)
+            return
         artifact_match = re.fullmatch(r"/api/engine/jobs/([a-f0-9]{24})/artifact", parsed.path)
         if artifact_match:
             identity = self.current_identity()
@@ -1235,6 +1381,28 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         parsed = urlparse(self.path)
+        if parsed.path.startswith("/api/astra/tasks/"):
+            identity = self.current_identity()
+            if not identity:
+                self.send_json(401, {"error": "unauthorized"})
+                return
+            if self.astra_rate_limited(identity):
+                self.send_json(429, {"error": "rate_limit_exceeded", "retry_after_seconds": 60})
+                return
+            task_id = parsed.path[len("/api/astra/tasks/"):]
+            if not task_id or "/" in task_id:
+                self.send_json(400, {"error": "invalid_task_id"})
+                return
+            try:
+                task = ASTRA_CORE.cancel_task(identity["user_id"], task_id)
+                self.send_json(200, {"task": task})
+            except AstraError as exc:
+                status = 404 if exc.code == "TASK_NOT_FOUND" else 409 if exc.code == "TASK_ALREADY_FINISHED" else 400
+                self.send_json(status, {"error": exc.code, "message": str(exc)})
+            except Exception as exc:
+                print(f"Astra DELETE failed request_id={getattr(self, 'request_id', '')} type={type(exc).__name__}", flush=True)
+                self.send_json(500, {"error": "astra_internal_error"})
+            return
         if parsed.path == "/api/memory/account":
             identity = self.current_identity()
             if not identity:
@@ -1290,6 +1458,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         request_path = urlparse(self.path).path
+        if request_path.startswith("/api/astra/"):
+            self.handle_astra_post(request_path)
+            return
         # Private worker endpoints use a separate server-to-server secret.
         # They are never accessible through a normal user session.
         if request_path in ("/internal/engine/jobs/claim",) or re.fullmatch(
@@ -1332,7 +1503,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": "bad_request"})
             return
         streaming = request_path == "/api/chat/stream"
-        if request_path not in ("/api/chat", "/api/chat/stream", "/api/knowledge/documents", "/api/memory/account", "/api/connectors/run", "/api/development/tasks", "/api/engine/jobs", "/api/engine/assets", "/api/auth/register", "/api/auth/login", "/api/auth/google", "/api/auth/logout"):
+        if request_path not in ("/api/chat", "/api/chat/stream", "/api/unified/scene-plan", "/api/knowledge/documents", "/api/memory/account", "/api/connectors/run", "/api/development/tasks", "/api/engine/jobs", "/api/engine/assets", "/api/auth/register", "/api/auth/login", "/api/auth/google", "/api/auth/logout"):
             self.send_json(404, {"error": "not_found"})
             return
         if request_path == "/api/auth/google":
@@ -1469,6 +1640,36 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length).decode("utf-8"))
             if not isinstance(body, dict):
                 self.send_json(400, {"error": "json_object_required"})
+                return
+            if request_path == "/api/unified/scene-plan":
+                prompt = body.get("prompt", "")
+                try:
+                    planner_input = unified_studio.scene_generation_instruction(prompt)
+                except ValueError as exc:
+                    self.send_json(400, {"error": str(exc)})
+                    return
+                raw_plan, engine = generate_answer([{"role": "user", "content": planner_input}], "creative")
+                if engine in ("busy", "unavailable"):
+                    self.send_json(503, {
+                        "error": "model_busy" if engine == "busy" else "private_model_unavailable",
+                        "message": raw_plan,
+                        "execution_state": "not_started"
+                    })
+                    return
+                try:
+                    plan = unified_studio.normalize_scene_plan(raw_plan)
+                except ValueError as exc:
+                    self.send_json(502, {
+                        "error": "invalid_scene_plan",
+                        "detail": str(exc),
+                        "execution_state": "not_started"
+                    })
+                    return
+                self.send_json(200, {
+                    "plan": plan,
+                    "engine": "private-ollama-only",
+                    "execution_state": "planned"
+                })
                 return
             if request_path == "/api/engine/jobs":
                 db = connect_db()
