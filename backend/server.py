@@ -1679,7 +1679,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 planner_input = (
                     task_orchestrator.planner_instruction()
-                    + "\\n\\nطلب المستخدم:\\n"
+                    + "\n\nطلب المستخدم:\n"
                     + prompt.strip()
                 )
                 raw_plan, engine = generate_answer(
