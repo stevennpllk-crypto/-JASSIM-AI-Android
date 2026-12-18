@@ -50,6 +50,13 @@ input[type=range]{width:100%;accent-color:var(--cyan)}.console{grid-column:1/4;b
 .astra-entry{font-size:9px;line-height:1.4;padding:5px 0;border-top:1px solid #1d2b41;overflow-wrap:anywhere;color:#d7e4f6}
 .astra-entry small{display:block;color:#8fa7c8}
 .astra-entry button{margin-top:4px;padding:4px 6px;font-size:9px}
+ .astra-planner{border:1px solid #2a3d5c;border-radius:9px;padding:8px;margin:8px 0;background:#0d1a2d}
+.astra-plan-actions{display:flex;gap:6px;flex-wrap:wrap}
+.astra-plan-actions .btn{flex:1;min-width:130px;font-size:10px}
+.astra-plan-summary{font-size:10px;line-height:1.5;color:#d7e4f6;margin:7px 0}
+.astra-plan-step{border-top:1px solid #253854;padding:7px 0;font-size:10px;line-height:1.45;color:#d7e4f6}
+.astra-plan-step small{display:block;color:#8fa7c8;margin-top:3px}
+.astra-plan-step .approval{font-weight:700;color:#f1c779}
 @media(max-width:640px){#aiWorkspace{inset:66px 8px 8px 8px;width:auto;height:min(780px,calc(100dvh - 74px));max-height:none}.brand{font-size:10px}.brand small{font-size:8px}}
 </style>
 </head>
@@ -87,6 +94,14 @@ input[type=range]{width:100%;accent-color:var(--cyan)}.console{grid-column:1/4;b
           <button class="btn" id="astraRefresh">تحديث</button>
         </div>
         <div id="astraStatus" class="astra-status">الأدوار الأربعة منطقية حتى يتصل عامل فعلي.</div>
+        <div class="astra-planner">
+          <div class="astra-plan-actions">
+            <button class="btn primary" id="astraPlanRequest">حلّل طلبي إلى خطة</button>
+            <button class="btn" id="astraQueueSafeSteps" disabled>إدراج الخطوات الآمنة</button>
+          </div>
+          <div id="astraPlanSummary" class="astra-plan-summary">المخطط يقسم الطلب إلى خطوات ويحدد الوكيل والمخاطر ومعايير القبول.</div>
+          <div id="astraPlanSteps"></div>
+        </div>
         <div class="astra-columns">
           <div class="astra-block"><strong>WORKERS</strong><div id="astraWorkers"></div></div>
           <div class="astra-block"><strong>RECENT TASKS</strong><div id="astraTasks"></div></div>
@@ -308,6 +323,91 @@ function astraNode(tag,className,text){
   if(text!==undefined)node.textContent=String(text);
   return node;
 }
+let astraCurrentPlan=null;
+function astraRoleForStep(agent){
+  return ({general:'planner',research:'researcher',coding:'engineer',analysis:'reviewer',creative:'planner'})[agent]||'planner';
+}
+async function astraRequestPlan(){
+  const prompt=aiEl('aiPrompt').value.trim()||
+    [...aiEl('aiMessages').querySelectorAll('.ai-message.user div')].slice(-1)[0]?.textContent||'';
+  const summary=aiEl('astraPlanSummary'),steps=aiEl('astraPlanSteps');
+  const requestButton=aiEl('astraPlanRequest'),queueButton=aiEl('astraQueueSafeSteps');
+  if(!prompt){summary.textContent='اكتب طلبك أولاً في مساحة JASSIM AI.';return}
+  if(!cloudState.endpoint||!cloudState.token){summary.textContent='سجّل الدخول أولاً.';return}
+  requestButton.disabled=true;queueButton.disabled=true;steps.replaceChildren();astraCurrentPlan=null;
+  summary.textContent='المخطط المركزي يحلل الطلب ويحدد الخطوات ومعايير القبول…';
+  try{
+    const result=await cloudRequest('/api/plan',{method:'POST',body:JSON.stringify({prompt})});
+    const plan=result.plan;
+    if(!plan||plan.execution_state!=='planned'||!Array.isArray(plan.steps))throw new Error('لم تصل خطة صحيحة من الخادم.');
+    astraCurrentPlan=plan;
+    summary.textContent=(plan.goal||'خطة JASSIM')+' — '+(plan.summary||'')+
+      (plan.requires_user_input?' · تتطلب توضيحاً قبل إدراج أي خطوة.':'');
+    if(plan.requires_user_input){
+      for(const question of (plan.questions||[]))steps.appendChild(astraNode('div','astra-plan-step','سؤال توضيحي: '+question));
+    }
+    for(const step of plan.steps){
+      const row=astraNode('div','astra-plan-step');
+      row.append(astraNode('strong','',step.title));
+      row.append(astraNode('span','',step.description||''));
+      row.append(astraNode('small','', 'الوكيل: '+step.agent+' · الأداة: '+(step.tool||'none')+' · الخطر: '+step.risk));
+      const approval=astraNode('small','approval',
+        step.approval==='automatic'?'مسموح بإدراج مقترح المهمة':
+        step.approval==='confirm'?'معلّق: يتطلب موافقة صريحة':
+        'محظور: لن يُدرج في الطابور');
+      row.appendChild(approval);
+      for(const criterion of (step.acceptance_criteria||[]))row.append(astraNode('small','', 'معيار القبول: '+criterion));
+      steps.appendChild(row);
+    }
+    const safeCount=plan.steps.filter(step=>step.approval==='automatic').length;
+    const heldCount=plan.steps.length-safeCount;
+    if(plan.requires_user_input){
+      summary.textContent+=' أجب عن السؤال ثم أعد طلب التخطيط.';
+    }else{
+      summary.textContent+=' · خطوات آمنة: '+safeCount+' · معلّقة/محظورة: '+heldCount;
+      queueButton.disabled=safeCount===0;
+    }
+  }catch(error){
+    summary.textContent='تعذر إعداد الخطة: '+error.message;
+  }finally{requestButton.disabled=false}
+}
+async function astraQueuePlanSteps(){
+  const plan=astraCurrentPlan,button=aiEl('astraQueueSafeSteps'),summary=aiEl('astraPlanSummary');
+  if(!plan||plan.requires_user_input||plan.queued){summary.textContent='لا توجد خطة جاهزة للإدراج أو سبق إدراج خطواتها.';return}
+  const safeSteps=plan.steps.filter(step=>step.approval==='automatic');
+  if(!safeSteps.length){summary.textContent='لا توجد خطوات مصنّفة آمنة للإدراج.';return}
+  if(!cloudState.endpoint||!cloudState.token){summary.textContent='سجّل الدخول أولاً.';return}
+  button.disabled=true;
+  let created=0;
+  try{
+    for(const step of safeSteps){
+      await cloudRequest('/api/astra/tasks',{method:'POST',body:JSON.stringify({
+        title:step.title,
+        description:(plan.goal||'')+'\n'+(step.description||''),
+        role:astraRoleForStep(step.agent),
+        priority:5,
+        payload:{
+          source:'jassim-task-orchestrator',
+          plan_goal:plan.goal,
+          step_id:step.id,
+          agent:step.agent,
+          tool:step.tool||'none',
+          risk:step.risk,
+          approval:step.approval,
+          acceptance_criteria:step.acceptance_criteria||[],
+          project_id:cloudState.project||'space-main'
+        }
+      })});
+      created++;
+    }
+    plan.queued=true;
+    summary.textContent='أُدرجت '+created+' خطوة آمنة في طابور Astra. الخطوات المعلّقة أو المحظورة لم تُدرج.';
+    await astraRefresh();
+  }catch(error){
+    summary.textContent='أُدرج '+created+' من '+safeSteps.length+' خطوة قبل حدوث الخطأ: '+error.message;
+    if(created>0)plan.queued=true;
+  }finally{button.disabled=!!plan.queued}
+}
 async function astraRefresh(){
   if(!cloudState.endpoint||!cloudState.token){
     aiEl('astraStatus').textContent='سجّل الدخول أولاً لعرض مهام Astra الخاصة بحسابك.';
@@ -385,6 +485,8 @@ aiEl('aiPrompt').addEventListener('keydown',event=>{if(event.key==='Enter'&&!eve
 aiEl('aiQueueJob').addEventListener('click',aiQueueEngineJob);
 aiEl('aiRefreshJobs').addEventListener('click',aiRefreshJobs);
 aiEl('astraRefresh').addEventListener('click',astraRefresh);
+aiEl('astraPlanRequest').addEventListener('click',astraRequestPlan);
+aiEl('astraQueueSafeSteps').addEventListener('click',astraQueuePlanSteps);
 aiEl('astraCreateTask').addEventListener('click',astraCreateTask);
 aiEl('astraPanel').addEventListener('toggle',()=>{if(aiEl('astraPanel').open)astraRefresh()});
 
