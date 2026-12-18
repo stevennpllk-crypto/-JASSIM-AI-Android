@@ -350,9 +350,11 @@ jobs:
           retention-days: 14
 
   spawndroid-ci:
-    name: SpawnDroid cloud Android smoke test
+    name: SpawnDroid cloud Android smoke test (optional)
     needs: [detect-runtime-changes, android-build]
-    if: needs.detect-runtime-changes.outputs.android == 'true'
+    # Enable only after configuring a valid SpawnDroid API key and opting in.
+    # The default path uses local CI smoke tests; the optional Revyl live-device workflow is separate.
+    if: needs.detect-runtime-changes.outputs.android == 'true' && vars.SPAWNDROID_ENABLED == 'true'
     runs-on: ubuntu-latest
     continue-on-error: true
     timeout-minutes: 20
