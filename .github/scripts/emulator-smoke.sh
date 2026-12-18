@@ -103,7 +103,7 @@ tap_text() {
 # The main com.jassim.ai package must now show the integrated Unity editor.
 assert_text "SCENE EDITOR"
 assert_text "Untitled Space Scene"
-assert_text "3D renderer ready"
+assert_text "WEBGL VIEWPORT ONLINE"
 record "single JASSIM AI package renders the Unity 3D editor"
 record "embedded WebGL renderer becomes ready"
 tap_text "JASSIM AI"
