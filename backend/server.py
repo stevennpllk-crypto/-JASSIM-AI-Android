@@ -11,6 +11,7 @@ import asset_catalog
 import engine_asset_storage
 import unified_studio
 from astra_core import AstraCore, AstraError
+import task_orchestrator
 import auth
 from knowledge import KnowledgeStore, SHARED_KNOWLEDGE_OWNER
 import threading
@@ -1503,7 +1504,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": "bad_request"})
             return
         streaming = request_path == "/api/chat/stream"
-        if request_path not in ("/api/chat", "/api/chat/stream", "/api/unified/scene-plan", "/api/knowledge/documents", "/api/memory/account", "/api/connectors/run", "/api/development/tasks", "/api/engine/jobs", "/api/engine/assets", "/api/auth/register", "/api/auth/login", "/api/auth/google", "/api/auth/logout"):
+        if request_path not in ("/api/chat", "/api/chat/stream", "/api/unified/scene-plan", "/api/plan", "/api/knowledge/documents", "/api/memory/account", "/api/connectors/run", "/api/development/tasks", "/api/engine/jobs", "/api/engine/assets", "/api/auth/register", "/api/auth/login", "/api/auth/google", "/api/auth/logout"):
             self.send_json(404, {"error": "not_found"})
             return
         if request_path == "/api/auth/google":
@@ -1668,6 +1669,41 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {
                     "plan": plan,
                     "engine": "private-ollama-only",
+                    "execution_state": "planned"
+                })
+                return
+            if request_path == "/api/plan":
+                prompt = body.get("prompt", "")
+                if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 12000:
+                    self.send_json(400, {"error": "invalid_prompt"})
+                    return
+                planner_input = (
+                    task_orchestrator.planner_instruction()
+                    + "\\n\\nطلب المستخدم:\\n"
+                    + prompt.strip()
+                )
+                raw_plan, engine = generate_answer(
+                    [{"role": "user", "content": planner_input}], "general"
+                )
+                if engine in ("busy", "unavailable"):
+                    self.send_json(503, {
+                        "error": "model_busy" if engine == "busy" else "private_model_unavailable",
+                        "message": raw_plan,
+                        "execution_state": "not_started"
+                    })
+                    return
+                try:
+                    plan = task_orchestrator.normalize_plan(raw_plan)
+                except ValueError as exc:
+                    self.send_json(502, {
+                        "error": "invalid_model_plan",
+                        "detail": str(exc),
+                        "execution_state": "not_started"
+                    })
+                    return
+                self.send_json(200, {
+                    "plan": plan,
+                    "inference_engine": "private-ollama-only",
                     "execution_state": "planned"
                 })
                 return
