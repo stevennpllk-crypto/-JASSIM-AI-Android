@@ -1,0 +1,55 @@
+name: Export complete JASSIM project
+on:
+  push:
+    branches:
+      - "export/**"
+    paths:
+      - ".github/workflows/export-source.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Create complete source ZIP
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, zipfile, hashlib
+          root = os.getcwd()
+          output = "/tmp/JASSIM-UNITY-SUPER-ENGINE-COMPLETE.zip"
+          excluded_dirs = {".git", ".gradle", "build", "__pycache__", "node_modules", ".venv", "venv", ".pytest_cache", ".mypy_cache"}
+          excluded_files = {".env", ".DS_Store"}
+          excluded_suffixes = {".pyc", ".pyo", ".keystore", ".jks", ".pem", ".p12", ".pfx"}
+          with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=8) as z:
+              for base, dirs, files in os.walk(root):
+                  dirs[:] = sorted(d for d in dirs if d not in excluded_dirs)
+                  for name in sorted(files):
+                      path = os.path.join(base, name)
+                      rel = os.path.relpath(path, root).replace(os.sep, "/")
+                      if name in excluded_files or name.endswith(tuple(excluded_suffixes)):
+                          continue
+                      if name.startswith(".env.") and not name.endswith(".example"):
+                          continue
+                      if name in {"id_rsa", "id_ed25519", "credentials.json"}:
+                          continue
+                      z.write(path, rel)
+          data = open(output, "rb").read()
+          print("ZIP:", output)
+          print("SIZE:", len(data))
+          print("SHA256:", hashlib.sha256(data).hexdigest())
+          with zipfile.ZipFile(output) as z:
+              print("FILES:", len(z.namelist()))
+          PY
+      - name: Upload project ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: JASSIM-UNITY-SUPER-ENGINE-COMPLETE-SOURCE
+          path: /tmp/JASSIM-UNITY-SUPER-ENGINE-COMPLETE.zip
+          if-no-files-found: error
+          retention-days: 30
