@@ -5,6 +5,7 @@ on:
       - "export/**"
     paths:
       - ".github/workflows/export-source.yml"
+      - "EXPORT_SOURCE_TRIGGER"
   workflow_dispatch:
 permissions:
   contents: read
