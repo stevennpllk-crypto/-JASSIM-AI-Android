@@ -13,33 +13,51 @@ jobs:
   package:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout exact source revision
+      - name: Checkout all branch history
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
-      - name: Create complete source ZIP
+          fetch-depth: 0
+      - name: Archive all project branches
         shell: bash
         run: |
+          git fetch origin '+refs/heads/*:refs/remotes/origin/*'
           python3 - <<'PY'
-          import os, zipfile, hashlib
+          import os, re, subprocess, zipfile, hashlib
           root = os.getcwd()
           output = "/tmp/JASSIM-UNITY-SUPER-ENGINE-COMPLETE.zip"
+          branches = subprocess.check_output(["git","for-each-ref","--format=%(refname:short)","refs/remotes/origin"], text=True).splitlines()
           excluded_dirs = {".git", ".gradle", "build", "__pycache__", "node_modules", ".venv", "venv", ".pytest_cache", ".mypy_cache"}
           excluded_files = {".env", ".DS_Store"}
           excluded_suffixes = {".pyc", ".pyo", ".keystore", ".jks", ".pem", ".p12", ".pfx"}
           with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=8) as z:
+              # Main working tree at the exact export commit
               for base, dirs, files in os.walk(root):
                   dirs[:] = sorted(d for d in dirs if d not in excluded_dirs)
                   for name in sorted(files):
                       path = os.path.join(base, name)
                       rel = os.path.relpath(path, root).replace(os.sep, "/")
-                      if name in excluded_files or name.endswith(tuple(excluded_suffixes)):
+                      if rel.startswith(".git/") or name in excluded_files or name.endswith(tuple(excluded_suffixes)):
                           continue
                       if name.startswith(".env.") and not name.endswith(".example"):
                           continue
                       if name in {"id_rsa", "id_ed25519", "credentials.json"}:
                           continue
-                      z.write(path, rel)
+                      z.write(path, "CURRENT/" + rel)
+              # Exact historical branch snapshots, retained separately (not merged together)
+              for ref in sorted(branches):
+                  branch = ref.removeprefix("origin/")
+                  if branch == "HEAD":
+                      continue
+                  safe = re.sub(r"[^A-Za-z0-9._-]+", "_", branch)
+                  target = f"/tmp/{safe}.tar.gz"
+                  try:
+                      subprocess.run(["git","archive","--format=tar.gz",f"--output={target}",ref],check=True,stdout=subprocess.DEVNULL)
+                      z.write(target, f"HISTORICAL_BRANCHES/{safe}.tar.gz")
+                  except Exception as e:
+                      print("SKIPPED_BRANCH", branch, str(e))
+              manifest = ["JASSIM UNITY SUPER ENGINE — COMPLETE SOURCE EXPORT", "Current source is in CURRENT/.", "Historical branch snapshots are separate tar.gz archives in HISTORICAL_BRANCHES/; they are not merged because branches contain alternative/incomplete experiments.", "", "Branches included:"]
+              manifest += ["- " + x.removeprefix("origin/") for x in sorted(branches)]
+              z.writestr("ARCHIVE_README.txt", "\n".join(manifest) + "\n")
           data = open(output, "rb").read()
           print("ZIP:", output)
           print("SIZE:", len(data))
