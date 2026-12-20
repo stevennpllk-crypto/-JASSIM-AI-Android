@@ -37,6 +37,14 @@ class ControlPlaneTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.cp.heartbeat(self.worker, self.secret, [" "], now=101)
 
+    def test_worker_cannot_lease_multiple_active_jobs(self):
+        self.cp.create_job({"prompt": "first"}, now=101)
+        self.cp.create_job({"prompt": "second"}, now=102)
+        first = self.cp.lease_next_job(self.worker, self.secret, now=103)
+        self.assertIsNotNone(first)
+        with self.assertRaises(Conflict):
+            self.cp.lease_next_job(self.worker, self.secret, now=104)
+
     def test_lease_lifecycle_and_replay_rejection(self):
         job = self.cp.create_job({"prompt": "hello"}, required_capability="qwen2.5:1.5b", now=101)
         lease = self.cp.lease_next_job(self.worker, self.secret, now=102)
