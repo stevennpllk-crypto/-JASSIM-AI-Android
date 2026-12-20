@@ -244,6 +244,13 @@ class ControlPlane:
                 raise ControlPlaneError("worker authentication failed")
             if worker["status"] not in ("ready", "busy") or worker["lease_until"] <= stamp:
                 raise Conflict("worker is not healthy or heartbeat expired")
+            active = db.execute(
+                "SELECT COUNT(*) AS n FROM jobs WHERE worker_id=? AND status IN ('leased','running')",
+                (worker_id,),
+            ).fetchone()["n"]
+            if active:
+                db.commit()
+                raise Conflict("worker already owns an active job")
             caps = set(json.loads(worker["capabilities_json"]))
             jobs = db.execute(
                 "SELECT * FROM jobs WHERE status='queued' AND attempts<max_attempts ORDER BY created_at,job_id"
