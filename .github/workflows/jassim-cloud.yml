@@ -1,13 +1,14 @@
 name: JASSIM Cloud Core
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - "jassim-cloud/**"
       - ".github/workflows/jassim-cloud.yml"
   push:
     branches:
-      - main
+      - "**"
     paths:
       - "jassim-cloud/**"
       - ".github/workflows/jassim-cloud.yml"
